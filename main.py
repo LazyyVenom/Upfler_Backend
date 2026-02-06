@@ -4,4 +4,4 @@ app = FastAPI()
 
 @app.get("/")
 def root():
-    return {"message":"Welcome to LoreOfAmbition Backend"}
+    return {"message":"Welcome to LoreOfAmbition API"}
