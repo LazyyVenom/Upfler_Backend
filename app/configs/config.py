@@ -16,6 +16,9 @@ class Settings(BaseSettings):
     ACCESS_TOKEN_EXPIRE_MINUTES: int
     REFRESH_TOKEN_EXPIRE_HOURS: int
 
+    # Others
+    DEBUG: bool = True
+
     model_config = SettingsConfigDict(env_file=".env")
 
 settings = Settings()

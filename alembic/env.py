@@ -3,7 +3,7 @@ from sqlalchemy import engine_from_config
 from sqlalchemy import pool
 from alembic import context
 from app.db.database import Base
-from app.config import settings
+from app.configs.config import settings
 from app.models import *
 
 DATABASE_URL = settings.DATABASE_URL

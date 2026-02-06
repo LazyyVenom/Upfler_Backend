@@ -1,6 +1,7 @@
 from db.database import Base
-from sqlalchemy import Column, Integer, String, TIMESTAMP, Boolean, text
+from sqlalchemy import Column, Integer, String, Boolean, Text, Uuid
 
 class Users(Base):
     __tablename__ = "users"
 
+    id = Column()
