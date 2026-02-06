@@ -1,7 +1,9 @@
 [project]
-name = "loa-backend"
+name = "LoA-Backend"
 version = "0.1.0"
-description = "Add your description here"
+description = "Working on Lore Of Ambition Backend right now less go"
 readme = "README.md"
 requires-python = ">=3.13"
-dependencies = []
+dependencies = [
+    "fastapi>=0.128.2",
+]
