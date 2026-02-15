@@ -2,7 +2,6 @@ from sqlalchemy import Column, Integer, String, Boolean, Text, Uuid, Enum, Forei
 import enum
 
 from app.db.database import Base
-from app.models.avatars import Avatars
 
 class AccountType(enum.Enum):
     ADMIN = "ADMIN"
@@ -27,7 +26,7 @@ class Users(Base):
     bio = Column(Text)
     account_type = Column(Enum(AccountType), default=AccountType.USER)
     account_status = Column(Enum(AccountStatus), default=AccountStatus.ACTIVE)
-    avatar_id = Column(ForeignKey(Avatars.id))
+    avatar_id = Column(ForeignKey("avatars.id"))
     country_code = Column(String(2), index=True)
     email_verification_token = Column(Text)
     email_verified = Column(Boolean, default=False)
@@ -36,5 +35,3 @@ class Users(Base):
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
-
-    
