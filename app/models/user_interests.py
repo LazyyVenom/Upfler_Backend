@@ -9,5 +9,5 @@ class UserInterests(Base):
     category_id = Column(ForeignKey("categories.id"), primary_key=True, index=True)
     
     __table_args__ = (
-            UniqueConstraint('user_id', 'category_id', name='user_category_uc')
+            UniqueConstraint('user_id', 'category_id', name='user_category_uc'),
         )

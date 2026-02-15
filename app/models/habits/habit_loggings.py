@@ -20,5 +20,5 @@ class HabitLoggings(Base):
     logged_at = Column(DateTime(timezone=True), server_default="now()")
 
     __table_args__ = (
-            UniqueConstraint('template_id', 'user_id', 'date', name='template_user_date_uc')
+            UniqueConstraint('template_id', 'user_id', 'date', name='template_user_date_uc'),
         )

@@ -3,3 +3,5 @@ env/
 .DS_Store
 .venv/
 __pycache__/
+logs*
+*.log

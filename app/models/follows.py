@@ -11,5 +11,5 @@ class Follows(Base):
     created_at = Column(DateTime(timezone=True), default="now()")
     
     __table_args__ = (
-            UniqueConstraint('follower_id', 'following_id', name='following_follower_uc')
+            UniqueConstraint('follower_id', 'following_id', name='following_follower_uc'),
         )

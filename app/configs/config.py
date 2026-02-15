@@ -1,5 +1,6 @@
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from pydantic import PostgresDsn, SecretStr
+from pathlib import Path
 
 class Settings(BaseSettings):
     # Database
@@ -14,10 +15,11 @@ class Settings(BaseSettings):
     SECRET_KEY: SecretStr
     ALGORITHM: str
     ACCESS_TOKEN_EXPIRE_MINUTES: int
-    REFRESH_TOKEN_EXPIRE_HOURS: int
+    REFRESH_TOKEN_EXPIRE_DAYS: int
 
     # Others
     DEBUG: bool = True
+    BASE_DIR: Path = Path(__file__).parent.parent.parent
 
     model_config = SettingsConfigDict(env_file=".env")
 
