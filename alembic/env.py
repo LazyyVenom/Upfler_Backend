@@ -6,7 +6,7 @@ from app.db.database import Base
 from app.configs.config import settings
 from app.models import *
 
-DATABASE_URL = settings.DATABASE_URL
+DATABASE_URL = str(settings.DATABASE_URL)
 
 config = context.config
 config.set_main_option("sqlalchemy.url", DATABASE_URL)

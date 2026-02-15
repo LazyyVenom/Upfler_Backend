@@ -5,3 +5,9 @@ from .categories import Categories
 from .user_interests import UserInterests
 from .levels import Levels
 from .social_profiles import SocialProfiles
+from .icons import Icons
+from .units import Units
+from .habits.habit_loggings import HabitLoggings
+from .habits.habit_streaks import HabitStreaks
+from .habits.habit_templates import HabitTemplates
+from .habits.user_habits import UserHabits

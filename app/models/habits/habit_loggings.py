@@ -15,7 +15,7 @@ class HabitLoggings(Base):
     user_id = Column(ForeignKey("users.id"), nullable=False, index=True)
     status = Column(Enum(Status), default=Status.COMPLETE)
     value = Column(Float, nullable=False)
-    date = Column(Date, server_default="CURRENT_DATE",nullable=False)
+    date = Column(Date, server_default=text("CURRENT_DATE"),nullable=False)
     log_note = Column(Text)
     logged_at = Column(DateTime(timezone=True), server_default="now()")
 
