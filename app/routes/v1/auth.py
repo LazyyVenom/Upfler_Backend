@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 from pydantic import BaseModel
 from jose import JWTError
 from app.core.security import verify_password, create_access_token, create_refresh_token, decode_token
-from app.schemas.auth import Token, UserLogin
+from app.schemas.auth import Token, UserLogin, UserRegister
 from app.models.users import AccountStatus
 from app.models.users import Users
 from app.db.database import get_db
@@ -53,3 +53,7 @@ def refresh_token(request: RefreshTokenRequest, db: Session = Depends(get_db)):
     refresh_token = create_refresh_token(token_data)
 
     return {"access_token": access_token, "refresh_token": refresh_token, "token_type": "bearer"}
+
+@router.post("/register", response_model=Token)
+def register_user(request: UserRegister, db: Session = Depends(get_db)):
+    pass

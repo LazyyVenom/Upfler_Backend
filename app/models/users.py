@@ -33,5 +33,5 @@ class Users(Base):
     password_reset_token = Column(Text)
     xp_points = Column(Integer, default=0)
     created_at = Column(DateTime(timezone=True), server_default="now()")
-    created_at = Column(DateTime(timezone=True), server_default="now()")
     updated_at = Column(DateTime(timezone=True), server_default="now()", onupdate="now()")
+    deleted_at = Column(DateTime(timezone=True), server_default="now()")

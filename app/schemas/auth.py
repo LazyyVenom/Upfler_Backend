@@ -1,4 +1,4 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, EmailStr
 
 class Token(BaseModel):
     access_token: str
@@ -11,4 +11,11 @@ class TokenData(BaseModel):
 
 class UserLogin(BaseModel):
     identifier: str
+    password: str
+
+class UserRegister(BaseModel):
+    email: EmailStr
+    username: str
+    first_name: str
+    last_name: str
     password: str
