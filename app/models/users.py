@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Boolean, Text, Uuid, Enum, ForeignKey, DateTime, func, text
+from sqlalchemy import Column, Integer, String, Boolean, Text, Uuid, Enum, ForeignKey, DateTime, text
 import enum
 
 from app.db.database import Base
@@ -32,6 +32,6 @@ class Users(Base):
     email_verified = Column(Boolean, default=False)
     password_reset_token = Column(Text)
     xp_points = Column(Integer, default=0)
-    created_at = Column(DateTime(timezone=True), server_default=func.now())
-    created_at = Column(DateTime(timezone=True), server_default=func.now())
-    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+    created_at = Column(DateTime(timezone=True), server_default="now()")
+    created_at = Column(DateTime(timezone=True), server_default="now()")
+    updated_at = Column(DateTime(timezone=True), server_default="now()", onupdate="now()")
