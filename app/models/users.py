@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Boolean, Text, Uuid, Enum, ForeignKey, DateTime, func
+from sqlalchemy import Column, Integer, String, Boolean, Text, Uuid, Enum, ForeignKey, DateTime, func, text
 import enum
 
 from app.db.database import Base
@@ -17,7 +17,7 @@ class AccountStatus(enum.Enum):
 class Users(Base):
     __tablename__ = "users"
 
-    id = Column(Uuid,primary_key=True,server_default="uuid_generate_v4()",index=True)
+    id = Column(Uuid,primary_key=True,server_default=text("gen_random_uuid()"),index=True)
     first_name = Column(Text, nullable=False)
     last_name = Column(Text)
     username = Column(Text, unique=True, index=True)

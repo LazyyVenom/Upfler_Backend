@@ -1,8 +1,8 @@
 from app.db.database import Base
-from sqlalchemy import Column, Uuid, Text
+from sqlalchemy import Column, Uuid, Text, text
 
 class Icons(Base):
     __tablename__ = "icons"
 
-    id = Column(Uuid,primary_key=True,server_default="uuid_generate_v4()")
+    id = Column(Uuid,primary_key=True,server_default=text("gen_random_uuid()"))
     url = Column(Text, nullable=False)
