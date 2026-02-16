@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
 from app.core.security import create_access_token, create_refresh_token
 from app.configs.config import settings
-from app.configs.logger_config import logger
+# from app.configs.logger_config import logger
 from app.utils.username_utils import generate_username, random_username
 from app.db.database import get_db
 from app.models.users import Users
