@@ -1,9 +1,11 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
+from typing import List
+from fastapi_pagination import Page, paginate
 from app.core.dependencies import get_current_user
 # from app.configs.logger_config import logger
 from app.db.database import get_db
-from app.schemas.users import UserResponse, UserPatch
+from app.schemas.users import UserResponse, UserPatch, UserSearch
 from app.models.users import Users
 from app.models.avatars import Avatars
 
@@ -57,3 +59,7 @@ def update_my_details(
         data["avatar_url"] = avatar.url if avatar else ""
 
     return data
+
+@router.get("")
+def fetch_users(request, db: Session = Depends(get_db)) -> Page[UserSearch]:
+    pass

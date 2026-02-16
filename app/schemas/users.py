@@ -20,3 +20,12 @@ class UserPatch(BaseModel):
     avatar_id: Optional[str]
     country_code: Optional[str]
     
+class UserSearch(BaseModel):
+    username: str
+    first_name: str
+    last_name: str
+    avatar_url: str
+
+class UserSearchRequest(BaseModel):
+    interest: str
+    query: str

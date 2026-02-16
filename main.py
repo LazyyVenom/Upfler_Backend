@@ -1,5 +1,6 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi_pagination import add_pagination
 from starlette.middleware.sessions import SessionMiddleware
 from app.configs.config import settings
 from app.routes.v1 import (
@@ -9,6 +10,7 @@ from app.routes.v1 import (
 )
 
 app = FastAPI(title="Lore Of Ambition - API", version="0.1.0")
+add_pagination(app)
 
 app.add_middleware(
     SessionMiddleware, 
