@@ -26,3 +26,6 @@ def random_username():
     length = random.randint(8, 12)
     allowed_chars = whitespace_list
     return ''.join(random.choice(allowed_chars) for _ in range(length))
+
+def username_exists():
+    pass

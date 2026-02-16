@@ -10,3 +10,13 @@ class UserResponse(BaseModel):
     avatar_url: Optional[str]
     country_code: Optional[str]
     xp_points: int
+
+class UserPatch(BaseModel):
+    email: Optional[EmailStr]
+    username: Optional[str]
+    first_name: Optional[str]
+    last_name: Optional[str]
+    bio: Optional[str]
+    avatar_id: Optional[str]
+    country_code: Optional[str]
+    
