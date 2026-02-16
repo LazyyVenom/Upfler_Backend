@@ -1,8 +1,8 @@
 """Initial
 
-Revision ID: 6f1812f4e4c0
+Revision ID: 695077f82155
 Revises: 
-Create Date: 2026-02-15 22:52:50.193771
+Create Date: 2026-02-16 13:31:30.742992
 
 """
 from typing import Sequence, Union
@@ -12,7 +12,7 @@ import sqlalchemy as sa
 
 
 # revision identifiers, used by Alembic.
-revision: str = '6f1812f4e4c0'
+revision: str = '695077f82155'
 down_revision: Union[str, Sequence[str], None] = None
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
@@ -62,7 +62,7 @@ def upgrade() -> None:
     sa.Column('first_name', sa.Text(), nullable=False),
     sa.Column('last_name', sa.Text(), nullable=True),
     sa.Column('username', sa.Text(), nullable=True),
-    sa.Column('password_hash', sa.Text(), nullable=False),
+    sa.Column('password_hash', sa.Text(), nullable=True),
     sa.Column('email', sa.Text(), nullable=False),
     sa.Column('bio', sa.Text(), nullable=True),
     sa.Column('account_type', sa.Enum('ADMIN', 'USER', 'MOD', name='accounttype'), nullable=True),

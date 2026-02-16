@@ -34,4 +34,4 @@ class Users(Base):
     xp_points = Column(Integer, default=0)
     created_at = Column(DateTime(timezone=True), server_default="now()")
     updated_at = Column(DateTime(timezone=True), server_default="now()", onupdate="now()")
-    deleted_at = Column(DateTime(timezone=True), server_default="now()")
+    deleted_at = Column(DateTime(timezone=True))

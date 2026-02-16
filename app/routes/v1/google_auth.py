@@ -58,7 +58,8 @@ async def google_callback(request: Request, db: Session = Depends(get_db)):
             first_name = first_name,
             last_name = last_name,
             username = username,
-            email = email
+            email = email,
+            email_verified = True
         )
         try:
             db.add(user)
