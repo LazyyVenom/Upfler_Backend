@@ -8,7 +8,6 @@ from app.models.users import AccountStatus
 from app.models.users import Users
 from app.db.database import get_db
 
-
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
 @router.post("/login", response_model=Token)
