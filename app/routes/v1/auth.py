@@ -74,9 +74,10 @@ def register_user(request: UserRegister, db: Session = Depends(get_db)):
         db.refresh(new_user)
     except IntegrityError:
         db.rollback()
-        raise HTTPException(status_code=400, detail="Registration failed due to duplicate data")
+        raise HTTPException(status_code=400, detail="Registration failed! duplicate username")
 
     token_data = {"id": str(new_user.id), "role": new_user.account_type.value}
+    
     access_token = create_access_token(token_data)
     refresh_token = create_refresh_token(token_data)
 
