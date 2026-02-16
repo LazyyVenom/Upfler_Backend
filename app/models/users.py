@@ -21,7 +21,7 @@ class Users(Base):
     first_name = Column(Text, nullable=False)
     last_name = Column(Text)
     username = Column(Text, unique=True, index=True)
-    password_hash = Column(Text, nullable=False)
+    password_hash = Column(Text, nullable=True)
     email = Column(Text, nullable=False, index=True)
     bio = Column(Text)
     account_type = Column(Enum(AccountType), default=AccountType.USER)

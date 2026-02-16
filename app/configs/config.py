@@ -17,6 +17,12 @@ class Settings(BaseSettings):
     ACCESS_TOKEN_EXPIRE_MINUTES: int
     REFRESH_TOKEN_EXPIRE_DAYS: int
 
+    # GOOGLE OAUTH
+    GOOGLE_OAUTH_CLIENT_ID: str
+    GOOGLE_OAUTH_CLIENT_SECRET: SecretStr
+    GOOGLE_REDIRECT_URL: str
+    SESSION_SECRET_KEY: SecretStr
+
     # Others
     DEBUG: bool = True
     BASE_DIR: Path = Path(__file__).parent.parent.parent

@@ -1,11 +1,20 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from starlette.middleware.sessions import SessionMiddleware
+from app.configs.config import settings
 from app.routes.v1 import (
     users,
-    auth
+    auth,
+    google_auth
 )
 
 app = FastAPI(title="Lore Of Ambition - API", version="0.1.0")
+
+app.add_middleware(
+    SessionMiddleware, 
+    secret_key=settings.SESSION_SECRET_KEY.get_secret_value(),
+    https_only=False,
+)
 
 app.add_middleware(
     CORSMiddleware,
@@ -17,6 +26,7 @@ app.add_middleware(
 
 app.include_router(users.router)
 app.include_router(auth.router)
+app.include_router(google_auth.router)
 
 @app.get("/")
 def root():

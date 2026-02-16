@@ -1,18 +1,15 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
-from pydantic import BaseModel
 from jose import JWTError
 from app.core.security import verify_password, create_access_token, create_refresh_token, decode_token, hash_password
-from app.schemas.auth import Token, UserLogin, UserRegister
+from app.schemas.auth import Token, UserLogin, UserRegister, RefreshTokenRequest
 from app.models.users import AccountStatus
 from app.models.users import Users
 from app.db.database import get_db
 
-router = APIRouter(prefix="/auth", tags=["Authentication"])
 
-class RefreshTokenRequest(BaseModel):
-    refresh_token: str
+router = APIRouter(prefix="/auth", tags=["Authentication"])
 
 @router.post("/login", response_model=Token)
 def login(user_in: UserLogin, db: Session = Depends(get_db)):
