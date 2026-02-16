@@ -25,6 +25,7 @@ class Settings(BaseSettings):
 
     # Others
     DEBUG: bool = True
+    FRONTEND_OAUTH_REDIRECT: str
     BASE_DIR: Path = Path(__file__).parent.parent.parent
 
     model_config = SettingsConfigDict(env_file=".env")

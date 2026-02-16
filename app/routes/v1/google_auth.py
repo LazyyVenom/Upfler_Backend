@@ -1,4 +1,5 @@
 from fastapi import Request, APIRouter, Depends, HTTPException
+from fastapi.responses import RedirectResponse
 from authlib.integrations.starlette_client import OAuth, OAuthError
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
@@ -28,7 +29,7 @@ async def auth_google(request: Request):
     return await oauth.google.authorize_redirect(request, redirect_uri=settings.GOOGLE_REDIRECT_URL)
 
 
-@router.get("/callback", response_model=Token)
+@router.get("/callback")
 async def google_callback(request: Request, db: Session = Depends(get_db)):
     try:
         token = await oauth.google.authorize_access_token(request)
@@ -74,4 +75,5 @@ async def google_callback(request: Request, db: Session = Depends(get_db)):
     access_token = create_access_token(token_data)
     refresh_token = create_refresh_token(token_data)
 
-    return {"access_token": access_token, "refresh_token": refresh_token}
+    redirect_url = f"{settings.FRONTEND_OAUTH_REDIRECT}?access_token={access_token}&refresh_token={refresh_token}"
+    return RedirectResponse(url=redirect_url)
