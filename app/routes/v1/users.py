@@ -5,7 +5,7 @@ from fastapi_pagination import Page, paginate
 from app.core.dependencies import get_current_user
 # from app.configs.logger_config import logger
 from app.db.database import get_db
-from app.schemas.users import UserResponse, UserPatch, UserSearch
+from app.schemas.users import UserResponse, UserPatch, UserSearch, UserSearchRequest
 from app.models.users import Users
 from app.models.avatars import Avatars
 
@@ -60,6 +60,8 @@ def update_my_details(
 
     return data
 
-@router.get("")
-def fetch_users(request, db: Session = Depends(get_db)) -> Page[UserSearch]:
-    pass
+@router.get("", response_model=Page[UserSearch])
+def fetch_users(request: UserSearchRequest, db: Session = Depends(get_db)):
+    print(request)
+    users = db.query(Users).all()
+    return paginate(users)

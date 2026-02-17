@@ -27,5 +27,5 @@ class UserSearch(BaseModel):
     avatar_url: str
 
 class UserSearchRequest(BaseModel):
-    interest: str
-    query: str
+    as_per_interest: Optional[bool] = True
+    query: Optional[str]
