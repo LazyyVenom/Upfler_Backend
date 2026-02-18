@@ -14,7 +14,7 @@ class LevelCategory(enum.Enum):
     ANCIENT = "ANCIENT"
     TITAN = "TITAN"
 
-class Levels(Base):
+class Level(Base):
     __tablename__ = "levels"
 
     id = Column(Uuid,primary_key=True,server_default=text("gen_random_uuid()"))

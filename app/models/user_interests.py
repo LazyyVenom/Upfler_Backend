@@ -2,7 +2,7 @@ from sqlalchemy import Column, ForeignKey, UniqueConstraint
 
 from app.db.database import Base
 
-class UserInterests(Base):
+class UserInterest(Base):
     __tablename__ = "user_interests"
 
     user_id = Column(ForeignKey("users.id"), primary_key=True, index=True)

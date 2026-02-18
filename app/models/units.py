@@ -1,7 +1,7 @@
 from app.db.database import Base
 from sqlalchemy import Column, Uuid, Text, text, Float
 
-class Units(Base):
+class Unit(Base):
     __tablename__ = "units"
 
     id = Column(Uuid,primary_key=True,server_default=text("gen_random_uuid()"))

@@ -7,7 +7,7 @@ class HabitType(enum.Enum):
    NEGATIVE = "NEGATIVE"
    NEUTRAL = "NEUTRAL"
 
-class HabitTemplates(Base):
+class HabitTemplate(Base):
     __tablename__ = "habit_templates"
 
     id = Column(Uuid,primary_key=True,server_default=text("gen_random_uuid()"),index=True)

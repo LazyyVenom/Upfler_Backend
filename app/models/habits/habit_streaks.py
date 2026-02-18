@@ -1,7 +1,7 @@
 from sqlalchemy import Column, ForeignKey, Integer, Date, text
 from app.db.database import Base
 
-class HabitStreaks(Base):
+class HabitStreak(Base):
     __tablename__ = "habit_streaks"
 
     template_id = Column(ForeignKey("habit_templates.id"), primary_key=True, index=True)

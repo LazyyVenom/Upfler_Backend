@@ -12,7 +12,7 @@ class TargetType(enum.Enum):
    MONTHLY = "MONTHLY"
    DAILY = "DAILY"
 
-class UserHabits(Base):
+class UserHabit(Base):
     __tablename__ = "user_habits"
 
     id = Column(Uuid, primary_key=True, server_default=text("gen_random_uuid()"))

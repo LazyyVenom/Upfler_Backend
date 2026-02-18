@@ -14,7 +14,7 @@ class AccountStatus(enum.Enum):
     DELETED = "DELETED"
     SUSPENDED = "SUSPENDED"
 
-class Users(Base):
+class User(Base):
     __tablename__ = "users"
 
     id = Column(Uuid,primary_key=True,server_default=text("gen_random_uuid()"),index=True)

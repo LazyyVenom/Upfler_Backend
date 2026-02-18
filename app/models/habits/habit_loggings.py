@@ -7,7 +7,7 @@ class Status(enum.Enum):
    INCOMPLETE = "INCOMPLETE"
    SKIPPED = "SKIPPED"
 
-class HabitLoggings(Base):
+class HabitLogging(Base):
     __tablename__ = "habit_loggings"
 
     id = Column(Uuid, primary_key=True, server_default=text("gen_random_uuid()"))

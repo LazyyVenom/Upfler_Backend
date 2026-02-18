@@ -2,7 +2,7 @@ from sqlalchemy import Column, Uuid, DateTime, ForeignKey, UniqueConstraint, tex
 
 from app.db.database import Base
 
-class Follows(Base):
+class Follow(Base):
     __tablename__ = "follows"
     
     id = Column(Uuid, primary_key=True,server_default=text("gen_random_uuid()"))
