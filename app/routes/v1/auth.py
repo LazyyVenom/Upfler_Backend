@@ -5,15 +5,15 @@ from jose import JWTError
 from app.core.security import verify_password, create_access_token, create_refresh_token, decode_token, hash_password
 from app.schemas.auth import Token, UserLogin, UserRegister, RefreshTokenRequest
 from app.models.users import AccountStatus
-from app.models.users import Users
+from app.models.users import User
 from app.db.database import get_db
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
 @router.post("/login", response_model=Token)
 def login(user_in: UserLogin, db: Session = Depends(get_db)):
-    user = db.query(Users).filter(
-        (Users.username == user_in.identifier) | (Users.email == user_in.identifier)
+    user = db.query(User).filter(
+        (User.username == user_in.identifier) | (User.email == user_in.identifier)
     ).first()
     
     if not user or not verify_password(user_in.password, user.password_hash):
@@ -39,7 +39,7 @@ def refresh_token(request: RefreshTokenRequest, db: Session = Depends(get_db)):
     except:
         raise HTTPException(status_code=401, detail="Invalid refresh token")
 
-    user = db.query(Users).filter(Users.id == user_id).first()
+    user = db.query(User).filter(User.id == user_id).first()
 
     if not user or user.account_status != AccountStatus.ACTIVE:
         raise HTTPException(status_code=401, detail="Invalid user")
@@ -53,14 +53,14 @@ def refresh_token(request: RefreshTokenRequest, db: Session = Depends(get_db)):
 
 @router.post("/register", response_model=Token)
 def register_user(request: UserRegister, db: Session = Depends(get_db)):
-    existing = db.query(Users).filter(
-        (Users.username == request.username) | (Users.email == request.email)
+    existing = db.query(User).filter(
+        (User.username == request.username) | (User.email == request.email)
     ).first()
     if existing:
         raise HTTPException(status_code=400, detail="Username or email already exists")
 
     hashed_password = hash_password(request.password)
-    new_user = Users(
+    new_user = User(
         email=request.email,
         username=request.username,
         first_name=request.first_name,

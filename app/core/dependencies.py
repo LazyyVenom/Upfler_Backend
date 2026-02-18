@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 from app.core.security import SECRET_KEY, ALGORITHM
 from app.schemas.auth import TokenData
 from app.db.database import get_db
-from app.models.users import Users
+from app.models.users import User
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="login")
 
@@ -20,7 +20,7 @@ def get_current_user_token(token: str = Depends(oauth2_scheme)) -> TokenData:
         )
 
 def get_current_user(token_data: TokenData = Depends(get_current_user_token), db: Session = Depends(get_db)):
-    user = db.query(Users).filter(Users.id == token_data.id).first()
+    user = db.query(User).filter(User.id == token_data.id).first()
     if not user:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

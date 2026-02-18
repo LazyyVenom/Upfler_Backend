@@ -8,8 +8,7 @@ from app.configs.config import settings
 # from app.configs.logger_config import logger
 from app.utils.username_utils import generate_username, random_username
 from app.db.database import get_db
-from app.models.users import Users
-from app.schemas.auth import Token
+from app.models.users import User
 
 router = APIRouter(prefix="/auth/google", tags=["Google Authentication"])
 
@@ -41,7 +40,7 @@ async def google_callback(request: Request, db: Session = Depends(get_db)):
     if not email:
         raise HTTPException(400, "No Email Found!")
 
-    user = db.query(Users).filter(Users.email == email).first()
+    user = db.query(User).filter(User.email == email).first()
 
     if not user:
         first_name = user_info.get("given_name") or ""
@@ -51,11 +50,11 @@ async def google_callback(request: Request, db: Session = Depends(get_db)):
         # 3 Username Trying
         for _ in range(3):
             candidate_username = generate_username(first_name,last_name)
-            if not db.query(Users).filter(Users.username == candidate_username).first():
+            if not db.query(User).filter(User.username == candidate_username).first():
                 username = candidate_username
                 break
 
-        user = Users(
+        user = User(
             first_name = first_name,
             last_name = last_name,
             username = username,
