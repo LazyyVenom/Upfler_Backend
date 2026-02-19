@@ -9,7 +9,7 @@ from app.routes.v1 import (
     google_auth
 )
 
-app = FastAPI(title="Lore Of Ambition - API", version="0.1.0")
+app = FastAPI(title="Lore Of Ambition - API", version="0.1.0",)
 add_pagination(app)
 
 app.add_middleware(
