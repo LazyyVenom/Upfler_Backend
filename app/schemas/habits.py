@@ -3,8 +3,14 @@ from pydantic import BaseModel
 class HabitTemplateResponse(BaseModel):
     pass
 
-class HabitLogRequest(BaseModel):
+class HabitLogPostRequest(BaseModel):
     pass
 
-class HabitTemplateRequest(BaseModel):
+class HabitLogGetRequest(BaseModel):
+    pass
+
+class HabitLogPatchRequest(BaseModel):
+    pass
+
+class HabitTemplatePostRequest(BaseModel):
     pass
