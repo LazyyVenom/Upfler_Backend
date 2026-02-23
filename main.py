@@ -6,7 +6,8 @@ from app.configs.config import settings
 from app.routes.v1 import (
     users,
     auth,
-    google_auth
+    google_auth,
+    xp
 )
 
 app = FastAPI(title="Lore Of Ambition - API", version="0.1.0",)
@@ -29,6 +30,7 @@ app.add_middleware(
 app.include_router(users.router)
 app.include_router(auth.router)
 app.include_router(google_auth.router)
+app.include_router(xp.router)
 
 @app.get("/")
 def root():

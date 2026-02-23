@@ -8,7 +8,7 @@ from app.models.levels import Level
 
 router = APIRouter(prefix="/xp", tags=["XP"])
 
-router.get("/me", response_model=XPStatus)
+@router.get("/me", response_model=XPStatus)
 def get_self_xp_info(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     cur_xp = user.xp_points
     level: Level = db.query(Level).filter(Level.required_xp <= cur_xp).order_by(Level.required_xp.desc()).first()

@@ -13,7 +13,8 @@ UsernameStr = Annotated[
 ]
 
 def generate_username(first_name: str, last_name: str):
-    unsanitized = f"{first_name}_{last_name}{random.randint(1,9999)}".lower()
+    underscore_or_not = "_" if random.randint(0,1) else ""
+    unsanitized = f"{first_name}{underscore_or_not}{last_name}{random.randint(1,9999)}".lower()
     final_op = []
     for ch in unsanitized:
         if ch in whitespace:
