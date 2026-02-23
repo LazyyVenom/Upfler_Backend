@@ -1,16 +1,6 @@
 from sqlalchemy import Column, ForeignKey, Uuid, text, UniqueConstraint, Enum, Float, Boolean, DateTime
 from app.db.database import Base
-import enum
-
-class PublishingType(enum.Enum):
-   PRIVATE = "PRIVATE"
-   PUBLIC = "PUBLIC"
-   FRIENDS = "FRIENDS"
-
-class TargetType(enum.Enum):
-   WEEKLY = "WEEKLY"
-   MONTHLY = "MONTHLY"
-   DAILY = "DAILY"
+from app.schemas.common_enums import PublishingType, TargetType
 
 class UserHabit(Base):
     __tablename__ = "user_habits"
