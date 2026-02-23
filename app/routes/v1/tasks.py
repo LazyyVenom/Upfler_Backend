@@ -1,11 +1,11 @@
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, Query, HTTPException, status
 from datetime import datetime
 from sqlalchemy.orm import Session
 from app.utils.dates_utils import default_end_time, default_start_time
 from app.db.database import get_db
 from app.models.users import User
 from app.core.dependencies import get_current_user
-from app.schemas.tasks import TaskResponse, TaskCreationRequest
+from app.schemas.tasks import TaskResponse, TaskCreationRequest, CompleteTaskRequest
 from fastapi_pagination import Page
 from fastapi_pagination.ext.sqlalchemy import paginate
 from app.models.tasks import Task
@@ -51,13 +51,33 @@ def create_task(
     return new_task
 
 
-@router.patch("/complete", status_code=TaskResponse)
+@router.patch("/complete", response_model=TaskResponse, status_code=200)
 def mark_complete(
-    task_id: str,
+    request: CompleteTaskRequest,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
-    task = db.query(Task).filter(Task.id == task_id).first()
+    task = db.query(Task).filter(Task.id == request.task_id).first()
+    if task.user_id != user.id:
+        return HTTPException(status_code=status.HTTP_403_FORBIDDEN)
+
+    task.completed = True
+    db.add(task)
+    db.commit()
+    db.refresh(task)
+    return task
+
+@router.patch("/uncomplete", response_model=TaskResponse, status_code=200)
+def mark_complete(
+    request: CompleteTaskRequest,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    task = db.query(Task).filter(Task.id == request.task_id).first()
+    if task.user_id != user.id:
+        return HTTPException(status_code=status.HTTP_403_FORBIDDEN)
+
+    task.completed = False
     db.add(task)
     db.commit()
     db.refresh(task)

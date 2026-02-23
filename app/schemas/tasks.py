@@ -17,3 +17,7 @@ class TaskResponse(TaskBase):
 
 class TaskCreationRequest(TaskBase):
     pass
+
+
+class CompleteTaskRequest(BaseModel):
+    task_id: str
