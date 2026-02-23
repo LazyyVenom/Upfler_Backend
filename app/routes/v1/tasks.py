@@ -6,7 +6,8 @@ from app.db.database import get_db
 from app.models.users import User
 from app.core.dependencies import get_current_user
 from app.schemas.tasks import TaskResponse, TaskCreationRequest
-from fastapi_pagination import Page, paginate
+from fastapi_pagination import Page
+from fastapi_pagination.ext.sqlalchemy import paginate
 from app.models.tasks import Task
 
 router = APIRouter(prefix="/tasks", tags=["Tasks"])
@@ -28,7 +29,7 @@ def get_self_tasks(
     if uncompleted_only:
         tasks = tasks.filter(Task.completed == False)
     tasks = tasks.order_by(Task.created_at)
-    return paginate(tasks.all())
+    return paginate(tasks)
 
 
 @router.post("", response_model=TaskResponse)

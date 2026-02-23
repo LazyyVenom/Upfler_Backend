@@ -1,7 +1,8 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from typing import List
-from fastapi_pagination import Page, paginate
+from fastapi_pagination import Page
+from fastapi_pagination.ext.sqlalchemy import paginate
 from app.core.dependencies import get_current_user
 # from app.configs.logger_config import logger
 from app.db.database import get_db
@@ -63,5 +64,5 @@ def update_my_details(
 @router.get("", response_model=Page[UserSearch])
 def fetch_users(request: UserSearchRequest, db: Session = Depends(get_db)):
     print(request)
-    users = db.query(User).all()
+    users = db.query(User)
     return paginate(users)
