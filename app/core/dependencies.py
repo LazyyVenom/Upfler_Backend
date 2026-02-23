@@ -7,7 +7,7 @@ from app.schemas.auth import TokenData
 from app.db.database import get_db
 from app.models.users import User
 
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="login")
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login")
 
 def get_current_user_token(token: str = Depends(oauth2_scheme)) -> TokenData:
     try:

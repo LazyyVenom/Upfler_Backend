@@ -7,14 +7,18 @@ from app.routes.v1 import (
     users,
     auth,
     google_auth,
-    xp
+    xp,
+    tasks,
 )
 
-app = FastAPI(title="Lore Of Ambition - API", version="0.1.0",)
+app = FastAPI(
+    title="Lore Of Ambition - API",
+    version="0.1.0",
+)
 add_pagination(app)
 
 app.add_middleware(
-    SessionMiddleware, 
+    SessionMiddleware,
     secret_key=settings.SESSION_SECRET_KEY.get_secret_value(),
     https_only=False,
 )
@@ -31,7 +35,9 @@ app.include_router(users.router)
 app.include_router(auth.router)
 app.include_router(google_auth.router)
 app.include_router(xp.router)
+app.include_router(tasks.router)
+
 
 @app.get("/")
 def root():
-    return {"message":"Welcome to LoreOfAmbition API"}
+    return {"message": "Welcome to LoreOfAmbition API"}
