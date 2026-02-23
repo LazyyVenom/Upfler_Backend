@@ -2,6 +2,7 @@ from pydantic import BaseModel
 from typing import Optional
 from datetime import datetime
 from app.schemas.common_enums import PublishingType
+import uuid
 
 
 class GoalBase(BaseModel):
@@ -16,5 +17,5 @@ class GoalCreationRequest(GoalBase):
 
 
 class GoalResponse(GoalBase):
-    id: str
+    id: uuid.UUID
     created_at: datetime

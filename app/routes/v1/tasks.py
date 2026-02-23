@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, status
 from datetime import datetime
 from sqlalchemy.orm import Session
 from app.utils.dates_utils import default_end_time, default_start_time
@@ -49,3 +49,16 @@ def create_task(
     db.commit()
     db.refresh(new_task)
     return new_task
+
+
+@router.patch("/complete", status_code=TaskResponse)
+def mark_complete(
+    task_id: str,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    task = db.query(Task).filter(Task.id == task_id).first()
+    db.add(task)
+    db.commit()
+    db.refresh(task)
+    return task

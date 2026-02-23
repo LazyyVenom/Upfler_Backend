@@ -9,6 +9,7 @@ from app.routes.v1 import (
     google_auth,
     xp,
     tasks,
+    goals
 )
 
 app = FastAPI(
@@ -36,6 +37,7 @@ app.include_router(auth.router)
 app.include_router(google_auth.router)
 app.include_router(xp.router)
 app.include_router(tasks.router)
+app.include_router(goals.router)
 
 
 @app.get("/")

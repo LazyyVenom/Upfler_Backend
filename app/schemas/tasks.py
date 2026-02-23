@@ -1,17 +1,17 @@
 from pydantic import BaseModel
 from datetime import datetime, timedelta
 from app.schemas.common_enums import PublishingType
-
+import uuid
 
 class TaskBase(BaseModel):
     title: str
     completed: bool = False
-    publishing_type: PublishingType
+    publishing_type: PublishingType = PublishingType.PRIVATE
     end_time: datetime
 
 
 class TaskResponse(TaskBase):
-    id: str
+    id: uuid.UUID
     created_at: datetime
 
 

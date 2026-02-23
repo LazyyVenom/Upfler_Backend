@@ -6,7 +6,7 @@ from app.schemas.common_enums import PublishingType
 class Task(Base):
     __tablename__ = "tasks"
 
-    id = Column(Uuid, primary_key=True, server_default=text("gen_random_uuid()"))
+    id = Column(Uuid, primary_key=True, server_default=text("gen_random_uuid()"), index=True)
     user_id = Column(Uuid, ForeignKey("users.id"), nullable=False, index=True)
     title = Column(Text, nullable=False)
     completed = Column(Boolean, default=False)
