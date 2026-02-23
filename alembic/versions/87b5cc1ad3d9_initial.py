@@ -1,8 +1,8 @@
 """Initial
 
-Revision ID: cbd9942b6e2e
+Revision ID: 87b5cc1ad3d9
 Revises: 
-Create Date: 2026-02-23 20:47:48.272097
+Create Date: 2026-02-23 20:51:46.415569
 
 """
 from typing import Sequence, Union
@@ -12,7 +12,7 @@ import sqlalchemy as sa
 
 
 # revision identifiers, used by Alembic.
-revision: str = 'cbd9942b6e2e'
+revision: str = '87b5cc1ad3d9'
 down_revision: Union[str, Sequence[str], None] = None
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
@@ -95,6 +95,18 @@ def upgrade() -> None:
     )
     op.create_index(op.f('ix_follows_follower_id'), 'follows', ['follower_id'], unique=False)
     op.create_index(op.f('ix_follows_following_id'), 'follows', ['following_id'], unique=False)
+    op.create_table('goals',
+    sa.Column('id', sa.Uuid(), server_default=sa.text('gen_random_uuid()'), nullable=False),
+    sa.Column('user_id', sa.Uuid(), nullable=False),
+    sa.Column('title', sa.Text(), nullable=False),
+    sa.Column('description', sa.Text(), nullable=True),
+    sa.Column('quote', sa.Text(), nullable=True),
+    sa.Column('publishing_type', sa.Enum('PRIVATE', 'PUBLIC', 'FRIENDS', name='publishingtype'), nullable=True),
+    sa.Column('created_at', sa.DateTime(timezone=True), server_default='now()', nullable=True),
+    sa.ForeignKeyConstraint(['user_id'], ['users.id'], ),
+    sa.PrimaryKeyConstraint('id')
+    )
+    op.create_index(op.f('ix_goals_user_id'), 'goals', ['user_id'], unique=False)
     op.create_table('habit_templates',
     sa.Column('id', sa.Uuid(), server_default=sa.text('gen_random_uuid()'), nullable=False),
     sa.Column('category_id', sa.Uuid(), nullable=False),
@@ -121,6 +133,18 @@ def upgrade() -> None:
     sa.PrimaryKeyConstraint('id')
     )
     op.create_index(op.f('ix_social_profiles_user_id'), 'social_profiles', ['user_id'], unique=False)
+    op.create_table('tasks',
+    sa.Column('id', sa.Uuid(), server_default=sa.text('gen_random_uuid()'), nullable=False),
+    sa.Column('user_id', sa.Uuid(), nullable=False),
+    sa.Column('title', sa.Text(), nullable=False),
+    sa.Column('completed', sa.Boolean(), nullable=True),
+    sa.Column('publishing_type', sa.Enum('PRIVATE', 'PUBLIC', 'FRIENDS', name='publishingtype'), nullable=True),
+    sa.Column('end_time', sa.DateTime(timezone=True), nullable=True),
+    sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=True),
+    sa.ForeignKeyConstraint(['user_id'], ['users.id'], ),
+    sa.PrimaryKeyConstraint('id')
+    )
+    op.create_index(op.f('ix_tasks_user_id'), 'tasks', ['user_id'], unique=False)
     op.create_table('user_interests',
     sa.Column('user_id', sa.Uuid(), nullable=False),
     sa.Column('category_id', sa.Uuid(), nullable=False),
@@ -194,11 +218,15 @@ def downgrade() -> None:
     op.drop_index(op.f('ix_user_interests_user_id'), table_name='user_interests')
     op.drop_index(op.f('ix_user_interests_category_id'), table_name='user_interests')
     op.drop_table('user_interests')
+    op.drop_index(op.f('ix_tasks_user_id'), table_name='tasks')
+    op.drop_table('tasks')
     op.drop_index(op.f('ix_social_profiles_user_id'), table_name='social_profiles')
     op.drop_table('social_profiles')
     op.drop_index(op.f('ix_habit_templates_id'), table_name='habit_templates')
     op.drop_index(op.f('ix_habit_templates_category_id'), table_name='habit_templates')
     op.drop_table('habit_templates')
+    op.drop_index(op.f('ix_goals_user_id'), table_name='goals')
+    op.drop_table('goals')
     op.drop_index(op.f('ix_follows_following_id'), table_name='follows')
     op.drop_index(op.f('ix_follows_follower_id'), table_name='follows')
     op.drop_table('follows')
