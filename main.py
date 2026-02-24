@@ -9,8 +9,9 @@ from app.routes.v1 import (
     google_auth,
     xp,
     tasks,
-    goals
+    goals,
 )
+from app.routes.v1.habits import templates, progress
 
 app = FastAPI(
     title="Lore Of Ambition - API",
@@ -38,6 +39,8 @@ app.include_router(google_auth.router)
 app.include_router(xp.router)
 app.include_router(tasks.router)
 app.include_router(goals.router)
+app.include_router(templates.router)
+app.include_router(progress.router)
 
 
 @app.get("/")
