@@ -18,7 +18,6 @@ class HabitTemplate(Base):
     category_id = Column(ForeignKey("categories.id"), nullable=False, index=True)
     creator_id = Column(ForeignKey("users.id"), nullable=False)
     name = Column(Text, nullable=False)
-    icon_id = Column(ForeignKey("icons.id"))
     habit_type = Column(Enum(HabitType), default=HabitType.POSITIVE)
     is_approved = Column(Boolean, default=False)
     unit_id = Column(ForeignKey("units.id"), nullable=False)

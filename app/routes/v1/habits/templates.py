@@ -7,19 +7,38 @@ from app.schemas.habits import (
     HabitTemplateResponse,
     HabitTemplatePostRequest,
 )
+from typing import Optional
 from fastapi_pagination import Page
 from fastapi_pagination.ext.sqlalchemy import paginate
 from app.models.habits.habit_templates import HabitTemplate
+from app.models.units import Unit
+from app.models.icons import Icon
+from app.models.categories import Category
 
 router = APIRouter(prefix="/habits/templates", tags=["Habit Templates"])
 
 
 @router.get("", response_model=Page[HabitTemplateResponse])
 def get_habit_templates(
-    db: Session = Depends(get_db), user: User = Depends(get_current_user)
+    category_id: Optional[str],
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
 ):
-    templates = db.query(HabitTemplate)
-    return paginate(templates)
+    query = db.query(
+        HabitTemplate.id,
+        Category.name.label("category_name"),
+        HabitTemplate.name,
+        Icon.url.label("icon_url"),
+        HabitTemplate.habit_type,
+        Unit.name.label("unit_name"),
+        Unit.abbreviation.label("unit_abbreviation"),
+    )
+    if category_id:
+        query = query.filter(HabitTemplate.category_id == category_id)
+    query = query.join(Category, HabitTemplate.category_id == Category.id)
+    query = query.join(Icon, HabitTemplate.icon_id == Icon.id)
+    query = query.join(Unit, HabitTemplate.unit_id == Unit.id)
+    return paginate(query)
 
 
 @router.post("", response_model=HabitTemplateResponse)
@@ -28,7 +47,6 @@ def get_habit_templates(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
-
     new_template = HabitTemplate(
         category_id=request.category_id,
         creator_id=user.id,
@@ -47,5 +65,19 @@ def get_habit_templates(
 def get_created_templates(
     db: Session = Depends(get_db), user: User = Depends(get_current_user)
 ):
-    templates = db.query(HabitTemplate).filter(HabitTemplate.creator_id == user.id)
+    templates = (
+        db.query(
+            HabitTemplate.id,
+            Category.name.label("category_name"),
+            HabitTemplate.name,
+            Icon.url.label("icon_url"),
+            HabitTemplate.habit_type,
+            Unit.name.label("unit_name"),
+            Unit.abbreviation.label("unit_abbreviation"),
+        )
+        .filter(HabitTemplate.creator_id == user.id)
+        .join(Category, HabitTemplate.category_id == Category.id)
+        .join(Icon, HabitTemplate.icon_id == Icon.id)
+        .join(Unit, HabitTemplate.unit_id == Unit.id)
+    )
     return paginate(templates)

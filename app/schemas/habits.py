@@ -4,13 +4,12 @@ from app.schemas.common_enums import TargetType
 
 class HabitTemplateResponse(BaseModel):
     id: str
-    category_id: str
-    creator_id: str
+    category_name: str
     name: str
-    icon_id: str = None
+    icon_url: str
     habit_type: str
-    is_approved: bool
-    unit_id: str
+    unit_name: str
+    unit_abbreviation: str
 
 
 class HabitLogPostRequest(BaseModel):
