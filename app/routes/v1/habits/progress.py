@@ -55,6 +55,7 @@ def get_habit_templates(
                 ),
                 "unit_abbreviation": unit.abbreviation if unit else None,
                 "min_value": unit.min_value if unit else 0,
+                "target_type": user_habit.target_type,
             }
         )
 

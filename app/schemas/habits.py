@@ -1,8 +1,16 @@
 from pydantic import BaseModel
+from app.schemas.common_enums import TargetType
 
 
 class HabitTemplateResponse(BaseModel):
-    pass
+    id: str
+    category_id: str
+    creator_id: str
+    name: str
+    icon_id: str = None
+    habit_type: str
+    is_approved: bool
+    unit_id: str
 
 
 class HabitLogPostRequest(BaseModel):
@@ -18,7 +26,12 @@ class HabitLogPatchRequest(BaseModel):
 
 
 class HabitTemplatePostRequest(BaseModel):
-    pass
+    category_id: str
+    name: str
+    icon_id: str = None
+    habit_type: str
+    is_approved: bool = False
+    unit_id: str
 
 
 class HabitProgress(BaseModel):
@@ -27,5 +40,6 @@ class HabitProgress(BaseModel):
     value: int
     streak: int
     target_value: int
-    unit_abbervation: str
+    unit_abbreviation: str
     min_value: int = 0
+    target_type: TargetType = TargetType.DAILY
