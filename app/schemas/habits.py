@@ -40,6 +40,7 @@ class HabitProgress(BaseModel):
     value: int
     streak: int
     target_value: int
+    unit_name: str
     unit_abbreviation: str
     min_value: int = 0
     target_type: TargetType = TargetType.DAILY

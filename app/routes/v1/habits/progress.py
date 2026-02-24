@@ -53,6 +53,7 @@ def get_habit_templates(
                 "target_value": (
                     getattr(user_habit, "target_value", 0) if user_habit else 0
                 ),
+                "unit_name": unit.name if unit else None,
                 "unit_abbreviation": unit.abbreviation if unit else None,
                 "min_value": unit.min_value if unit else 0,
                 "target_type": user_habit.target_type,

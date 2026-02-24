@@ -35,7 +35,6 @@ def get_habit_templates(
         name=request.name,
         icon_id=request.icon_id,
         habit_type=request.habit_type,
-        is_approved=request.is_approved if hasattr(request, "is_approved") else False,
         unit_id=request.unit_id,
     )
     db.add(new_template)
