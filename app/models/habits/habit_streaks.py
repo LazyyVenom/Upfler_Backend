@@ -1,6 +1,7 @@
 from sqlalchemy import Column, ForeignKey, Integer, Date, text
 from app.db.database import Base
 
+
 class HabitStreak(Base):
     __tablename__ = "habit_streaks"
 

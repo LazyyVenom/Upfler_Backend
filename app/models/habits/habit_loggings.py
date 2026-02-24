@@ -1,11 +1,24 @@
-from sqlalchemy import Column, ForeignKey, Uuid, text, UniqueConstraint, Enum, Float, Date, DateTime, Text
+from sqlalchemy import (
+    Column,
+    ForeignKey,
+    Uuid,
+    text,
+    UniqueConstraint,
+    Enum,
+    Float,
+    Date,
+    DateTime,
+    Text,
+)
 from app.db.database import Base
 import enum
 
+
 class Status(enum.Enum):
-   COMPLETE = "COMPLETE"
-   INCOMPLETE = "INCOMPLETE"
-   SKIPPED = "SKIPPED"
+    COMPLETE = "COMPLETE"
+    INCOMPLETE = "INCOMPLETE"
+    SKIPPED = "SKIPPED"
+
 
 class HabitLogging(Base):
     __tablename__ = "habit_loggings"
@@ -15,10 +28,12 @@ class HabitLogging(Base):
     user_id = Column(ForeignKey("users.id"), nullable=False, index=True)
     status = Column(Enum(Status), default=Status.COMPLETE)
     value = Column(Float, nullable=False)
-    date = Column(Date, server_default=text("CURRENT_DATE"),nullable=False)
+    date = Column(Date, server_default=text("CURRENT_DATE"), nullable=False)
     log_note = Column(Text)
     logged_at = Column(DateTime(timezone=True), server_default="now()")
 
     __table_args__ = (
-            UniqueConstraint('template_id', 'user_id', 'date', name='template_user_date_uc'),
-        )
+        UniqueConstraint(
+            "template_id", "user_id", "date", name="template_user_date_uc"
+        ),
+    )

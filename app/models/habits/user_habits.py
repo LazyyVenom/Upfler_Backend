@@ -1,6 +1,17 @@
-from sqlalchemy import Column, ForeignKey, Uuid, text, UniqueConstraint, Enum, Float, Boolean, DateTime
+from sqlalchemy import (
+    Column,
+    ForeignKey,
+    Uuid,
+    text,
+    UniqueConstraint,
+    Enum,
+    Float,
+    Boolean,
+    DateTime,
+)
 from app.db.database import Base
 from app.schemas.common_enums import PublishingType, TargetType
+
 
 class UserHabit(Base):
     __tablename__ = "user_habits"
@@ -15,5 +26,5 @@ class UserHabit(Base):
     created_at = Column(DateTime(timezone=True), server_default="now()")
 
     __table_args__ = (
-            UniqueConstraint('template_id', 'user_id', name='template_user_uc'),
-        )
+        UniqueConstraint("template_id", "user_id", name="template_user_uc"),
+    )

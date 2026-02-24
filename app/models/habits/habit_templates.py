@@ -2,15 +2,19 @@ from app.db.database import Base
 from sqlalchemy import Column, Uuid, Text, text, ForeignKey, Enum, Boolean
 import enum
 
+
 class HabitType(enum.Enum):
-   POSITIVE = "POSITIVE"
-   NEGATIVE = "NEGATIVE"
-   NEUTRAL = "NEUTRAL"
+    POSITIVE = "POSITIVE"
+    NEGATIVE = "NEGATIVE"
+    NEUTRAL = "NEUTRAL"
+
 
 class HabitTemplate(Base):
     __tablename__ = "habit_templates"
 
-    id = Column(Uuid,primary_key=True,server_default=text("gen_random_uuid()"),index=True)
+    id = Column(
+        Uuid, primary_key=True, server_default=text("gen_random_uuid()"), index=True
+    )
     category_id = Column(ForeignKey("categories.id"), nullable=False, index=True)
     creator_id = Column(ForeignKey("users.id"), nullable=False)
     name = Column(Text, nullable=False)
