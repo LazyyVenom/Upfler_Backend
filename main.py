@@ -11,7 +11,7 @@ from app.routes.v1 import (
     tasks,
     goals,
 )
-from app.routes.v1.habits import templates, progress
+from app.routes.v1.habits import templates, user_habits
 
 app = FastAPI(
     title="Lore Of Ambition - API",
@@ -40,7 +40,7 @@ app.include_router(xp.router)
 app.include_router(tasks.router)
 app.include_router(goals.router)
 app.include_router(templates.router)
-app.include_router(progress.router)
+app.include_router(user_habits.router)
 
 
 @app.get("/")

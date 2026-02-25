@@ -11,10 +11,10 @@ from app.models.habits.habit_streaks import HabitStreak
 from app.models.habits.user_habits import UserHabit
 from app.models.units import Unit
 
-router = APIRouter(prefix="/habits", tags=["Habits"])
+router = APIRouter(prefix="/habits/users", tags=["Habits"])
 
 
-@router.get("/progress/me", response_model=List[HabitProgress])
+@router.get("/me", response_model=List[HabitProgress])
 def get_habit_templates(
     db: Session = Depends(get_db), user: User = Depends(get_current_user)
 ):

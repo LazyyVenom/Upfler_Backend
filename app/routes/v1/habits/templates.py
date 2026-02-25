@@ -22,6 +22,7 @@ router = APIRouter(prefix="/habits/templates", tags=["Habit Templates"])
 @router.get("", response_model=Page[HabitTemplateResponse])
 def get_habit_templates(
     category_id: Optional[str] = None,
+    search_query: Optional[str] = None,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
@@ -36,6 +37,10 @@ def get_habit_templates(
     )
     if category_id:
         query = query.filter(HabitTemplate.category_id == category_id)
+    if search_query:
+        print(search_query)
+        query = query.filter(HabitTemplate.name.ilike(f"{search_query}%"))
+
     query = query.join(Category, HabitTemplate.category_id == Category.id)
     query = query.join(Icon, HabitTemplate.icon_id == Icon.id)
     query = query.join(Unit, HabitTemplate.unit_id == Unit.id)
