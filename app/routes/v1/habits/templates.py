@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Path
 from sqlalchemy.orm import Session
 from app.models.users import User
 from app.db.database import get_db
@@ -7,6 +7,7 @@ from app.schemas.habits import (
     HabitTemplateResponse,
     HabitTemplatePostResponse,
     HabitTemplatePostRequest,
+    DetailedHabitTemplateResponse,
 )
 from typing import Optional
 from fastapi_pagination import Page
@@ -87,3 +88,26 @@ def get_created_templates(
         .join(Unit, HabitTemplate.unit_id == Unit.id)
     )
     return paginate(templates)
+
+
+@router.get("/{template_id}", response_model=DetailedHabitTemplateResponse)
+def get_detailed_template_info(
+    template_id: str = Path(..., description="ID of the habit template"),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    query = db.query(
+        HabitTemplate.id,
+        Category.name.label("category_name"),
+        HabitTemplate.name,
+        Icon.url.label("icon_url"),
+        HabitTemplate.habit_type,
+        Unit.name.label("unit_name"),
+        Unit.abbreviation.label("unit_abbreviation"),
+    )
+    query = query.filter(HabitTemplate.id == template_id)
+    query = query.join(Category, HabitTemplate.category_id == Category.id)
+    query = query.join(Icon, HabitTemplate.icon_id == Icon.id)
+    query = query.join(Unit, HabitTemplate.unit_id == Unit.id)
+
+    return query.first()

@@ -1,5 +1,5 @@
 from pydantic import BaseModel
-from app.schemas.common_enums import TargetType
+from app.schemas.common_enums import TargetType, PublishingType
 from uuid import UUID
 
 
@@ -12,6 +12,8 @@ class HabitTemplateResponse(BaseModel):
     unit_name: str
     unit_abbreviation: str
 
+class DetailedHabitTemplateResponse(HabitTemplateResponse):
+    pass
 
 class HabitLogPostRequest(BaseModel):
     pass
@@ -50,3 +52,9 @@ class HabitProgress(BaseModel):
     unit_abbreviation: str
     min_value: int = 0
     target_type: TargetType = TargetType.DAILY
+
+
+class TakeHabitRequest(BaseModel):
+    target_value: float
+    target_type: TargetType
+    publishing_type: PublishingType
