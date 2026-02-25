@@ -5,6 +5,7 @@ from app.db.database import get_db
 from app.core.dependencies import get_current_user
 from app.schemas.habits import (
     HabitTemplateResponse,
+    HabitTemplatePostResponse,
     HabitTemplatePostRequest,
 )
 from typing import Optional
@@ -20,7 +21,7 @@ router = APIRouter(prefix="/habits/templates", tags=["Habit Templates"])
 
 @router.get("", response_model=Page[HabitTemplateResponse])
 def get_habit_templates(
-    category_id: Optional[str],
+    category_id: Optional[str] = None,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
@@ -41,8 +42,8 @@ def get_habit_templates(
     return paginate(query)
 
 
-@router.post("", response_model=HabitTemplateResponse)
-def get_habit_templates(
+@router.post("", response_model=HabitTemplatePostResponse)
+def create_habit_templates(
     request: HabitTemplatePostRequest,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),

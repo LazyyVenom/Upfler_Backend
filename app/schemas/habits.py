@@ -1,9 +1,10 @@
 from pydantic import BaseModel
 from app.schemas.common_enums import TargetType
+from uuid import UUID
 
 
 class HabitTemplateResponse(BaseModel):
-    id: str
+    id: UUID
     category_name: str
     name: str
     icon_url: str
@@ -31,6 +32,12 @@ class HabitTemplatePostRequest(BaseModel):
     habit_type: str
     is_approved: bool = False
     unit_id: str
+
+
+class HabitTemplatePostResponse(HabitTemplatePostRequest):
+    category_id: UUID
+    unit_id: UUID
+    icon_id: UUID = None
 
 
 class HabitProgress(BaseModel):

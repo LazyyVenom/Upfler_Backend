@@ -20,4 +20,5 @@ class HabitTemplate(Base):
     name = Column(Text, nullable=False)
     habit_type = Column(Enum(HabitType), default=HabitType.POSITIVE)
     is_approved = Column(Boolean, default=False)
+    icon_id = Column(ForeignKey("icons.id"))
     unit_id = Column(ForeignKey("units.id"), nullable=False)
