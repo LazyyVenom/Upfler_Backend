@@ -57,7 +57,7 @@ def get_habit_templates(
     return progress_items
 
 
-@router.post("", status_code=status.HTTP_204_NO_CONTENT)
+@router.post("", status_code=status.HTTP_201_CREATED)
 def take_habit_template(
     request: TakeHabitRequest,
     db: Session = Depends(get_db),
@@ -83,6 +83,5 @@ def take_habit_template(
         )
         db.add(user_habit)
         db.commit()
-        db.refresh(user_habit)
 
     return

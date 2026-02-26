@@ -20,7 +20,7 @@ def get_created_templates(
     return categories
 
 
-@router.put("/{category_id}/take", status_code=status.HTTP_204_NO_CONTENT)
+@router.put("/{category_id}/take", status_code=status.HTTP_200_OK)
 def add_user_interest(
     category_id: UUID = Path(..., title="Category ID to add as interest"),
     db: Session = Depends(get_db),
