@@ -70,3 +70,20 @@ def mark_complete(
     db.commit()
     db.refresh(task)
     return task
+
+
+@router.delete("/{task_id}", status_code=status.HTTP_204_NO_CONTENT)
+def mark_complete(
+    task_id: UUID = Path(...),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    task = db.query(Task).filter(Task.id == task_id).first()
+    if not task:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
+    if task.user_id != user.id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN)
+
+    db.delete(task)
+    db.commit()
+    return
