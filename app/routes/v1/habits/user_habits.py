@@ -7,7 +7,6 @@ from app.core.dependencies import get_current_user
 from app.schemas.habits import HabitProgress, TakeHabitRequest
 from app.models.habits.habit_templates import HabitTemplate
 from app.models.habits.habit_loggings import HabitLogging
-from app.models.habits.habit_streaks import HabitStreak
 from app.models.habits.user_habits import UserHabit
 from app.models.units import Unit
 
@@ -20,17 +19,12 @@ def get_habit_templates(
 ):
 
     habits_for_user = (
-        db.query(UserHabit, HabitTemplate, HabitLogging, HabitStreak, Unit)
+        db.query(UserHabit, HabitTemplate, HabitLogging, Unit)
         .join(HabitTemplate, UserHabit.template_id == HabitTemplate.id)
         .outerjoin(
             HabitLogging,
             (HabitLogging.template_id == UserHabit.template_id)
             & (HabitLogging.user_id == UserHabit.user_id),
-        )
-        .outerjoin(
-            HabitStreak,
-            (HabitStreak.template_id == UserHabit.template_id)
-            & (HabitStreak.user_id == UserHabit.user_id),
         )
         .outerjoin(Unit, HabitTemplate.unit_id == Unit.id)
         .filter(UserHabit.user_id == user.id)
@@ -42,14 +36,13 @@ def get_habit_templates(
         user_habit = row[0]
         template = row[1]
         logging = row[2]
-        streak = row[3]
-        unit = row[4]
+        unit = row[3]
         progress_items.append(
             {
                 "template_id": template.id if template else None,
                 "name": template.name if template else None,
                 "value": logging.value if logging else 0,
-                "streak": streak.streak_count if streak else 0,
+                "streak": user_habit.streak_count if user_habit else 0,
                 "target_value": (
                     getattr(user_habit, "target_value", 0) if user_habit else 0
                 ),

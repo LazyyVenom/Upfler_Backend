@@ -8,6 +8,8 @@ from sqlalchemy import (
     Float,
     Boolean,
     DateTime,
+    Integer,
+    Date
 )
 from app.db.database import Base
 from app.schemas.common_enums import PublishingType, TargetType
@@ -23,6 +25,10 @@ class UserHabit(Base):
     target_value = Column(Float, nullable=False)
     is_active = Column(Boolean, default=True)
     target_type = Column(Enum(TargetType), default=TargetType.DAILY)
+    current_streak_count = Column(Integer, default=0, nullable=False)
+    longest_streak_count = Column(Integer, default=0, nullable=False)
+    current_streak_start_date = Column(Date)
+    last_logged_date = Column(Date)
     created_at = Column(DateTime(timezone=True), server_default="now()")
 
     __table_args__ = (

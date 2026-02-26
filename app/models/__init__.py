@@ -8,7 +8,6 @@ from .social_profiles import SocialProfile
 from .icons import Icon
 from .units import Unit
 from .habits.habit_loggings import HabitLogging
-from .habits.habit_streaks import HabitStreak
 from .habits.habit_templates import HabitTemplate
 from .habits.user_habits import UserHabit
 from .tasks import Task

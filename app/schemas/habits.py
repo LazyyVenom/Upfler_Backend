@@ -43,7 +43,7 @@ class HabitTemplatePostResponse(HabitTemplatePostRequest):
 
 
 class HabitProgress(BaseModel):
-    template_id: str
+    template_id: UUID
     name: str
     value: int
     streak: int
