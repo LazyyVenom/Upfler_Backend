@@ -40,7 +40,6 @@ def get_habit_templates(
     if category_id:
         query = query.filter(HabitTemplate.category_id == category_id)
     if search_query:
-        print(search_query)
         query = query.filter(HabitTemplate.name.ilike(f"{search_query}%"))
 
     query = query.join(Category, HabitTemplate.category_id == Category.id)

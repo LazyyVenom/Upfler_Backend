@@ -20,4 +20,4 @@ class TaskCreationRequest(TaskBase):
 
 
 class CompleteTaskRequest(BaseModel):
-    task_id: str
+    completed: bool

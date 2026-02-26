@@ -11,7 +11,7 @@ from app.models.habits.user_habits import UserHabit
 from app.models.units import Unit
 from uuid import UUID
 
-router = APIRouter(prefix="/habits/users", tags=["Habits"])
+router = APIRouter(prefix="/habits", tags=["Habits"])
 
 
 @router.get("/me", response_model=List[HabitProgress])
@@ -57,25 +57,26 @@ def get_habit_templates(
     return progress_items
 
 
-@router.patch("/{template_id}/take", status_code=status.HTTP_204_NO_CONTENT)
+@router.post("", status_code=status.HTTP_204_NO_CONTENT)
 def take_habit_template(
-    template_id: UUID = Path(..., description="ID of the habit template to take"),
-    request: TakeHabitRequest = None,
+    request: TakeHabitRequest,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
     if not request:
-        return HTTPException(400)
+        raise HTTPException(400)
 
     user_habit = (
         db.query(UserHabit)
-        .filter(UserHabit.user_id == user.id, UserHabit.template_id == template_id)
+        .filter(
+            UserHabit.user_id == user.id, UserHabit.template_id == request.template_id
+        )
         .first()
     )
     if not user_habit:
         user_habit = UserHabit(
             user_id=user.id,
-            template_id=template_id,
+            template_id=request.template_id,
             publishing_type=request.publishing_type,
             target_value=request.target_value,
             target_type=request.target_type,

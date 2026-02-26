@@ -56,6 +56,7 @@ class HabitProgress(BaseModel):
 
 
 class TakeHabitRequest(BaseModel):
+    template_id: UUID
     target_value: float
     target_type: TargetType
     publishing_type: PublishingType

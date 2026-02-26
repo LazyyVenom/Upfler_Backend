@@ -10,6 +10,7 @@ from app.routes.v1 import (
     xp,
     tasks,
     goals,
+    categories
 )
 from app.routes.v1.habits import templates, user_habits
 
@@ -41,6 +42,7 @@ app.include_router(tasks.router)
 app.include_router(goals.router)
 app.include_router(templates.router)
 app.include_router(user_habits.router)
+app.include_router(categories.router)
 
 
 @app.get("/")
