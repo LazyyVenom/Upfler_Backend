@@ -9,6 +9,7 @@ from app.models.habits.habit_templates import HabitTemplate
 from app.models.habits.habit_loggings import HabitLogging
 from app.models.habits.user_habits import UserHabit
 from app.models.units import Unit
+from uuid import UUID
 
 router = APIRouter(prefix="/habits/users", tags=["Habits"])
 
@@ -41,8 +42,8 @@ def get_habit_templates(
             {
                 "template_id": template.id if template else None,
                 "name": template.name if template else None,
-                "value": logging.value if logging else 0,
-                "streak": user_habit.streak_count if user_habit else 0,
+                "value": logging.value if logging else 70,
+                "streak": user_habit.current_streak_count if user_habit else 0,
                 "target_value": (
                     getattr(user_habit, "target_value", 0) if user_habit else 0
                 ),
@@ -58,7 +59,7 @@ def get_habit_templates(
 
 @router.patch("/{template_id}/take", status_code=status.HTTP_204_NO_CONTENT)
 def take_habit_template(
-    template_id: str = Path(..., description="ID of the habit template to take"),
+    template_id: UUID = Path(..., description="ID of the habit template to take"),
     request: TakeHabitRequest = None,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),

@@ -10,6 +10,7 @@ from app.schemas.habits import (
     DetailedHabitTemplateResponse,
 )
 from typing import Optional
+from uuid import UUID
 from fastapi_pagination import Page
 from fastapi_pagination.ext.sqlalchemy import paginate
 from app.models.habits.habit_templates import HabitTemplate
@@ -92,7 +93,7 @@ def get_created_templates(
 
 @router.get("/{template_id}", response_model=DetailedHabitTemplateResponse)
 def get_detailed_template_info(
-    template_id: str = Path(..., description="ID of the habit template"),
+    template_id: UUID = Path(..., description="ID of the habit template"),
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
