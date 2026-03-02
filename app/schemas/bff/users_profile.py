@@ -3,7 +3,7 @@ from typing import Optional, List
 from app.schemas.categories import ShortCategory
 from app.schemas.xp import XPStatus
 from app.schemas.habits import HabitProgress, HabitTemplateResponse
-
+from app.schemas.social_profiles import SocialProfileResponse
 
 class UserProfileResponse(BaseModel):
     name: str
@@ -15,3 +15,4 @@ class UserProfileResponse(BaseModel):
     user_progress: List[HabitProgress]
     habit_templates: List[HabitTemplateResponse]
     interests: List[ShortCategory]
+    social_profiles: List[SocialProfileResponse]

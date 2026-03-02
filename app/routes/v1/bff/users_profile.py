@@ -8,6 +8,7 @@ from app.models.avatars import Avatar
 from app.utils.xp_status_utils import get_xp_status
 from app.utils.habits_utils import get_user_habit_progress, get_user_habit_templates
 from app.utils.user_categories import get_user_categories
+from app.utils.user_socials import get_user_socials
 
 router = APIRouter(prefix="/users/profile", tags=["User Profile"])
 
@@ -41,5 +42,6 @@ def get_user_profile(
     response["xp_status"] = get_xp_status(db, cur_xp=req_user.xp_points)
     response["user_progress"] = get_user_habit_progress(db, req_user.id)
     response["habit_templates"] = get_user_habit_templates(db, req_user.id).all()
+    response["social_profiles"] = get_user_socials(db, req_user.id)
 
     return response
