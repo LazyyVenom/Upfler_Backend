@@ -17,6 +17,7 @@ from app.models.habits.habit_templates import HabitTemplate
 from app.models.units import Unit
 from app.models.icons import Icon
 from app.models.categories import Category
+from app.utils.habits_utils import get_user_habit_templates
 
 router = APIRouter(prefix="/habits/templates", tags=["Habit Templates"])
 
@@ -72,21 +73,7 @@ def create_habit_templates(
 def get_created_templates(
     db: Session = Depends(get_db), user: User = Depends(get_current_user)
 ):
-    templates = (
-        db.query(
-            HabitTemplate.id,
-            Category.name.label("category_name"),
-            HabitTemplate.name,
-            Icon.url.label("icon_url"),
-            HabitTemplate.habit_type,
-            Unit.name.label("unit_name"),
-            Unit.abbreviation.label("unit_abbreviation"),
-        )
-        .filter(HabitTemplate.creator_id == user.id)
-        .join(Category, HabitTemplate.category_id == Category.id)
-        .join(Icon, HabitTemplate.icon_id == Icon.id)
-        .join(Unit, HabitTemplate.unit_id == Unit.id)
-    )
+    templates = get_user_habit_templates(db, user.id)
     return paginate(templates)
 
 

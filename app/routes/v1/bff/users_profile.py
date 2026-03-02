@@ -2,12 +2,12 @@ from fastapi import APIRouter, Depends, HTTPException, Path, status
 from sqlalchemy.orm import Session
 from app.core.dependencies import get_current_user
 from app.models.users import User
-from app.models.categories import Category
-from app.models.user_interests import UserInterest
 from app.db.database import get_db
 from app.schemas.bff.users_profile import UserProfileResponse
 from app.models.avatars import Avatar
-
+from app.utils.xp_status_utils import get_xp_status
+from app.utils.habits_utils import get_user_habit_progress, get_user_habit_templates
+from app.utils.user_categories import get_user_categories
 
 router = APIRouter(prefix="/users/profile", tags=["User Profile"])
 
@@ -27,8 +27,8 @@ def get_user_profile(
         "mine": req_user.username == user.username,
         "username": username,
         "name": req_user.name,
+        "bio": req_user.bio,
         "country_code": req_user.country_code if req_user.country_code else "",
-        "xp_points": req_user.xp_points,
     }
     if req_user.avatar_id:
         response["avatar_url"] = (
@@ -37,11 +37,9 @@ def get_user_profile(
     else:
         response["avatar_url"] = ""
 
-    user_id = req_user.id
-    categories = (
-        db.query(Category)
-        .join(UserInterest, UserInterest.category_id == Category.id)
-        .filter(UserInterest.user_id == user_id)
-    ).all()
+    response["interests"] = get_user_categories(db, req_user.id)
+    response["xp_status"] = get_xp_status(db, cur_xp=req_user.xp_points)
+    response["user_progress"] = get_user_habit_progress(db, req_user.id)
+    response["habit_templates"] = get_user_habit_templates(db, req_user.id).all()
 
     return response

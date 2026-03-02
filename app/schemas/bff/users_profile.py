@@ -1,6 +1,8 @@
 from pydantic import BaseModel
 from typing import Optional, List
 from app.schemas.categories import ShortCategory
+from app.schemas.xp import XPStatus
+from app.schemas.habits import HabitProgress, HabitTemplateResponse
 
 
 class UserProfileResponse(BaseModel):
@@ -9,5 +11,7 @@ class UserProfileResponse(BaseModel):
     bio: Optional[str]
     avatar_url: Optional[str] = None
     country_code: Optional[str]
-    xp_points: int
+    xp_status: XPStatus
+    user_progress: List[HabitProgress]
+    habit_templates: List[HabitTemplateResponse]
     interests: List[ShortCategory]

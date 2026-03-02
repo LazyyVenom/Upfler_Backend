@@ -6,7 +6,7 @@ from app.db.database import get_db
 from app.core.dependencies import get_current_user
 from app.schemas.habits import HabitProgress, TakeHabitRequest
 from app.models.habits.user_habits import UserHabit
-from app.utils.habits_progress_utils import get_user_habit_progress
+from app.utils.habits_utils import get_user_habit_progress
 
 router = APIRouter(prefix="/habits", tags=["Habits"])
 
