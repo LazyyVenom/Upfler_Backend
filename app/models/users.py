@@ -1,12 +1,25 @@
-from sqlalchemy import Column, Integer, String, Boolean, Text, Uuid, Enum, ForeignKey, DateTime, text
+from sqlalchemy import (
+    Column,
+    Integer,
+    String,
+    Boolean,
+    Text,
+    Uuid,
+    Enum,
+    ForeignKey,
+    DateTime,
+    text,
+)
 import enum
 
 from app.db.database import Base
+
 
 class AccountType(enum.Enum):
     ADMIN = "ADMIN"
     USER = "USER"
     MOD = "MOD"
+
 
 class AccountStatus(enum.Enum):
     ACTIVE = "ACTIVE"
@@ -14,10 +27,13 @@ class AccountStatus(enum.Enum):
     DELETED = "DELETED"
     SUSPENDED = "SUSPENDED"
 
+
 class User(Base):
     __tablename__ = "users"
 
-    id = Column(Uuid,primary_key=True,server_default=text("gen_random_uuid()"),index=True)
+    id = Column(
+        Uuid, primary_key=True, server_default=text("gen_random_uuid()"), index=True
+    )
     first_name = Column(Text, nullable=False)
     last_name = Column(Text)
     username = Column(Text, unique=True, index=True)
@@ -33,5 +49,13 @@ class User(Base):
     password_reset_token = Column(Text)
     xp_points = Column(Integer, default=0)
     created_at = Column(DateTime(timezone=True), server_default="now()")
-    updated_at = Column(DateTime(timezone=True), server_default="now()", onupdate="now()")
+    updated_at = Column(
+        DateTime(timezone=True), server_default="now()", onupdate="now()"
+    )
     deleted_at = Column(DateTime(timezone=True))
+
+    @property
+    def name(self):
+        if self.last_name:
+            return f"{self.first_name} {self.last_name}"
+        return self.first_name

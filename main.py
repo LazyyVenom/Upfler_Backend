@@ -3,16 +3,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi_pagination import add_pagination
 from starlette.middleware.sessions import SessionMiddleware
 from app.configs.config import settings
-from app.routes.v1 import (
-    users,
-    auth,
-    google_auth,
-    xp,
-    tasks,
-    goals,
-    categories
-)
+from app.routes.v1 import users, auth, google_auth, xp, tasks, goals, categories
 from app.routes.v1.habits import templates, user_habits
+from app.routes.v1.bff import users_profile
 
 app = FastAPI(
     title="Lore Of Ambition - API",
@@ -43,6 +36,7 @@ app.include_router(goals.router)
 app.include_router(templates.router)
 app.include_router(user_habits.router)
 app.include_router(categories.router)
+app.include_router(users_profile.router)
 
 
 @app.get("/")
