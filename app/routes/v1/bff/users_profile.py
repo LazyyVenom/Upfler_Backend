@@ -5,6 +5,7 @@ from app.models.users import User
 from app.db.database import get_db
 from app.schemas.bff.users_profile import UserProfileResponse
 from app.models.avatars import Avatar
+from app.models.follows import Follow
 from app.utils.xp_status_utils import get_xp_status
 from app.utils.habits_utils import get_user_habit_progress, get_user_habit_templates
 from app.utils.user_categories import get_user_categories
@@ -38,6 +39,12 @@ def get_user_profile(
     else:
         response["avatar_url"] = ""
 
+    response["followers"] = (
+        db.query(Follow).filter(Follow.following_id == req_user.id).count()
+    )
+    response["following"] = (
+        db.query(Follow).filter(Follow.follower_id == req_user.id).count()
+    )
     response["interests"] = get_user_categories(db, req_user.id)
     response["xp_status"] = get_xp_status(db, cur_xp=req_user.xp_points)
     response["user_progress"] = get_user_habit_progress(db, req_user.id)
