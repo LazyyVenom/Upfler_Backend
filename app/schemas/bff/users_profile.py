@@ -9,6 +9,7 @@ class UserProfileResponse(BaseModel):
     name: str
     username: str
     bio: Optional[str]
+    mine: bool = False
     avatar_url: Optional[str] = None
     country_code: Optional[str]
     xp_status: XPStatus
