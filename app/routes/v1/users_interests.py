@@ -33,13 +33,37 @@ def add_user_interest(
     )
 
     if existing:
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="")
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Interest Already Exists")
 
     new_user_interest = UserInterest(category_id=category_id, user_id=user.id)
 
     db.add(new_user_interest)
     db.commit()
     return db.query(Category).filter(Category.id == category_id).first()
+
+@router.delete(
+    "/{category_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+def delete_user_interest(
+    category_id: UUID = Path(..., title="Category ID to delete as interest"),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    existing = (
+        db.query(UserInterest)
+        .filter(
+            UserInterest.user_id == user.id,
+            UserInterest.category_id == category_id,
+        )
+        .first()
+    )
+
+    if not existing:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Interest Not Found For The User")
+
+    db.delete(existing)
+    db.commit()
 
 
 @router.get("/me", response_model=Page[CategoriesResponse])

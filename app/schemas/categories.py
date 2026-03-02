@@ -6,4 +6,4 @@ class CategoriesResponse(BaseModel):
     id: UUID
     name: str
     description: Optional[str] = None
-    icon_id: UUID
+    icon_url: str
