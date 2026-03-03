@@ -24,5 +24,10 @@ def get_publishing_status_wise_data(
         if isinstance(pt, str):
             pt = PublishingType(pt)
         if pt in allowed:
-            result[pt].append(dict(row._mapping))
+            if hasattr(row, "_mapping"):
+                result[pt].append(dict(row._mapping))
+            else:
+                result[pt].append(
+                    {k: v for k, v in vars(row).items() if not k.startswith("_")}
+                )
     return result
