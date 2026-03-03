@@ -73,7 +73,7 @@ def mark_complete(
 
 
 @router.delete("/{task_id}", status_code=status.HTTP_204_NO_CONTENT)
-def mark_complete(
+def mark_incomplete(
     task_id: UUID = Path(...),
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
