@@ -17,6 +17,8 @@ class UserProfileResponse(BaseModel):
     avatar_url: Optional[str] = None
     followers: int = 0
     following: int = 0
+    follows_you: bool = False
+    you_follow: bool = False
     country_code: Optional[str]
     xp_status: XPStatus
     habit_templates: List[HabitTemplateResponse]

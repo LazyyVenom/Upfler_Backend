@@ -11,6 +11,9 @@ from app.utils.xp_status_utils import get_xp_status
 from app.utils.habits_utils import get_user_habit_progress, get_user_habit_templates
 from app.utils.user_categories_utils import get_user_categories
 from app.utils.social_features_utils import users_follow_status
+from app.utils.goals_utils import get_user_goals
+from app.utils.tasks_utils import get_user_tasks
+from app.utils.publishing_wise_utils import get_publishing_status_wise_data
 
 router = APIRouter(prefix="/users/profile", tags=["User Profile"])
 
@@ -53,18 +56,23 @@ def get_user_profile(
     )
     response["habit_templates"] = get_user_habit_templates(db, req_user.id).all()
     follow_unfollow_status = users_follow_status(db, req_user.id, user.id)
-    is_user_friends = follow_unfollow_status["friends"]
+    is_user_friends = follow_unfollow_status["friends"] or response["mine"]
     response["follows_you"] = follow_unfollow_status["follows_you"]
     response["you_follow"] = follow_unfollow_status["you_follow"]
-
-    response["user_progress"] = get_user_habit_progress(
-        db, req_user.id, mine=response["mine"], for_friends=is_user_friends
+    response["user_progress"] = get_publishing_status_wise_data(
+        get_user_habit_progress(db, req_user.id),
+        mine=response["mine"],
+        friends=is_user_friends,
     )
-    response["goals"] = get_user_habit_progress(
-        db, req_user.id, mine=response["mine"], for_friends=is_user_friends
+    response["goals"] = get_publishing_status_wise_data(
+        get_user_goals(db, req_user.id),
+        mine=response["mine"],
+        friends=is_user_friends,
     )
-    response["tasks"] = get_user_habit_progress(
-        db, req_user.id, mine=response["mine"], for_friends=is_user_friends
+    response["tasks"] = get_publishing_status_wise_data(
+        get_user_tasks(db, req_user.id),
+        mine=response["mine"],
+        friends=is_user_friends,
     )
 
     return response

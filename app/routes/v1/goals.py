@@ -9,6 +9,7 @@ from app.schemas.goals import GoalResponse, GoalCreationRequest
 from fastapi_pagination import Page
 from fastapi_pagination.ext.sqlalchemy import paginate
 from app.models.goals import Goal
+from app.utils.goals_utils import get_user_goals
 
 router = APIRouter(prefix="/goals", tags=["Goals"])
 
@@ -18,14 +19,7 @@ def get_self_goals(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
-    goals = (
-        db.query(Goal)
-        .filter(
-            Goal.user_id == user.id,
-        )
-        .order_by(Goal.created_at)
-    )
-    return paginate(goals)
+    return paginate(get_user_goals(db, user.id))
 
 
 @router.post("", response_model=GoalResponse, status_code=status.HTTP_201_CREATED)
