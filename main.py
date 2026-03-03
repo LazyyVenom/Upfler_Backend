@@ -6,6 +6,7 @@ from app.configs.config import settings
 from app.routes.v1 import users, auth, google_auth, xp, tasks, goals, categories
 from app.routes.v1.habits import templates, user_habits
 from app.routes.v1.bff import users_profile
+from app.routes.v1.social import follows
 
 app = FastAPI(
     title="Lore Of Ambition - API",
@@ -37,6 +38,7 @@ app.include_router(templates.router)
 app.include_router(user_habits.router)
 app.include_router(categories.router)
 app.include_router(users_profile.router)
+app.include_router(follows.router)
 
 
 @app.get("/")

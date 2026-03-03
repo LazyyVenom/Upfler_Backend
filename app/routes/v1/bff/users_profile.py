@@ -43,10 +43,10 @@ def get_user_profile(
     else:
         response["avatar_url"] = ""
 
-    response["followers"] = (
+    response["following"] = (
         db.query(Follow).filter(Follow.follower_id == req_user.id).count()
     )
-    response["following"] = (
+    response["followers"] = (
         db.query(Follow).filter(Follow.following_id == req_user.id).count()
     )
     response["interests"] = get_user_categories(db, req_user.id)
@@ -55,7 +55,7 @@ def get_user_profile(
         db.query(SocialProfile).filter(SocialProfile.user_id == req_user.id).all()
     )
     response["habit_templates"] = get_user_habit_templates(db, req_user.id).all()
-    follow_unfollow_status = users_follow_status(db, req_user.id, user.id)
+    follow_unfollow_status = users_follow_status(db, user.id, req_user.id)
     is_user_friends = follow_unfollow_status["friends"] or response["mine"]
     response["follows_you"] = follow_unfollow_status["follows_you"]
     response["you_follow"] = follow_unfollow_status["you_follow"]
