@@ -12,7 +12,9 @@ from app.models.categories import Category
 from typing import List
 
 
-def get_user_habit_progress(db: Session, user_id: UUID) -> List[HabitProgress]:
+def get_user_habit_progress(
+    db: Session, user_id: UUID, mine: bool = False, for_friends: bool = False
+) -> List[HabitProgress]:
     habits_for_user = (
         db.query(UserHabit, HabitTemplate, HabitLogging, Unit)
         .join(HabitTemplate, UserHabit.template_id == HabitTemplate.id)

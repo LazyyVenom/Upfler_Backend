@@ -12,6 +12,11 @@ class GoalBase(BaseModel):
     publishing_type: PublishingType
 
 
+class GoalShortResponse(BaseModel):
+    id: uuid.UUID
+    title: str
+
+
 class GoalCreationRequest(GoalBase):
     pass
 

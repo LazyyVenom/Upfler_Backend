@@ -6,10 +6,11 @@ from app.db.database import get_db
 from app.schemas.bff.users_profile import UserProfileResponse
 from app.models.avatars import Avatar
 from app.models.follows import Follow
+from app.models.social_profiles import SocialProfile
 from app.utils.xp_status_utils import get_xp_status
 from app.utils.habits_utils import get_user_habit_progress, get_user_habit_templates
-from app.utils.user_categories import get_user_categories
-from app.utils.user_socials import get_user_socials
+from app.utils.user_categories_utils import get_user_categories
+from app.utils.social_features_utils import users_follow_status
 
 router = APIRouter(prefix="/users/profile", tags=["User Profile"])
 
@@ -40,15 +41,30 @@ def get_user_profile(
         response["avatar_url"] = ""
 
     response["followers"] = (
-        db.query(Follow).filter(Follow.following_id == req_user.id).count()
+        db.query(Follow).filter(Follow.follower_id == req_user.id).count()
     )
     response["following"] = (
-        db.query(Follow).filter(Follow.follower_id == req_user.id).count()
+        db.query(Follow).filter(Follow.following_id == req_user.id).count()
     )
     response["interests"] = get_user_categories(db, req_user.id)
     response["xp_status"] = get_xp_status(db, cur_xp=req_user.xp_points)
-    response["user_progress"] = get_user_habit_progress(db, req_user.id)
+    response["social_profiles"] = (
+        db.query(SocialProfile).filter(SocialProfile.user_id == req_user.id).all()
+    )
     response["habit_templates"] = get_user_habit_templates(db, req_user.id).all()
-    response["social_profiles"] = get_user_socials(db, req_user.id)
+    follow_unfollow_status = users_follow_status(db, req_user.id, user.id)
+    is_user_friends = follow_unfollow_status["friends"]
+    response["follows_you"] = follow_unfollow_status["follows_you"]
+    response["you_follow"] = follow_unfollow_status["you_follow"]
+
+    response["user_progress"] = get_user_habit_progress(
+        db, req_user.id, mine=response["mine"], for_friends=is_user_friends
+    )
+    response["goals"] = get_user_habit_progress(
+        db, req_user.id, mine=response["mine"], for_friends=is_user_friends
+    )
+    response["tasks"] = get_user_habit_progress(
+        db, req_user.id, mine=response["mine"], for_friends=is_user_friends
+    )
 
     return response
