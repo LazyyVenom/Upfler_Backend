@@ -34,7 +34,7 @@ def get_user_profile(
     }
     if req_user.avatar_id:
         response["avatar_url"] = (
-            db.query(Avatar).filter(Avatar.id == req_user.avatar_id).first()
+            db.query(Avatar).filter(Avatar.id == req_user.avatar_id).first().url
         )
     else:
         response["avatar_url"] = ""
