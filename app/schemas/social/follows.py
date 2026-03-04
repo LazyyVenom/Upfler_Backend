@@ -9,7 +9,7 @@ class ShortFollowersResponse(BaseModel):
     follows_you: bool = True
 
 
-class ShortFollowingsResponse(BaseModel):
+class ShortFollowingResponse(BaseModel):
     username: str
     name: str
     avatar_url: str

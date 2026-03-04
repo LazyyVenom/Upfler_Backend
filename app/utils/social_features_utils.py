@@ -61,7 +61,7 @@ def build_followers_query(db: Session, target_user_id: str, current_user_id: str
     )
 
 
-def build_followings_query(db: Session, target_user_id: str, current_user_id: str):
+def build_following_query(db: Session, target_user_id: str, current_user_id: str):
     """Returns a query of users that `target_user_id` follows,
     annotated with whether they follow `current_user_id` back."""
     FollowBack = aliased(Follow)
