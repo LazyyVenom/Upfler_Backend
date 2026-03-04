@@ -1,8 +1,10 @@
 from pydantic import BaseModel
 from app.schemas.common_enums import TargetType, PublishingType
+from datetime import date, datetime
 from uuid import UUID
 from app.models.habits.habit_templates import HabitType
-
+from app.models.habits.habit_loggings import Status
+from typing import Optional
 
 class HabitTemplateResponse(BaseModel):
     id: UUID
@@ -13,18 +15,8 @@ class HabitTemplateResponse(BaseModel):
     unit_name: str
     unit_abbreviation: str
 
+
 class DetailedHabitTemplateResponse(HabitTemplateResponse):
-    pass
-
-class HabitLogPostRequest(BaseModel):
-    pass
-
-
-class HabitLogGetRequest(BaseModel):
-    pass
-
-
-class HabitLogPatchRequest(BaseModel):
     pass
 
 
@@ -60,3 +52,26 @@ class TakeHabitRequest(BaseModel):
     target_value: float
     target_type: TargetType
     publishing_type: PublishingType
+
+
+class HabitLogBase(BaseModel):
+    value: float
+    date: date
+    log_note: str
+
+
+class HabitLogResponse(HabitLogBase):
+    id: UUID
+    template_id: UUID
+    status: Status
+    logged_at: datetime
+
+
+class HabitLogPatchRequest(HabitLogBase):
+    value: Optional[float]
+    date: Optional[date]
+    log_note: Optional[str]
+
+
+class HabitLogPostRequest(HabitLogBase):
+    template_id: UUID
