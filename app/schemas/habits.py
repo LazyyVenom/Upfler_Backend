@@ -6,6 +6,7 @@ from app.models.habits.habit_templates import HabitType
 from app.models.habits.habit_loggings import Status
 from typing import Optional
 
+
 class HabitTemplateResponse(BaseModel):
     id: UUID
     category_name: str
@@ -65,12 +66,6 @@ class HabitLogResponse(HabitLogBase):
     template_id: UUID
     status: Status
     logged_at: datetime
-
-
-class HabitLogPatchRequest(HabitLogBase):
-    value: Optional[float]
-    date: Optional[date]
-    log_note: Optional[str]
 
 
 class HabitLogPostRequest(HabitLogBase):

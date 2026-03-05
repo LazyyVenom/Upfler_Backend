@@ -10,7 +10,6 @@ from uuid import UUID
 from datetime import date
 from app.schemas.habits import (
     HabitLogResponse,
-    HabitLogPatchRequest,
     HabitLogPostRequest,
 )
 
@@ -58,9 +57,11 @@ def add_habit_logs(
         .first()
     )
     if existing:
-        raise HTTPException(
-            status.HTTP_409_CONFLICT, "Log already exists for this date"
-        )
+        existing.value = request.value
+        existing.log_note = request.log_note
+        db.commit()
+        db.refresh(existing)
+        return existing
 
     log = HabitLogging(
         user_id=user.id,
@@ -70,49 +71,6 @@ def add_habit_logs(
         log_note=request.log_note,
     )
     db.add(log)
-    db.commit()
-    db.refresh(log)
-    return log
-
-
-@router.patch("/{log_id}", response_model=HabitLogResponse)
-def update_habit_logs(
-    request: HabitLogPatchRequest,
-    log_id: UUID = Path(..., description="Log ID to update"),
-    db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
-):
-    log = (
-        db.query(HabitLogging)
-        .filter(HabitLogging.id == log_id, HabitLogging.user_id == user.id)
-        .first()
-    )
-    if not log:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Log not found")
-
-    if request.date and request.date != log.date:
-        conflict = (
-            db.query(HabitLogging)
-            .filter(
-                HabitLogging.user_id == user.id,
-                HabitLogging.template_id == log.template_id,
-                HabitLogging.date == request.date,
-                HabitLogging.id != log_id,
-            )
-            .first()
-        )
-        if conflict:
-            raise HTTPException(
-                status.HTTP_409_CONFLICT, "Log already exists for the new date"
-            )
-
-    if request.value is not None:
-        log.value = request.value
-    if request.date is not None:
-        log.date = request.date
-    if request.log_note is not None:
-        log.log_note = request.log_note
-
     db.commit()
     db.refresh(log)
     return log
