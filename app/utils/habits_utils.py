@@ -18,7 +18,7 @@ def get_user_habit_progress(db: Session, user_id: UUID) -> RowReturningQuery:
         db.query(
             HabitTemplate.id.label("template_id"),
             HabitTemplate.name.label("name"),
-            func.coalesce(HabitLogging.value, 70).label("value"),
+            func.coalesce(HabitLogging.value, 0).label("value"),
             func.coalesce(UserHabit.current_streak_count, 0).label("streak"),
             func.coalesce(UserHabit.target_value, 0).label("target_value"),
             Unit.name.label("unit_name"),

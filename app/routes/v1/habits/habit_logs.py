@@ -1,4 +1,3 @@
-from typing import Optional, List
 from fastapi import APIRouter, Depends, HTTPException, status, Path, Query
 from sqlalchemy.orm import Session
 from app.models.users import User
@@ -6,29 +5,12 @@ from app.models.habits.habit_loggings import HabitLogging
 from app.models.habits.user_habits import UserHabit
 from app.db.database import get_db
 from app.core.dependencies import get_current_user
-from uuid import UUID
-from datetime import date
 from app.schemas.habits import (
     HabitLogResponse,
     HabitLogPostRequest,
 )
 
 router = APIRouter(prefix="/habits/logs", tags=["Habits"])
-
-
-@router.get("", response_model=List[HabitLogResponse])
-def get_habit_logs(
-    template_id: Optional[UUID] = Query(None),
-    log_date: Optional[date] = Query(None),
-    db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
-):
-    query = db.query(HabitLogging).filter(HabitLogging.user_id == user.id)
-    if template_id:
-        query = query.filter(HabitLogging.template_id == template_id)
-    if log_date:
-        query = query.filter(HabitLogging.date == log_date)
-    return query.order_by(HabitLogging.date.desc()).all()
 
 
 @router.post("", response_model=HabitLogResponse)

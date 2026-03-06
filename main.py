@@ -8,6 +8,7 @@ from app.routes.v1.habits import templates, user_habits
 from app.routes.v1.bff import users_profile
 from app.routes.v1.social import follows
 from app.routes.v1.analysis import habits_stats
+from app.routes.v1.habits import habit_logs
 
 app = FastAPI(
     title="Lore Of Ambition - API",
@@ -41,6 +42,7 @@ app.include_router(categories.router)
 app.include_router(users_profile.router)
 app.include_router(follows.router)
 app.include_router(habits_stats.router)
+app.include_router(habit_logs.router)
 
 
 @app.get("/")
