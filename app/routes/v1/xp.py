@@ -15,3 +15,4 @@ def get_self_xp_info(
 ):
     cur_xp = user.xp_points
     return get_xp_status(db, cur_xp)
+
