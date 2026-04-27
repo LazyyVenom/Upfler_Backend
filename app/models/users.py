@@ -56,6 +56,6 @@ class User(Base):
 
     @property
     def name(self):
-        if self.last_name:
+        if self.last_name != "":
             return f"{self.first_name} {self.last_name}"
         return self.first_name

@@ -44,7 +44,6 @@ app.include_router(follows.router)
 app.include_router(habits_stats.router)
 app.include_router(habit_logs.router)
 
-
 @app.get("/")
 def root():
     return {"message": "Welcome to LoreOfAmbition API"}
