@@ -1,9 +1,10 @@
 import logging
-from logging import Logger
-import sys
-from logging.handlers import RotatingFileHandler
-from app.configs.config import settings
 import os
+import sys
+from logging import Logger
+from logging.handlers import RotatingFileHandler
+
+from app.configs.config import settings
 
 logger: Logger = logging.getLogger("my_fastapi_app")
 logger.setLevel(logging.DEBUG if settings.DEBUG else logging.INFO)

@@ -1,16 +1,18 @@
+import enum
+
 from sqlalchemy import (
-    Column,
-    Integer,
-    String,
     Boolean,
-    Text,
-    Uuid,
+    Column,
+    DateTime,
     Enum,
     ForeignKey,
-    DateTime,
+    Integer,
+    String,
+    Text,
+    Uuid,
+    func,
     text,
 )
-import enum
 
 from app.db.database import Base
 
@@ -48,14 +50,14 @@ class User(Base):
     email_verified = Column(Boolean, default=False)
     password_reset_token = Column(Text)
     xp_points = Column(Integer, default=0)
-    created_at = Column(DateTime(timezone=True), server_default="now()")
+    created_at = Column(DateTime(timezone=True), server_default=text("now()"))
     updated_at = Column(
-        DateTime(timezone=True), server_default="now()", onupdate="now()"
+        DateTime(timezone=True), server_default=text("now()"), onupdate=func.now()
     )
     deleted_at = Column(DateTime(timezone=True))
 
     @property
-    def name(self):
-        if self.last_name != "":
+    def name(self) -> str:
+        if self.last_name:
             return f"{self.first_name} {self.last_name}"
         return self.first_name

@@ -1,36 +1,58 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from fastapi_pagination import add_pagination
 from starlette.middleware.sessions import SessionMiddleware
+
 from app.configs.config import settings
-from app.routes.v1 import users, auth, google_auth, xp, tasks, goals, categories
-from app.routes.v1.habits import templates, user_habits
-from app.routes.v1.bff import users_profile
-from app.routes.v1.social import follows
+from app.configs.logger_config import logger
+from app.routes.v1 import (
+    auth,
+    categories,
+    goals,
+    google_auth,
+    tasks,
+    users,
+    users_interests,
+    xp,
+)
 from app.routes.v1.analysis import habits_stats
-from app.routes.v1.habits import habit_logs
+from app.routes.v1.bff import users_profile
+from app.routes.v1.habits import habit_logs, templates, user_habits
+from app.routes.v1.social import follows
 
 app = FastAPI(
     title="UpFler - API",
     version="0.1.0",
 )
-add_pagination(app)
 
 app.add_middleware(
     SessionMiddleware,
     secret_key=settings.SESSION_SECRET_KEY.get_secret_value(),
-    https_only=False,
+    https_only=not settings.DEBUG,
+    same_site="lax",
 )
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=settings.CORS_ORIGINS,
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type"],
 )
 
+
+@app.exception_handler(Exception)
+async def unhandled_exception_handler(request: Request, exc: Exception):
+    logger.exception("Unhandled error on %s %s", request.method, request.url.path)
+    return JSONResponse(
+        status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        content={"detail": "Internal server error"},
+    )
+
+
 app.include_router(users.router)
+app.include_router(users_interests.router)
 app.include_router(auth.router)
 app.include_router(google_auth.router)
 app.include_router(xp.router)
@@ -44,6 +66,14 @@ app.include_router(follows.router)
 app.include_router(habits_stats.router)
 app.include_router(habit_logs.router)
 
+add_pagination(app)
+
+
 @app.get("/")
 def root():
     return {"message": "Welcome to UpFler API"}
+
+
+@app.get("/health")
+def health():
+    return {"status": "ok"}

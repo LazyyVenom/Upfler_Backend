@@ -1,6 +1,6 @@
-from pydantic import BaseModel
 from uuid import UUID
-from typing import Optional
+
+from pydantic import BaseModel
 
 
 class ShortCategory(BaseModel):
@@ -10,4 +10,4 @@ class ShortCategory(BaseModel):
 
 
 class CategoriesResponse(ShortCategory):
-    description: Optional[str] = None
+    description: str | None = None

@@ -1,17 +1,19 @@
+import enum
+
 from sqlalchemy import (
     Column,
-    ForeignKey,
-    Uuid,
-    text,
-    UniqueConstraint,
-    Enum,
-    Float,
     Date,
     DateTime,
+    Enum,
+    Float,
+    ForeignKey,
     Text,
+    UniqueConstraint,
+    Uuid,
+    text,
 )
+
 from app.db.database import Base
-import enum
 
 
 class Status(enum.Enum):
@@ -30,7 +32,7 @@ class HabitLogging(Base):
     value = Column(Float, nullable=False)
     date = Column(Date, server_default=text("CURRENT_DATE"), nullable=False)
     log_note = Column(Text)
-    logged_at = Column(DateTime(timezone=True), server_default="now()")
+    logged_at = Column(DateTime(timezone=True), server_default=text("now()"))
 
     __table_args__ = (
         UniqueConstraint(

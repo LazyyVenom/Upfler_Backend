@@ -1,5 +1,7 @@
+from sqlalchemy import Column, Float, Text, Uuid, text
+
 from app.db.database import Base
-from sqlalchemy import Column, Uuid, Text, text, Float
+
 
 class Unit(Base):
     __tablename__ = "units"

@@ -1,83 +1,34 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
-from sqlalchemy.exc import IntegrityError
-from jose import JWTError
-from app.core.security import verify_password, create_access_token, create_refresh_token, decode_token, hash_password
-from app.schemas.auth import Token, UserLogin, UserRegister, RefreshTokenRequest
-from app.models.users import AccountStatus
-from app.models.users import User
+
+from app.core.security import REFRESH_TOKEN_TYPE, decode_token
 from app.db.database import get_db
+from app.schemas.auth import RefreshTokenRequest, Token, UserLogin, UserRegister
+from app.services.auth import (
+    authenticate,
+    get_active_user_by_id,
+    issue_tokens,
+    register,
+)
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
+
 @router.post("/login", response_model=Token)
 def login(user_in: UserLogin, db: Session = Depends(get_db)):
-    user = db.query(User).filter(
-        (User.username == user_in.identifier) | (User.email == user_in.identifier)
-    ).first()
-    
-    if not user or not verify_password(user_in.password, user.password_hash):
-        raise HTTPException(status_code=401, detail="Invalid credentials")
+    return issue_tokens(authenticate(db, user_in))
 
-    if user.account_status != AccountStatus.ACTIVE:
-        raise HTTPException(status_code=403, detail="User not active")
-
-    token_data = {"id": str(user.id), "role": user.account_type.value}
-
-    access_token = create_access_token(token_data)
-    refresh_token = create_refresh_token(token_data)
-
-    return {"access_token": access_token, "refresh_token": refresh_token, "token_type": "bearer"}
 
 @router.post("/refresh-token", response_model=Token)
 def refresh_token(request: RefreshTokenRequest, db: Session = Depends(get_db)):
-    try:
-        payload = decode_token(request.refresh_token)
-        user_id = payload.get("id")
-    except JWTError:
-        raise HTTPException(status_code=401, detail="Tampered refresh token")
-    except:
-        raise HTTPException(status_code=401, detail="Invalid refresh token")
+    payload = decode_token(request.refresh_token, REFRESH_TOKEN_TYPE)
+    if not payload:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid refresh token"
+        )
+    return issue_tokens(get_active_user_by_id(db, payload.get("id")))
 
-    user = db.query(User).filter(User.id == user_id).first()
 
-    if not user or user.account_status != AccountStatus.ACTIVE:
-        raise HTTPException(status_code=401, detail="Invalid user")
-
-    token_data = {"id": str(user.id), "role": user.account_type.value}
-
-    access_token = create_access_token(token_data)
-    refresh_token = create_refresh_token(token_data)
-
-    return {"access_token": access_token, "refresh_token": refresh_token, "token_type": "bearer"}
-
-@router.post("/register", response_model=Token)
+@router.post("/register", response_model=Token, status_code=status.HTTP_201_CREATED)
 def register_user(request: UserRegister, db: Session = Depends(get_db)):
-    existing = db.query(User).filter(
-        (User.username == request.username) | (User.email == request.email)
-    ).first()
-    if existing:
-        raise HTTPException(status_code=400, detail="Username or email already exists")
-
-    hashed_password = hash_password(request.password)
-    new_user = User(
-        email=request.email,
-        username=request.username,
-        first_name=request.first_name,
-        last_name=request.last_name,
-        password_hash=hashed_password
-    )
-    try:
-        db.add(new_user)
-        db.commit()
-        db.refresh(new_user)
-    except IntegrityError:
-        db.rollback()
-        raise HTTPException(status_code=400, detail="Registration failed! duplicate username")
-
-    token_data = {"id": str(new_user.id), "role": new_user.account_type.value}
-    
-    access_token = create_access_token(token_data)
-    refresh_token = create_refresh_token(token_data)
-
-    return {"access_token": access_token, "refresh_token": refresh_token, "token_type": "bearer"}
+    return issue_tokens(register(db, request))

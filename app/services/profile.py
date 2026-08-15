@@ -1,0 +1,75 @@
+from uuid import UUID
+
+from sqlalchemy import func
+from sqlalchemy.orm import Session
+
+from app.models.follows import Follow
+from app.models.social_profiles import SocialProfile
+from app.models.users import User
+from app.services.categories import get_user_categories
+from app.services.goals import get_user_goals
+from app.services.habits import get_user_habit_progress, get_user_habit_templates
+from app.services.social import users_follow_status
+from app.services.tasks import get_user_tasks
+from app.services.users import get_avatar_url
+from app.services.visibility import get_publishing_status_wise_data
+from app.services.xp import get_xp_status
+
+PROFILE_COLLECTION_LIMIT = 100
+
+
+def get_follow_counts(db: Session, user_id: UUID) -> dict:
+    row = db.query(
+        func.count(Follow.id).filter(Follow.follower_id == user_id).label("following"),
+        func.count(Follow.id).filter(Follow.following_id == user_id).label("followers"),
+    ).one()
+    return {"following": row.following, "followers": row.followers}
+
+
+def build_user_profile(db: Session, viewer: User, target: User) -> dict:
+    mine = viewer.id == target.id
+    follow_status = users_follow_status(db, viewer.id, target.id)
+    is_friend = follow_status["friends"] or mine
+
+    counts = get_follow_counts(db, target.id)
+
+    return {
+        "mine": mine,
+        "username": target.username,
+        "name": target.name,
+        "bio": target.bio,
+        "country_code": target.country_code or "",
+        "avatar_url": get_avatar_url(db, target.avatar_id),
+        "following": counts["following"],
+        "followers": counts["followers"],
+        "follows_you": follow_status["follows_you"],
+        "you_follow": follow_status["you_follow"],
+        "interests": get_user_categories(db, target.id),
+        "xp_status": get_xp_status(db, cur_xp=target.xp_points),
+        "social_profiles": (
+            db.query(SocialProfile)
+            .filter(SocialProfile.user_id == target.id)
+            .limit(PROFILE_COLLECTION_LIMIT)
+            .all()
+        ),
+        "habit_templates": (
+            get_user_habit_templates(db, target.id)
+            .limit(PROFILE_COLLECTION_LIMIT)
+            .all()
+        ),
+        "user_progress": get_publishing_status_wise_data(
+            get_user_habit_progress(db, target.id).limit(PROFILE_COLLECTION_LIMIT),
+            mine=mine,
+            friends=is_friend,
+        ),
+        "goals": get_publishing_status_wise_data(
+            get_user_goals(db, target.id).limit(PROFILE_COLLECTION_LIMIT),
+            mine=mine,
+            friends=is_friend,
+        ),
+        "tasks": get_publishing_status_wise_data(
+            get_user_tasks(db, target.id).limit(PROFILE_COLLECTION_LIMIT),
+            mine=mine,
+            friends=is_friend,
+        ),
+    }

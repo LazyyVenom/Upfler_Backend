@@ -1,14 +1,12 @@
-from fastapi import Request, APIRouter, Depends, HTTPException
-from fastapi.responses import RedirectResponse
 from authlib.integrations.starlette_client import OAuth, OAuthError
+from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
-from sqlalchemy.exc import IntegrityError
-from app.core.security import create_access_token, create_refresh_token
+
 from app.configs.config import settings
-# from app.configs.logger_config import logger
-from app.utils.username_utils import generate_username, random_username
+from app.configs.logger_config import logger
 from app.db.database import get_db
-from app.models.users import User
+from app.services.auth import get_or_create_google_user, issue_tokens
 
 router = APIRouter(prefix="/auth/google", tags=["Google Authentication"])
 
@@ -18,14 +16,15 @@ oauth.register(
     client_id=settings.GOOGLE_OAUTH_CLIENT_ID,
     client_secret=settings.GOOGLE_OAUTH_CLIENT_SECRET.get_secret_value(),
     server_metadata_url="https://accounts.google.com/.well-known/openid-configuration",
-    client_kwargs={
-        "scope": "openid email profile"
-    }
+    client_kwargs={"scope": "openid email profile"},
 )
+
 
 @router.get("")
 async def auth_google(request: Request):
-    return await oauth.google.authorize_redirect(request, redirect_uri=settings.GOOGLE_REDIRECT_URL)
+    return await oauth.google.authorize_redirect(
+        request, redirect_uri=settings.GOOGLE_REDIRECT_URL
+    )
 
 
 @router.get("/callback")
@@ -33,46 +32,25 @@ async def google_callback(request: Request, db: Session = Depends(get_db)):
     try:
         token = await oauth.google.authorize_access_token(request)
     except OAuthError:
-        raise HTTPException(400, "Unable to Authorize Access Token")
+        logger.warning("Google OAuth token exchange failed")
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST, "Unable to authorize access token"
+        ) from None
+
     user_info = token.get("userinfo") or {}
-    email = user_info.get("email")
 
-    if not email:
-        raise HTTPException(400, "No Email Found!")
+    if not user_info.get("email"):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "No email found")
 
-    user = db.query(User).filter(User.email == email).first()
-
-    if not user:
-        first_name = user_info.get("given_name") or ""
-        last_name = user_info.get("family_name") or ""
-        username = random_username()
-
-        # 3 Username Trying
-        for _ in range(3):
-            candidate_username = generate_username(first_name,last_name)
-            if not db.query(User).filter(User.username == candidate_username).first():
-                username = candidate_username
-                break
-
-        user = User(
-            first_name = first_name,
-            last_name = last_name,
-            username = username,
-            email = email,
-            email_verified = True
+    if not user_info.get("email_verified"):
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST, "Google account email is not verified"
         )
-        try:
-            db.add(user)
-            db.commit()
-            db.refresh(user)
 
-        except IntegrityError:
-            db.rollback()
-            raise HTTPException(status_code=400, detail="Registration failed! duplicate username")
-
-    token_data = {"id": str(user.id), "role": user.account_type.value}
-    access_token = create_access_token(token_data)
-    refresh_token = create_refresh_token(token_data)
-
-    redirect_url = f"{settings.FRONTEND_OAUTH_REDIRECT}?access_token={access_token}&refresh_token={refresh_token}"
+    tokens = issue_tokens(get_or_create_google_user(db, user_info))
+    redirect_url = (
+        f"{settings.FRONTEND_OAUTH_REDIRECT}"
+        f"#access_token={tokens['access_token']}"
+        f"&refresh_token={tokens['refresh_token']}"
+    )
     return RedirectResponse(url=redirect_url)

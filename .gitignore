@@ -6,3 +6,6 @@ __pycache__/
 logs*
 *.log
 temp.*
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/

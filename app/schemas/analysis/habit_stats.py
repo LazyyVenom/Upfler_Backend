@@ -1,13 +1,13 @@
-from pydantic import BaseModel
-from uuid import UUID
-from typing import Dict
 from datetime import date
+from uuid import UUID
+
+from pydantic import BaseModel
 
 
 class HabitStatsResponse(BaseModel):
     habit_id: UUID
     start_date: date
     end_date: date
-    data: Dict[date, int]
+    data: dict[date, int]
     total_count: int
     streak: int

@@ -1,6 +1,9 @@
-from app.db.database import Base
-from sqlalchemy import Column, Uuid, Text, Integer, Enum, text
 import enum
+
+from sqlalchemy import Column, Enum, Integer, Text, Uuid, text
+
+from app.db.database import Base
+
 
 class LevelCategory(enum.Enum):
     STRAY = "STRAY"

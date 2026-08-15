@@ -1,0 +1,115 @@
+from uuid import UUID
+
+from fastapi import HTTPException, status
+from sqlalchemy import and_, exists, func, literal, or_
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.orm import Session, aliased
+
+from app.models.avatars import Avatar
+from app.models.follows import Follow
+from app.models.users import AccountStatus, User
+
+
+def users_follow_status(db: Session, user_id: UUID, other_user_id: UUID) -> dict:
+    rows = (
+        db.query(Follow.follower_id, Follow.following_id)
+        .filter(
+            or_(
+                and_(
+                    Follow.follower_id == user_id,
+                    Follow.following_id == other_user_id,
+                ),
+                and_(
+                    Follow.follower_id == other_user_id,
+                    Follow.following_id == user_id,
+                ),
+            )
+        )
+        .all()
+    )
+
+    you_follow = any(row.follower_id == user_id for row in rows)
+    follows_you = any(row.follower_id == other_user_id for row in rows)
+
+    return {
+        "you_follow": you_follow,
+        "follows_you": follows_you,
+        "friends": you_follow and follows_you,
+    }
+
+
+def is_users_friends(db: Session, user_id: UUID, other_user_id: UUID) -> bool:
+    return users_follow_status(db, user_id, other_user_id)["friends"]
+
+
+def build_followers_query(db: Session, target_user_id: UUID, current_user_id: UUID):
+    follow_back = aliased(Follow)
+    return (
+        db.query(
+            User.username.label("username"),
+            func.concat_ws(" ", User.first_name, User.last_name).label("name"),
+            Avatar.url.label("avatar_url"),
+            exists()
+            .where(follow_back.follower_id == current_user_id)
+            .where(follow_back.following_id == User.id)
+            .label("you_follow"),
+            literal(True).label("follows_you"),
+        )
+        .select_from(Follow)
+        .filter(Follow.following_id == target_user_id)
+        .join(User, User.id == Follow.follower_id)
+        .outerjoin(Avatar, User.avatar_id == Avatar.id)
+    )
+
+
+def build_following_query(db: Session, target_user_id: UUID, current_user_id: UUID):
+    follow_back = aliased(Follow)
+    return (
+        db.query(
+            User.username.label("username"),
+            func.concat_ws(" ", User.first_name, User.last_name).label("name"),
+            Avatar.url.label("avatar_url"),
+            literal(True).label("you_follow"),
+            exists()
+            .where(follow_back.follower_id == User.id)
+            .where(follow_back.following_id == current_user_id)
+            .label("follows_you"),
+        )
+        .select_from(Follow)
+        .filter(Follow.follower_id == target_user_id)
+        .join(User, User.id == Follow.following_id)
+        .outerjoin(Avatar, User.avatar_id == Avatar.id)
+    )
+
+
+def follow_user(db: Session, follower: User, username: str) -> None:
+    target = (
+        db.query(User).filter(User.username == username).first()
+    )
+    if not target:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "User Not Found")
+
+    if target.account_status != AccountStatus.ACTIVE:
+        raise HTTPException(status.HTTP_410_GONE, "User Inactive")
+
+    if follower.id == target.id:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Can't Follow Your Self")
+
+    statement = (
+        insert(Follow)
+        .values(follower_id=follower.id, following_id=target.id)
+        .on_conflict_do_nothing(constraint="following_follower_uc")
+    )
+    db.execute(statement)
+    db.commit()
+
+
+def unfollow_user(db: Session, follower: User, username: str) -> None:
+    target = db.query(User).filter(User.username == username).first()
+    if not target:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "User Not Found")
+
+    db.query(Follow).filter(
+        Follow.follower_id == follower.id, Follow.following_id == target.id
+    ).delete()
+    db.commit()

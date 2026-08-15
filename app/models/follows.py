@@ -1,6 +1,7 @@
-from sqlalchemy import Column, Uuid, DateTime, ForeignKey, UniqueConstraint, text
+from sqlalchemy import Column, DateTime, ForeignKey, UniqueConstraint, Uuid, text
 
 from app.db.database import Base
+
 
 class Follow(Base):
     __tablename__ = "follows"
@@ -8,7 +9,7 @@ class Follow(Base):
     id = Column(Uuid, primary_key=True,server_default=text("gen_random_uuid()"))
     follower_id = Column(ForeignKey("users.id"), index=True)
     following_id = Column(ForeignKey("users.id"), index=True)
-    created_at = Column(DateTime(timezone=True), default="now()")
+    created_at = Column(DateTime(timezone=True), server_default=text("now()"))
     
     __table_args__ = (
             UniqueConstraint('follower_id', 'following_id', name='following_follower_uc'),

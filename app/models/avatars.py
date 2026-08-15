@@ -1,5 +1,7 @@
+from sqlalchemy import Column, Text, Uuid, text
+
 from app.db.database import Base
-from sqlalchemy import Column, Uuid, Text, text
+
 
 class Avatar(Base):
     __tablename__ = "avatars"

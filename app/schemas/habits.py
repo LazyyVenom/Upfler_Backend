@@ -1,20 +1,23 @@
-from pydantic import BaseModel
-from app.schemas.common_enums import TargetType, PublishingType
 from datetime import date, datetime
 from uuid import UUID
-from app.models.habits.habit_templates import HabitType
+
+from pydantic import BaseModel, ConfigDict, Field
+
 from app.models.habits.habit_loggings import Status
-from typing import Optional
+from app.models.habits.habit_templates import HabitType
+from app.schemas.common_enums import PublishingType, TargetType
 
 
 class HabitTemplateResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: UUID
     category_name: str
     name: str
-    icon_url: str
-    habit_type: str
+    icon_url: str | None = None
+    habit_type: HabitType
     unit_name: str
-    unit_abbreviation: str
+    unit_abbreviation: str | None = None
 
 
 class DetailedHabitTemplateResponse(HabitTemplateResponse):
@@ -22,50 +25,59 @@ class DetailedHabitTemplateResponse(HabitTemplateResponse):
 
 
 class HabitTemplatePostRequest(BaseModel):
-    category_id: str
-    name: str
-    icon_id: str = None
-    habit_type: HabitType
-    is_approved: bool = False
-    unit_id: str
-
-
-class HabitTemplatePostResponse(HabitTemplatePostRequest):
     category_id: UUID
+    name: str = Field(min_length=1, max_length=100)
+    icon_id: UUID | None = None
+    habit_type: HabitType = HabitType.POSITIVE
     unit_id: UUID
-    icon_id: UUID = None
+
+
+class HabitTemplatePostResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    category_id: UUID
+    name: str
+    icon_id: UUID | None = None
+    habit_type: HabitType
+    is_approved: bool
+    unit_id: UUID
 
 
 class HabitProgress(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     template_id: UUID
     name: str
-    value: int
+    value: float
     streak: int
-    target_value: int
-    unit_name: str
-    unit_abbreviation: str
-    min_value: int = 0
+    target_value: float
+    unit_name: str | None = None
+    unit_abbreviation: str | None = None
+    min_value: float = 0
     target_type: TargetType = TargetType.DAILY
 
 
 class TakeHabitRequest(BaseModel):
     template_id: UUID
-    target_value: float
-    target_type: TargetType
-    publishing_type: PublishingType
+    target_value: float = Field(gt=0)
+    target_type: TargetType = TargetType.DAILY
+    publishing_type: PublishingType = PublishingType.PUBLIC
 
 
 class HabitLogBase(BaseModel):
-    value: float
+    value: float = Field(ge=0)
     date: date
-    log_note: str
+    log_note: str | None = Field(default=None, max_length=500)
 
 
 class HabitLogResponse(HabitLogBase):
+    model_config = ConfigDict(from_attributes=True)
+
     id: UUID
     template_id: UUID
     status: Status
-    logged_at: datetime
+    logged_at: datetime | None = None
 
 
 class HabitLogPostRequest(HabitLogBase):

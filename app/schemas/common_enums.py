@@ -1,5 +1,6 @@
 import enum
 
+
 class PublishingType(enum.Enum):
    PRIVATE = "PRIVATE"
    PUBLIC = "PUBLIC"

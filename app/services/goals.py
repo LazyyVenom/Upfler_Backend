@@ -1,5 +1,7 @@
-from sqlalchemy.orm import Session
 from uuid import UUID
+
+from sqlalchemy.orm import Session
+
 from app.models.goals import Goal
 
 

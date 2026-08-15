@@ -1,14 +1,15 @@
-from pydantic import BaseModel
-from typing import Optional
-from datetime import datetime
-from app.schemas.common_enums import PublishingType
 import uuid
+from datetime import datetime
+
+from pydantic import BaseModel
+
+from app.schemas.common_enums import PublishingType
 
 
 class GoalBase(BaseModel):
     title: str
-    description: Optional[str] = None
-    quote: Optional[str] = None
+    description: str | None = None
+    quote: str | None = None
     publishing_type: PublishingType
 
 

@@ -1,0 +1,107 @@
+import os
+import uuid
+
+import pytest
+from fastapi.testclient import TestClient
+
+os.environ.setdefault("DATABASE_URL", "postgresql://probe@127.0.0.1:55432/upflerprobe")
+os.environ.setdefault("SECRET_KEY", "test-secret")
+os.environ.setdefault("SESSION_SECRET_KEY", "test-session")
+os.environ.setdefault("GOOGLE_OAUTH_CLIENT_ID", "test")
+os.environ.setdefault("GOOGLE_OAUTH_CLIENT_SECRET", "test")
+os.environ.setdefault("GOOGLE_REDIRECT_URL", "http://localhost:8000/auth/google/callback")
+os.environ.setdefault("FRONTEND_OAUTH_REDIRECT", "http://localhost:5173/google-callback")
+
+
+@pytest.fixture(scope="session")
+def app():
+    import app.models  # noqa: F401
+    from app.db.database import Base, engine
+
+    Base.metadata.create_all(engine)
+
+    import main
+
+    return main.app
+
+
+@pytest.fixture()
+def client(app):
+    return TestClient(app, raise_server_exceptions=False)
+
+
+@pytest.fixture()
+def db():
+    from app.db.database import SessionLocal
+
+    session = SessionLocal()
+    yield session
+    session.close()
+
+
+@pytest.fixture()
+def auth_headers(client):
+    suffix = uuid.uuid4().hex[:8]
+    response = client.post(
+        "/auth/register",
+        json={
+            "email": f"{suffix}@example.com",
+            "username": f"u{suffix}",
+            "first_name": "Test",
+            "last_name": "User",
+            "password": "password123",
+        },
+    )
+    assert response.status_code == 201, response.text
+    return {"Authorization": f"Bearer {response.json()['access_token']}"}
+
+
+@pytest.fixture()
+def habit_fixtures(db):
+    from app.models.categories import Category
+    from app.models.icons import Icon
+    from app.models.units import Unit
+
+    icon = Icon(name="icon", url="http://example.com/icon.png")
+    db.add(icon)
+    db.commit()
+    db.refresh(icon)
+
+    category = Category(name=f"Cat{uuid.uuid4().hex[:6]}", icon_id=icon.id)
+    unit = Unit(name="Kilometers", max_value=100, min_value=0, step_size=0.5, abbreviation="km")
+    db.add_all([category, unit])
+    db.commit()
+    db.refresh(category)
+    db.refresh(unit)
+
+    return {"icon": icon, "category": category, "unit": unit}
+
+
+@pytest.fixture()
+def habit(client, auth_headers, habit_fixtures):
+    response = client.post(
+        "/habits/templates",
+        json={
+            "category_id": str(habit_fixtures["category"].id),
+            "name": "Run",
+            "icon_id": str(habit_fixtures["icon"].id),
+            "habit_type": "POSITIVE",
+            "unit_id": str(habit_fixtures["unit"].id),
+        },
+        headers=auth_headers,
+    )
+    assert response.status_code == 201, response.text
+    template_id = response.json()["id"]
+
+    taken = client.post(
+        "/habits",
+        json={
+            "template_id": template_id,
+            "target_value": 5.0,
+            "target_type": "DAILY",
+            "publishing_type": "PUBLIC",
+        },
+        headers=auth_headers,
+    )
+    assert taken.status_code == 201, taken.text
+    return template_id

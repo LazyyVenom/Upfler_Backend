@@ -1,5 +1,6 @@
 from pydantic import BaseModel
 
+
 class XPStatus(BaseModel):
     xp: int
     level: int

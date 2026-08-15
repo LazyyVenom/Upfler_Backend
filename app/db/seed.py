@@ -1,0 +1,79 @@
+from sqlalchemy.orm import Session
+
+from app.configs.logger_config import logger
+from app.db.database import SessionLocal
+from app.models.categories import Category
+from app.models.icons import Icon
+from app.models.levels import Level
+from seed_data.categories import seed_categories
+from seed_data.levels import seed_levels
+
+DEFAULT_ICON_NAME = "default"
+DEFAULT_ICON_URL = "https://placehold.co/64x64.png"
+
+
+def seed_default_icon(db: Session) -> Icon:
+    icon = db.query(Icon).filter(Icon.name == DEFAULT_ICON_NAME).first()
+    if icon:
+        return icon
+
+    icon = Icon(name=DEFAULT_ICON_NAME, url=DEFAULT_ICON_URL)
+    db.add(icon)
+    db.commit()
+    db.refresh(icon)
+    return icon
+
+
+def seed_levels_table(db: Session) -> int:
+    existing = {row.level_number for row in db.query(Level.level_number).all()}
+    added = 0
+
+    for level in seed_levels:
+        if level.level_number in existing:
+            continue
+        db.add(
+            Level(
+                level_number=level.level_number,
+                name=level.name,
+                required_xp=level.required_xp,
+                level_category=level.level_category,
+            )
+        )
+        added += 1
+
+    db.commit()
+    return added
+
+
+def seed_categories_table(db: Session, icon: Icon) -> int:
+    existing = {row.name for row in db.query(Category.name).all()}
+    added = 0
+
+    for name, description in seed_categories:
+        if name in existing:
+            continue
+        db.add(Category(name=name, description=description, icon_id=icon.id))
+        added += 1
+
+    db.commit()
+    return added
+
+
+def run() -> None:
+    db = SessionLocal()
+    try:
+        icon = seed_default_icon(db)
+        levels_added = seed_levels_table(db)
+        categories_added = seed_categories_table(db, icon)
+        logger.info(
+            "Seed complete: %s levels, %s categories added",
+            levels_added,
+            categories_added,
+        )
+        print(f"levels added: {levels_added}, categories added: {categories_added}")
+    finally:
+        db.close()
+
+
+if __name__ == "__main__":
+    run()

@@ -1,15 +1,14 @@
-from fastapi import APIRouter, Depends, Query, status
-from datetime import datetime
-from sqlalchemy.orm import Session
-from app.utils.dates_utils import default_end_time, default_start_time
-from app.db.database import get_db
-from app.models.users import User
-from app.core.dependencies import get_current_user
-from app.schemas.goals import GoalResponse, GoalCreationRequest
+from fastapi import APIRouter, Depends, status
 from fastapi_pagination import Page
 from fastapi_pagination.ext.sqlalchemy import paginate
+from sqlalchemy.orm import Session
+
+from app.core.dependencies import get_current_user
+from app.db.database import get_db
 from app.models.goals import Goal
-from app.utils.goals_utils import get_user_goals
+from app.models.users import User
+from app.schemas.goals import GoalCreationRequest, GoalResponse
+from app.services.goals import get_user_goals
 
 router = APIRouter(prefix="/goals", tags=["Goals"])
 

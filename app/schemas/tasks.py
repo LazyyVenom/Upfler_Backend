@@ -1,21 +1,22 @@
-from pydantic import BaseModel
-from datetime import datetime, timedelta
-from app.schemas.common_enums import PublishingType
-from typing import Optional
 import uuid
+from datetime import datetime
+
+from pydantic import BaseModel
+
+from app.schemas.common_enums import PublishingType
 
 
 class TaskBase(BaseModel):
     title: str
-    completed: Optional[bool] = False
+    completed: bool | None = False
     publishing_type: PublishingType = PublishingType.PRIVATE
-    end_time: Optional[datetime] = None
+    end_time: datetime | None = None
 
 
 class TaskShortResponse(BaseModel):
     title: str
-    completed: Optional[bool] = False
-    end_time: Optional[datetime] = None
+    completed: bool | None = False
+    end_time: datetime | None = None
 
 
 class TaskResponse(TaskBase):

@@ -1,11 +1,12 @@
+
 from sqlalchemy.orm.query import RowReturningQuery
+
 from app.schemas.common_enums import PublishingType
-from typing import Dict, List
 
 
 def get_publishing_status_wise_data(
     query: RowReturningQuery, mine: bool = False, friends: bool = False
-) -> Dict[PublishingType, List]:
+) -> dict[PublishingType, list]:
     if mine:
         allowed = {
             PublishingType.PRIVATE,
@@ -18,7 +19,7 @@ def get_publishing_status_wise_data(
         allowed = {PublishingType.PUBLIC}
 
     rows = query.all()
-    result: Dict[PublishingType, List] = {pt: [] for pt in PublishingType}
+    result: dict[PublishingType, list] = {pt: [] for pt in PublishingType}
     for row in rows:
         pt = row.publishing_type
         if isinstance(pt, str):

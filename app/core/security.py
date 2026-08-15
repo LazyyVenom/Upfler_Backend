@@ -1,10 +1,14 @@
 import bcrypt
+
 bcrypt.__about__ = bcrypt
 
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
+
 from jose import JWTError, jwt
 from passlib.context import CryptContext
+
 from app.configs.config import settings
+
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 SECRET_KEY = settings.SECRET_KEY.get_secret_value()
@@ -12,27 +16,51 @@ ALGORITHM = settings.ALGORITHM
 ACCESS_TOKEN_EXPIRE_MINUTES = settings.ACCESS_TOKEN_EXPIRE_MINUTES
 REFRESH_TOKEN_EXPIRE_DAYS = settings.REFRESH_TOKEN_EXPIRE_DAYS
 
+ACCESS_TOKEN_TYPE = "access"
+REFRESH_TOKEN_TYPE = "refresh"
+
+
 def hash_password(password: str) -> str:
     return pwd_context.hash(password)
+
 
 def verify_password(plain: str, hashed: str) -> bool:
     return pwd_context.verify(plain, hashed)
 
-def create_token(data: dict, expires_delta: timedelta):
+
+def create_token(data: dict, expires_delta: timedelta, token_type: str) -> str:
     to_encode = data.copy()
-    expire = datetime.now() + expires_delta
-    to_encode.update({"exp": expire})
+    to_encode.update(
+        {
+            "type": token_type,
+            "exp": datetime.now(UTC) + expires_delta,
+            "iat": datetime.now(UTC),
+        }
+    )
     return jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
 
-def create_access_token(data: dict):
-    return create_token(data, timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES))
 
-def create_refresh_token(data: dict):
-    return create_token(data, timedelta(days=REFRESH_TOKEN_EXPIRE_DAYS))
+def create_access_token(data: dict) -> str:
+    return create_token(
+        data,
+        timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES),
+        ACCESS_TOKEN_TYPE,
+    )
 
-def decode_token(token: str):
+
+def create_refresh_token(data: dict) -> str:
+    return create_token(
+        data,
+        timedelta(days=REFRESH_TOKEN_EXPIRE_DAYS),
+        REFRESH_TOKEN_TYPE,
+    )
+
+
+def decode_token(token: str, expected_type: str) -> dict | None:
     try:
         payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
-        return payload
     except JWTError:
         return None
+    if payload.get("type") != expected_type:
+        return None
+    return payload

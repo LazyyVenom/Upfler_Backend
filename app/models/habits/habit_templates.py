@@ -1,6 +1,8 @@
-from app.db.database import Base
-from sqlalchemy import Column, Uuid, Text, text, ForeignKey, Enum, Boolean
 import enum
+
+from sqlalchemy import Boolean, Column, Enum, ForeignKey, Text, Uuid, text
+
+from app.db.database import Base
 
 
 class HabitType(enum.Enum):

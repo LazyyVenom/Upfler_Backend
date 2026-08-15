@@ -1,4 +1,5 @@
-from sqlalchemy import Column, Uuid, DateTime, ForeignKey, text, Enum, Text
+from sqlalchemy import Column, DateTime, Enum, ForeignKey, Text, Uuid, text
+
 from app.db.database import Base
 from app.schemas.common_enums import PublishingType
 
@@ -12,4 +13,4 @@ class Goal(Base):
     description = Column(Text)
     quote = Column(Text)
     publishing_type = Column(Enum(PublishingType), default=PublishingType.PRIVATE)
-    created_at = Column(DateTime(timezone=True), server_default="now()")
+    created_at = Column(DateTime(timezone=True), server_default=text("now()"))

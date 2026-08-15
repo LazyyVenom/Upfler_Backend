@@ -1,6 +1,7 @@
-from sqlalchemy import Column, Uuid, ForeignKey, Text, text
+from sqlalchemy import Column, ForeignKey, Text, Uuid, text
 
 from app.db.database import Base
+
 
 class Category(Base):
     __tablename__ = "categories"

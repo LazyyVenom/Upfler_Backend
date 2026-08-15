@@ -1,5 +1,7 @@
+from sqlalchemy import Column, ForeignKey, Text, Uuid, text
+
 from app.db.database import Base
-from sqlalchemy import Column, Uuid, Text, ForeignKey, text
+
 
 class SocialProfile(Base):
     __tablename__ = "social_profiles"

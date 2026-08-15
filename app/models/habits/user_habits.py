@@ -1,16 +1,17 @@
 from sqlalchemy import (
+    Boolean,
     Column,
-    ForeignKey,
-    Uuid,
-    text,
-    UniqueConstraint,
+    Date,
+    DateTime,
     Enum,
     Float,
-    Boolean,
-    DateTime,
+    ForeignKey,
     Integer,
-    Date
+    UniqueConstraint,
+    Uuid,
+    text,
 )
+
 from app.db.database import Base
 from app.schemas.common_enums import PublishingType, TargetType
 
@@ -29,7 +30,7 @@ class UserHabit(Base):
     longest_streak_count = Column(Integer, default=0, nullable=False)
     current_streak_start_date = Column(Date)
     last_logged_date = Column(Date)
-    created_at = Column(DateTime(timezone=True), server_default="now()")
+    created_at = Column(DateTime(timezone=True), server_default=text("now()"))
 
     __table_args__ = (
         UniqueConstraint("template_id", "user_id", name="template_user_uc"),
