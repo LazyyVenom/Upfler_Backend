@@ -1,7 +1,7 @@
 [project]
-name = "LoA-Backend"
+name = "UpFler-Backend"
 version = "0.1.0"
-description = "Working on Lore Of Ambition Backend right now less go"
+description = "Working on UpFler Backend right now less go"
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [

@@ -11,7 +11,7 @@ from app.routes.v1.analysis import habits_stats
 from app.routes.v1.habits import habit_logs
 
 app = FastAPI(
-    title="Lore Of Ambition - API",
+    title="UpFler - API",
     version="0.1.0",
 )
 add_pagination(app)
@@ -46,4 +46,4 @@ app.include_router(habit_logs.router)
 
 @app.get("/")
 def root():
-    return {"message": "Welcome to LoreOfAmbition API"}
+    return {"message": "Welcome to UpFler API"}
