@@ -4,7 +4,7 @@ import uuid
 import pytest
 from fastapi.testclient import TestClient
 
-os.environ.setdefault("DATABASE_URL", "postgresql://probe@127.0.0.1:55432/upflerprobe")
+os.environ.setdefault("DATABASE_URL", "postgresql://probe:probe@127.0.0.1:5432/upflerprobe")
 os.environ.setdefault("SECRET_KEY", "test-secret")
 os.environ.setdefault("SESSION_SECRET_KEY", "test-session")
 os.environ.setdefault("GOOGLE_OAUTH_CLIENT_ID", "test")
