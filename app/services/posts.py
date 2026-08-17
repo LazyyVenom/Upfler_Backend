@@ -282,15 +282,21 @@ def toggle_reaction(
         .filter(
             PostReaction.post_id == post_id,
             PostReaction.user_id == current_user.id,
-            PostReaction.reaction_type == reaction_type,
         )
         .first()
     )
 
     if existing:
-        db.delete(existing)
-        db.commit()
-        is_active = False
+        if existing.reaction_type == reaction_type:
+            # Same reaction clicked: remove
+            db.delete(existing)
+            db.commit()
+            is_active = False
+        else:
+            # Different reaction clicked: update to new reaction
+            existing.reaction_type = reaction_type
+            db.commit()
+            is_active = True
     else:
         new_reaction = PostReaction(
             post_id=post_id,

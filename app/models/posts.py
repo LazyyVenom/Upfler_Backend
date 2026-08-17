@@ -125,6 +125,6 @@ class PostReaction(Base):
 
     __table_args__ = (
         UniqueConstraint(
-            "post_id", "user_id", "reaction_type", name="post_user_reaction_uc"
+            "post_id", "user_id", name="post_user_reaction_uc"
         ),
     )

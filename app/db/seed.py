@@ -7,6 +7,7 @@ from app.models.icons import Icon
 from app.models.levels import Level
 from seed_data.categories import seed_categories
 from seed_data.levels import seed_levels
+from seed_data.seed_social import seed_social_data
 
 DEFAULT_ICON_NAME = "default"
 DEFAULT_ICON_URL = "https://placehold.co/64x64.png"
@@ -71,6 +72,7 @@ def run() -> None:
             categories_added,
         )
         print(f"levels added: {levels_added}, categories added: {categories_added}")
+        seed_social_data()
     finally:
         db.close()
 
