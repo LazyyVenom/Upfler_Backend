@@ -279,3 +279,24 @@ def take_template(db: Session, user_id: UUID, request: TakeHabitRequest) -> str:
     db.execute(statement)
     db.commit()
     return "ok"
+
+
+def remove_user_habit(db: Session, user_id: UUID, template_id: UUID) -> None:
+    user_habit = (
+        db.query(UserHabit)
+        .filter(UserHabit.user_id == user_id, UserHabit.template_id == template_id)
+        .first()
+    )
+    if not user_habit:
+        raise HTTPException(
+            status.HTTP_404_NOT_FOUND, "Habit not found in your active routine"
+        )
+
+    # Clean up associated loggings for this user and template
+    db.query(HabitLogging).filter(
+        HabitLogging.user_id == user_id,
+        HabitLogging.template_id == template_id,
+    ).delete()
+
+    db.delete(user_habit)
+    db.commit()

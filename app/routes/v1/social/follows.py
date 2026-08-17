@@ -6,16 +6,29 @@ from sqlalchemy.orm import Session
 from app.core.dependencies import get_current_user
 from app.db.database import get_db
 from app.models.users import User
-from app.schemas.social.follows import ShortFollowersResponse, ShortFollowingResponse
+from app.schemas.social.follows import (
+    ShortFollowersResponse,
+    ShortFollowingResponse,
+    SuggestedUserResponse,
+)
 from app.services.social import (
     build_followers_query,
     build_following_query,
+    build_suggested_users_query,
     follow_user,
     unfollow_user,
 )
 from app.services.users import get_user_by_username
 
 router = APIRouter(prefix="/users", tags=["Follows"])
+
+
+@router.get("/suggested", response_model=Page[SuggestedUserResponse])
+def get_suggested_users(
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    return paginate(build_suggested_users_query(db, user.id))
 
 
 @router.get("/me/followers", response_model=Page[ShortFollowersResponse])

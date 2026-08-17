@@ -82,6 +82,31 @@ def build_following_query(db: Session, target_user_id: UUID, current_user_id: UU
     )
 
 
+def build_suggested_users_query(db: Session, current_user_id: UUID):
+    followed_subquery = (
+        db.query(Follow.following_id)
+        .filter(Follow.follower_id == current_user_id)
+    )
+
+    return (
+        db.query(
+            User.username.label("username"),
+            func.concat_ws(" ", User.first_name, User.last_name).label("name"),
+            Avatar.url.label("avatar_url"),
+            User.bio.label("bio"),
+            User.xp_points.label("xp_points"),
+        )
+        .select_from(User)
+        .outerjoin(Avatar, User.avatar_id == Avatar.id)
+        .filter(
+            User.id != current_user_id,
+            User.account_status == AccountStatus.ACTIVE,
+            ~User.id.in_(followed_subquery),
+        )
+        .order_by(User.xp_points.desc(), User.created_at.desc())
+    )
+
+
 def follow_user(db: Session, follower: User, username: str) -> None:
     target = (
         db.query(User).filter(User.username == username).first()
