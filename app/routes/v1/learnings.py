@@ -1,0 +1,59 @@
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, Path, status
+from sqlalchemy.orm import Session
+
+from app.core.dependencies import get_current_user
+from app.db.database import get_db
+from app.models.users import User
+from app.schemas.learnings import (
+    LearningCreate,
+    LearningListResponse,
+    LearningResponse,
+    LearningUpdate,
+)
+from app.services import learnings as learnings_service
+
+router = APIRouter(prefix="/learnings", tags=["Learnings"])
+
+
+@router.get("", response_model=LearningListResponse)
+def get_user_learnings(
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    items = learnings_service.get_user_learnings(db, user.id)
+    return LearningListResponse(
+        items=[LearningResponse.model_validate(item) for item in items],
+        total=len(items),
+    )
+
+
+@router.post("", response_model=LearningResponse, status_code=status.HTTP_201_CREATED)
+def create_learning(
+    request: LearningCreate,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    learning = learnings_service.create_learning(db, user, request)
+    return LearningResponse.model_validate(learning)
+
+
+@router.patch("/{learning_id}", response_model=LearningResponse)
+def update_learning(
+    request: LearningUpdate,
+    learning_id: UUID = Path(...),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    learning = learnings_service.update_learning(db, user, learning_id, request)
+    return LearningResponse.model_validate(learning)
+
+
+@router.delete("/{learning_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_learning(
+    learning_id: UUID = Path(...),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    learnings_service.delete_learning(db, user, learning_id)

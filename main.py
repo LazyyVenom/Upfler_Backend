@@ -11,6 +11,7 @@ from app.routes.v1 import (
     categories,
     goals,
     google_auth,
+    learnings,
     tasks,
     users,
     users_interests,
@@ -19,7 +20,7 @@ from app.routes.v1 import (
 from app.routes.v1.analysis import habits_stats
 from app.routes.v1.bff import users_profile
 from app.routes.v1.habits import habit_logs, templates, user_habits
-from app.routes.v1.social import follows
+from app.routes.v1.social import follows, posts
 
 app = FastAPI(
     title="UpFler - API",
@@ -63,6 +64,8 @@ app.include_router(user_habits.router)
 app.include_router(categories.router)
 app.include_router(users_profile.router)
 app.include_router(follows.router)
+app.include_router(posts.router)
+app.include_router(learnings.router)
 app.include_router(habits_stats.router)
 app.include_router(habit_logs.router)
 

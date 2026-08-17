@@ -1,0 +1,74 @@
+from uuid import UUID
+
+from fastapi import HTTPException, status
+from sqlalchemy.orm import Session
+
+from app.models.learnings import Learning
+from app.models.users import User
+from app.schemas.learnings import LearningCreate, LearningUpdate
+
+
+def create_learning(db: Session, user: User, data: LearningCreate) -> Learning:
+    learning = Learning(
+        user_id=user.id,
+        title=data.title,
+        takeaway=data.takeaway,
+        category=data.category,
+    )
+    db.add(learning)
+    db.commit()
+    db.refresh(learning)
+    return learning
+
+
+def get_user_learnings(db: Session, user_id: UUID) -> list[Learning]:
+    return (
+        db.query(Learning)
+        .filter(Learning.user_id == user_id, Learning.deleted_at.is_(None))
+        .order_by(Learning.created_at.desc())
+        .all()
+    )
+
+
+def update_learning(
+    db: Session, user: User, learning_id: UUID, data: LearningUpdate
+) -> Learning:
+    learning = (
+        db.query(Learning)
+        .filter(
+            Learning.id == learning_id,
+            Learning.user_id == user.id,
+            Learning.deleted_at.is_(None),
+        )
+        .first()
+    )
+    if not learning:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Learning not found")
+
+    if data.title is not None:
+        learning.title = data.title
+    if data.takeaway is not None:
+        learning.takeaway = data.takeaway
+    if data.category is not None:
+        learning.category = data.category
+
+    db.commit()
+    db.refresh(learning)
+    return learning
+
+
+def delete_learning(db: Session, user: User, learning_id: UUID) -> None:
+    learning = (
+        db.query(Learning)
+        .filter(
+            Learning.id == learning_id,
+            Learning.user_id == user.id,
+            Learning.deleted_at.is_(None),
+        )
+        .first()
+    )
+    if not learning:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Learning not found")
+
+    db.delete(learning)
+    db.commit()
