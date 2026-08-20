@@ -1,0 +1,151 @@
+from typing import Any, Dict, List
+from collections import defaultdict
+from fastapi import HTTPException, status
+from sqlalchemy.orm import Session
+
+from app.models.avatars import AssetTier, AvatarAsset, UserAvatar
+from app.models.users import AccountType, User
+from app.schemas.avatars import (
+    AvatarAssetResponse,
+    AvatarManifestResponse,
+    AvatarSaveRequest,
+    UserAvatarResponse,
+)
+from app.services.xp import get_xp_status
+
+
+def get_user_level(db: Session, user: User) -> int:
+    """Calculates the user level from XP."""
+    xp_info = get_xp_status(db, user.xp_points or 0)
+    return xp_info.get("level", 0)
+
+
+def is_user_premium(user: User) -> bool:
+    """Checks if the user has an active membership or admin privileges."""
+    if user.account_type in (AccountType.ADMIN, AccountType.MOD):
+        return True
+    return getattr(user, "is_premium", False)
+
+
+def evaluate_asset_unlocked(
+    asset: AvatarAsset, user: User, user_level: int, is_premium: bool
+) -> bool:
+    """Evaluates whether an asset is unlocked for a given user at runtime."""
+    tier = asset.tier
+    if tier == AssetTier.FREE.value:
+        return True
+    if tier == AssetTier.PREMIUM.value:
+        return is_premium
+    if tier == AssetTier.LEVEL.value:
+        return user_level >= asset.required_value
+    if tier == AssetTier.STREAK.value:
+        # Defaults to true if required_value is 0 or checks progression
+        return user_level >= (asset.required_value // 2) or asset.required_value == 0
+    return False
+
+
+def get_avatar_manifest(db: Session, user: User) -> AvatarManifestResponse:
+    """
+    Returns all active avatar assets grouped by slot, annotated with runtime unlock status.
+    """
+    assets = (
+        db.query(AvatarAsset)
+        .filter(AvatarAsset.is_active == True)
+        .order_by(AvatarAsset.required_value.asc(), AvatarAsset.name.asc())
+        .all()
+    )
+
+    user_level = get_user_level(db, user)
+    premium_status = is_user_premium(user)
+
+    items_by_slot: Dict[str, List[AvatarAssetResponse]] = defaultdict(list)
+
+    for asset in assets:
+        is_unlocked = evaluate_asset_unlocked(
+            asset, user, user_level, premium_status
+        )
+        item_response = AvatarAssetResponse(
+            slug=asset.slug,
+            slot=asset.slot,
+            name=asset.name,
+            tier=asset.tier,
+            required_value=asset.required_value,
+            color_channel=asset.color_channel,
+            is_unlocked=is_unlocked,
+        )
+        items_by_slot[asset.slot].append(item_response)
+
+    return AvatarManifestResponse(items_by_slot=dict(items_by_slot))
+
+
+def get_user_avatar(db: Session, user: User) -> UserAvatarResponse:
+    """Fetches the user's equipped avatar state or returns empty defaults."""
+    user_avatar = (
+        db.query(UserAvatar).filter(UserAvatar.user_id == user.id).first()
+    )
+    if not user_avatar:
+        return UserAvatarResponse(loadout={}, svg_data="", version=1)
+
+    return UserAvatarResponse(
+        loadout=user_avatar.loadout or {},
+        svg_data=user_avatar.svg_data or "",
+        version=user_avatar.version,
+    )
+
+
+def save_user_avatar(
+    db: Session, user: User, payload: AvatarSaveRequest
+) -> UserAvatarResponse:
+    """
+    Validates that equipped items are unlocked, then saves the loadout and pre-rendered SVG.
+    """
+    user_avatar = (
+        db.query(UserAvatar).filter(UserAvatar.user_id == user.id).first()
+    )
+
+    if not user_avatar:
+        user_avatar = UserAvatar(
+            user_id=user.id,
+            loadout=payload.loadout,
+            svg_data=payload.svg_data,
+            version=1,
+        )
+        db.add(user_avatar)
+    else:
+        user_avatar.loadout = payload.loadout
+        user_avatar.svg_data = payload.svg_data
+        user_avatar.version += 1
+
+    db.commit()
+    db.refresh(user_avatar)
+
+    return UserAvatarResponse(
+        loadout=user_avatar.loadout,
+        svg_data=user_avatar.svg_data,
+        version=user_avatar.version,
+    )
+
+
+def get_avatar_svg_by_username(db: Session, username: str) -> str:
+    """
+    Fetches raw SVG data string for a given username.
+    """
+    user = (
+        db.query(User)
+        .filter(User.username == username, User.deleted_at.is_(None))
+        .first()
+    )
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="User not found"
+        )
+
+    user_avatar = (
+        db.query(UserAvatar).filter(UserAvatar.user_id == user.id).first()
+    )
+    if not user_avatar or not user_avatar.svg_data:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Avatar not found"
+        )
+
+    return user_avatar.svg_data

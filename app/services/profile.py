@@ -11,7 +11,6 @@ from app.services.goals import get_user_goals
 from app.services.habits import get_user_habit_progress, get_user_habit_templates
 from app.services.social import users_follow_status
 from app.services.tasks import get_user_tasks
-from app.services.users import get_avatar_url
 from app.services.visibility import get_publishing_status_wise_data
 from app.services.xp import get_xp_status
 
@@ -19,17 +18,17 @@ PROFILE_COLLECTION_LIMIT = 100
 
 
 def get_follow_counts(db: Session, user_id: UUID) -> dict:
-    row = db.query(
-        func.count(Follow.id).filter(Follow.follower_id == user_id).label("following"),
-        func.count(Follow.id).filter(Follow.following_id == user_id).label("followers"),
-    ).one()
-    return {"following": row.following, "followers": row.followers}
+    following = db.query(func.count(Follow.id)).filter(Follow.follower_id == user_id).scalar() or 0
+    followers = db.query(func.count(Follow.id)).filter(Follow.following_id == user_id).scalar() or 0
+    return {"following": following, "followers": followers}
 
 
 def build_user_profile(db: Session, viewer: User, target: User) -> dict:
     mine = viewer.id == target.id
     follow_status = users_follow_status(db, viewer.id, target.id)
     is_friend = follow_status["friends"] or mine
+
+    avatar_url = target.user_avatar.svg_data if (target.user_avatar and target.user_avatar.svg_data) else ""
 
     counts = get_follow_counts(db, target.id)
 
@@ -39,7 +38,7 @@ def build_user_profile(db: Session, viewer: User, target: User) -> dict:
         "name": target.name,
         "bio": target.bio,
         "country_code": target.country_code or "",
-        "avatar_url": get_avatar_url(db, target.avatar_id),
+        "avatar_url": avatar_url,
         "following": counts["following"],
         "followers": counts["followers"],
         "follows_you": follow_status["follows_you"],

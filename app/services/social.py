@@ -5,7 +5,7 @@ from sqlalchemy import and_, exists, func, literal, or_
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session, aliased
 
-from app.models.avatars import Avatar
+from app.models.avatars import UserAvatar
 from app.models.follows import Follow
 from app.models.users import AccountStatus, User
 
@@ -48,7 +48,7 @@ def build_followers_query(db: Session, target_user_id: UUID, current_user_id: UU
         db.query(
             User.username.label("username"),
             func.concat_ws(" ", User.first_name, User.last_name).label("name"),
-            Avatar.url.label("avatar_url"),
+            func.coalesce(UserAvatar.svg_data, "").label("avatar_url"),
             exists()
             .where(follow_back.follower_id == current_user_id)
             .where(follow_back.following_id == User.id)
@@ -58,7 +58,7 @@ def build_followers_query(db: Session, target_user_id: UUID, current_user_id: UU
         .select_from(Follow)
         .filter(Follow.following_id == target_user_id)
         .join(User, User.id == Follow.follower_id)
-        .outerjoin(Avatar, User.avatar_id == Avatar.id)
+        .outerjoin(UserAvatar, User.id == UserAvatar.user_id)
     )
 
 
@@ -68,7 +68,7 @@ def build_following_query(db: Session, target_user_id: UUID, current_user_id: UU
         db.query(
             User.username.label("username"),
             func.concat_ws(" ", User.first_name, User.last_name).label("name"),
-            Avatar.url.label("avatar_url"),
+            func.coalesce(UserAvatar.svg_data, "").label("avatar_url"),
             literal(True).label("you_follow"),
             exists()
             .where(follow_back.follower_id == User.id)
@@ -78,7 +78,7 @@ def build_following_query(db: Session, target_user_id: UUID, current_user_id: UU
         .select_from(Follow)
         .filter(Follow.follower_id == target_user_id)
         .join(User, User.id == Follow.following_id)
-        .outerjoin(Avatar, User.avatar_id == Avatar.id)
+        .outerjoin(UserAvatar, User.id == UserAvatar.user_id)
     )
 
 
@@ -92,12 +92,12 @@ def build_suggested_users_query(db: Session, current_user_id: UUID):
         db.query(
             User.username.label("username"),
             func.concat_ws(" ", User.first_name, User.last_name).label("name"),
-            Avatar.url.label("avatar_url"),
+            func.coalesce(UserAvatar.svg_data, "").label("avatar_url"),
             User.bio.label("bio"),
             User.xp_points.label("xp_points"),
         )
         .select_from(User)
-        .outerjoin(Avatar, User.avatar_id == Avatar.id)
+        .outerjoin(UserAvatar, User.id == UserAvatar.user_id)
         .filter(
             User.id != current_user_id,
             User.account_status == AccountStatus.ACTIVE,

@@ -14,6 +14,8 @@ from sqlalchemy import (
     text,
 )
 
+from sqlalchemy.orm import relationship
+
 from app.db.database import Base
 
 
@@ -44,7 +46,6 @@ class User(Base):
     bio = Column(Text)
     account_type = Column(Enum(AccountType), default=AccountType.USER)
     account_status = Column(Enum(AccountStatus), default=AccountStatus.ACTIVE)
-    avatar_id = Column(ForeignKey("avatars.id"))
     country_code = Column(String(2), index=True)
     email_verification_token = Column(Text)
     email_verified = Column(Boolean, default=False)
@@ -55,6 +56,9 @@ class User(Base):
         DateTime(timezone=True), server_default=text("now()"), onupdate=func.now()
     )
     deleted_at = Column(DateTime(timezone=True))
+    user_avatar = relationship(
+        "UserAvatar", back_populates="user", uselist=False, cascade="all, delete-orphan"
+    )
 
     @property
     def name(self) -> str:

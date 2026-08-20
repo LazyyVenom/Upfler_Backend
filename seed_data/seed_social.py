@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.core.security import hash_password
 from app.db.database import SessionLocal
-from app.models.avatars import Avatar
+from app.models.avatars import UserAvatar
 from app.models.categories import Category
 from app.models.follows import Follow
 from app.models.goals import Goal
@@ -20,24 +20,7 @@ from app.schemas.common_enums import PublishingType
 def seed_social_data():
     db: Session = SessionLocal()
     try:
-        # 1. Avatars
-        avatar_urls = [
-            "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80",
-            "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&auto=format&fit=crop&q=80",
-            "https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=150&auto=format&fit=crop&q=80",
-            "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150&auto=format&fit=crop&q=80",
-            "https://images.unsplash.com/photo-1517841905240-472988babdf9?w=150&auto=format&fit=crop&q=80",
-        ]
-        avatar_map = {}
-        for idx, url in enumerate(avatar_urls):
-            av = db.query(Avatar).filter(Avatar.url == url).first()
-            if not av:
-                av = Avatar(id=uuid.uuid4(), url=url)
-                db.add(av)
-                db.flush()
-            avatar_map[idx] = av
-
-        # 2. Seed Users
+        # 1. 10 Rich Community Seed Users
         users_config = [
             {
                 "username": "sarah_codes",
@@ -46,8 +29,7 @@ def seed_social_data():
                 "last_name": "Chen",
                 "bio": "Full-stack engineer building daily habits. Obsessed with clean system architecture & deep focus.",
                 "country_code": "US",
-                "xp_points": 780,
-                "avatar_id": avatar_map[0].id,
+                "xp_points": 1780,
             },
             {
                 "username": "alex_dev",
@@ -56,8 +38,7 @@ def seed_social_data():
                 "last_name": "Rivera",
                 "bio": "Systems architect & productivity nerd. Writing PostgreSQL queries and shipping daily.",
                 "country_code": "CA",
-                "xp_points": 1450,
-                "avatar_id": avatar_map[1].id,
+                "xp_points": 2450,
             },
             {
                 "username": "elena_fit",
@@ -66,8 +47,7 @@ def seed_social_data():
                 "last_name": "Rostova",
                 "bio": "Fitness athlete & continuous learner. Consistency in the gym and in the IDE.",
                 "country_code": "DE",
-                "xp_points": 420,
-                "avatar_id": avatar_map[2].id,
+                "xp_points": 1420,
             },
             {
                 "username": "marcus_w",
@@ -76,8 +56,7 @@ def seed_social_data():
                 "last_name": "Wright",
                 "bio": "Lead backend developer & avid reader. Reading 50 books a year.",
                 "country_code": "GB",
-                "xp_points": 950,
-                "avatar_id": avatar_map[3].id,
+                "xp_points": 1950,
             },
             {
                 "username": "maya_lin",
@@ -86,11 +65,56 @@ def seed_social_data():
                 "last_name": "Lin",
                 "bio": "Product designer & mindfulness practitioner. Habit stacking and morning routines.",
                 "country_code": "SG",
-                "xp_points": 640,
-                "avatar_id": avatar_map[4].id,
+                "xp_points": 1640,
+            },
+            {
+                "username": "david_kim",
+                "email": "david@upfler.dev",
+                "first_name": "David",
+                "last_name": "Kim",
+                "bio": "AI researcher & deep work enthusiast. Minimizing context switches, maximizing breakthroughs.",
+                "country_code": "KR",
+                "xp_points": 2100,
+            },
+            {
+                "username": "chloe_b",
+                "email": "chloe@upfler.dev",
+                "first_name": "Chloe",
+                "last_name": "Bennett",
+                "bio": "Frontend craftsman & design technologist. Polishing micro-interactions and animations.",
+                "country_code": "AU",
+                "xp_points": 1520,
+            },
+            {
+                "username": "arjun_v",
+                "email": "arjun@upfler.dev",
+                "first_name": "Arjun",
+                "last_name": "Verma",
+                "bio": "DevOps lead & habit hacker. Automating infrastructure and morning cold plunges.",
+                "country_code": "IN",
+                "xp_points": 1890,
+            },
+            {
+                "username": "sophia_m",
+                "email": "sophia@upfler.dev",
+                "first_name": "Sophia",
+                "last_name": "Martinez",
+                "bio": "Growth engineer & non-fiction enthusiast. Building high-leverage growth experiments.",
+                "country_code": "ES",
+                "xp_points": 1340,
+            },
+            {
+                "username": "kenji_s",
+                "email": "kenji@upfler.dev",
+                "first_name": "Kenji",
+                "last_name": "Sato",
+                "bio": "Mobile engineer & marathon runner. 5AM daily runs and pixel-perfect native apps.",
+                "country_code": "JP",
+                "xp_points": 2250,
             },
         ]
 
+        # Insert or update seed users
         user_records = {}
         for u in users_config:
             user = db.query(User).filter(User.username == u["username"]).first()
@@ -107,14 +131,25 @@ def seed_social_data():
                     xp_points=u["xp_points"],
                     account_status=AccountStatus.ACTIVE,
                     account_type=AccountType.USER,
-                    avatar_id=u["avatar_id"],
                     email_verified=True,
                 )
                 db.add(user)
                 db.flush()
+
+            # Ensure user has standard UserAvatar record
+            user_av = db.query(UserAvatar).filter(UserAvatar.user_id == user.id).first()
+            if not user_av:
+                user_av = UserAvatar(
+                    user_id=user.id,
+                    loadout={"username": user.username},
+                    svg_data="",
+                    version=1,
+                )
+                db.add(user_av)
+
             user_records[u["username"]] = user
 
-        # 3. Follow connections among users
+        # 3. Follow connections among all seeded users
         all_user_objs = list(user_records.values())
         for u1 in all_user_objs:
             for u2 in all_user_objs:
@@ -127,20 +162,21 @@ def seed_social_data():
                     if not existing_follow:
                         db.add(Follow(follower_id=u1.id, following_id=u2.id))
 
-        # Also connect with the first existing user in the database (e.g. current dev user)
-        existing_owner = db.query(User).filter(~User.username.in_(user_records.keys())).first()
-        if existing_owner:
-            for seed_u in all_user_objs:
-                if not db.query(Follow).filter(Follow.follower_id == existing_owner.id, Follow.following_id == seed_u.id).first():
-                    db.add(Follow(follower_id=existing_owner.id, following_id=seed_u.id))
-                if not db.query(Follow).filter(Follow.follower_id == seed_u.id, Follow.following_id == existing_owner.id).first():
-                    db.add(Follow(follower_id=seed_u.id, following_id=existing_owner.id))
+        # Also connect mutually with all other existing users in the database
+        all_existing_users = db.query(User).all()
+        for ex_user in all_existing_users:
+            if ex_user.username not in user_records:
+                for seed_u in all_user_objs:
+                    if not db.query(Follow).filter(Follow.follower_id == ex_user.id, Follow.following_id == seed_u.id).first():
+                        db.add(Follow(follower_id=ex_user.id, following_id=seed_u.id))
+                    if not db.query(Follow).filter(Follow.follower_id == seed_u.id, Follow.following_id == ex_user.id).first():
+                        db.add(Follow(follower_id=seed_u.id, following_id=ex_user.id))
 
         # 4. User Interests
         categories = db.query(Category).all()
         if categories:
             for u in all_user_objs:
-                for cat in categories[:3]:
+                for cat in categories[:4]:
                     if not db.query(UserInterest).filter(UserInterest.user_id == u.id, UserInterest.category_id == cat.id).first():
                         db.add(UserInterest(user_id=u.id, category_id=cat.id))
 
@@ -176,6 +212,18 @@ def seed_social_data():
                 "takeaway": "Leaving a 5-minute buffer between tasks reduces cognitive residue and prevents midday burnout.",
                 "category": "Mindfulness",
             },
+            {
+                "user": user_records["david_kim"],
+                "title": "Deep Work Rituals & Cognitive Flow",
+                "takeaway": "Establishing a sacred 90-minute morning window with phone off leads to 3x more algorithmic breakthroughs than sporadic 8-hour days.",
+                "category": "Deep Work",
+            },
+            {
+                "user": user_records["kenji_s"],
+                "title": "Zone 2 Cardio for Mental Stamina",
+                "takeaway": "Low-intensity steady-state running enhances mitochondrial density and sustains high cognitive output through long coding days.",
+                "category": "Fitness",
+            },
         ]
 
         learning_objs = []
@@ -200,6 +248,8 @@ def seed_social_data():
             {"user": user_records["sarah_codes"], "title": "Launch UpFler MVP to Beta Users"},
             {"user": user_records["elena_fit"], "title": "Complete 30-Day Mobility & Strength Challenge"},
             {"user": user_records["marcus_w"], "title": "Finish Reading 4 System Architecture Books"},
+            {"user": user_records["david_kim"], "title": "Publish Transformer Architecture Research Paper"},
+            {"user": user_records["kenji_s"], "title": "Sub-3:30 Marathon Training Cycle"},
         ]
         goal_objs = []
         for g_data in goals_data:
@@ -219,6 +269,8 @@ def seed_social_data():
             {"user": user_records["sarah_codes"], "title": "Deploy Redis caching layer & database indexes", "completed": True},
             {"user": user_records["alex_dev"], "title": "Optimize slow queries for analytics endpoint", "completed": True},
             {"user": user_records["maya_lin"], "title": "Review UX micro-interactions and dark mode palette", "completed": True},
+            {"user": user_records["david_kim"], "title": "Benchmark quantized model latency across devices", "completed": True},
+            {"user": user_records["chloe_b"], "title": "Ship responsive pixel avatar rendering pipeline", "completed": True},
         ]
         task_objs = []
         for t_data in tasks_data:
@@ -335,6 +387,39 @@ def seed_social_data():
                 "reactions": [ReactionType.FIRE, ReactionType.ROCKET, ReactionType.CLAP, ReactionType.INSPIRED],
             },
             {
+                "user": user_records["david_kim"],
+                "title": "Research Sprint: Attention Heads Pruning",
+                "content": (
+                    "Deep morning session experimenting with cross-attention pruning.\n\n"
+                    "Turned off all notifications from 7:00 AM to 11:30 AM. Zero friction, total immersion. Here is what we learned:\n\n"
+                    "- 30% of attention heads in middle layers can be pruned without loss in perplexity\n"
+                    "- Inference memory footprint dropped by 22%"
+                ),
+                "created_at": now - timedelta(hours=7),
+                "publishing_type": PublishingType.PUBLIC,
+                "attachments": [
+                    {
+                        "type": AttachmentType.LEARNING,
+                        "learning_id": learning_objs[5].id,
+                        "snapshot": {
+                            "title": learning_objs[5].title,
+                            "takeaway": learning_objs[5].takeaway,
+                            "category": learning_objs[5].category,
+                        },
+                    },
+                    {
+                        "type": AttachmentType.TASK,
+                        "task_id": task_objs[3].id,
+                        "snapshot": {
+                            "task_id": str(task_objs[3].id),
+                            "title": task_objs[3].title,
+                            "completed": True,
+                        },
+                    },
+                ],
+                "reactions": [ReactionType.FIRE, ReactionType.ROCKET, ReactionType.INSPIRED],
+            },
+            {
                 "user": user_records["marcus_w"],
                 "title": "Accountability Retro: Habit Stacking Wins",
                 "content": (
@@ -370,13 +455,44 @@ def seed_social_data():
                 "reactions": [ReactionType.CLAP, ReactionType.INSPIRED],
             },
             {
+                "user": user_records["kenji_s"],
+                "title": "Morning 12km Zone 2 Run Completed",
+                "content": (
+                    "Crushed a crisp 12km run before opening my laptop! 🏃‍♂️💨\n\n"
+                    "Heart rate strictly locked at 135 bpm. Setting high physical momentum early makes tough debugging problems feel effortless."
+                ),
+                "created_at": now - timedelta(hours=10),
+                "publishing_type": PublishingType.PUBLIC,
+                "attachments": [
+                    {
+                        "type": AttachmentType.LEARNING,
+                        "learning_id": learning_objs[6].id,
+                        "snapshot": {
+                            "title": learning_objs[6].title,
+                            "takeaway": learning_objs[6].takeaway,
+                            "category": learning_objs[6].category,
+                        },
+                    },
+                    {
+                        "type": AttachmentType.GOAL,
+                        "goal_id": goal_objs[4].id,
+                        "snapshot": {
+                            "goal_id": str(goal_objs[4].id),
+                            "title": goal_objs[4].title,
+                            "completed": False,
+                        },
+                    },
+                ],
+                "reactions": [ReactionType.FIRE, ReactionType.CLAP, ReactionType.ROCKET],
+            },
+            {
                 "user": user_records["maya_lin"],
                 "title": "Design Systems & Focus Flow",
                 "content": (
                     "Finished auditing the design tokens for our dark mode palette!\n\n"
                     "High contrast elements combined with soft border highlights (`#1e2330`) make lengthy coding sessions much easier on the eyes."
                 ),
-                "created_at": now - timedelta(hours=12),
+                "created_at": now - timedelta(hours=14),
                 "publishing_type": PublishingType.PUBLIC,
                 "attachments": [
                     {

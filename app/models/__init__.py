@@ -1,4 +1,4 @@
-from .avatars import Avatar
+from .avatars import AssetSlot, AssetTier, AvatarAsset, UserAvatar
 from .categories import Category
 from .follows import Follow
 from .goals import Goal
@@ -16,8 +16,10 @@ from .user_interests import UserInterest
 from .users import User
 
 __all__ = [
+    "AssetSlot",
+    "AssetTier",
     "AttachmentType",
-    "Avatar",
+    "AvatarAsset",
     "Category",
     "Follow",
     "Goal",
@@ -34,6 +36,7 @@ __all__ = [
     "Task",
     "Unit",
     "User",
+    "UserAvatar",
     "UserHabit",
     "UserInterest",
 ]

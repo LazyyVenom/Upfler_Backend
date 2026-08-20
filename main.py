@@ -8,6 +8,7 @@ from app.configs.config import settings
 from app.configs.logger_config import logger
 from app.routes.v1 import (
     auth,
+    avatars,
     categories,
     goals,
     google_auth,
@@ -53,6 +54,7 @@ async def unhandled_exception_handler(request: Request, exc: Exception):
 
 
 app.include_router(users.router)
+app.include_router(avatars.router)
 app.include_router(users_interests.router)
 app.include_router(auth.router)
 app.include_router(google_auth.router)

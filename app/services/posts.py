@@ -4,7 +4,6 @@ from fastapi import HTTPException, status
 from sqlalchemy import and_, or_
 from sqlalchemy.orm import Session, joinedload
 
-from app.models.avatars import Avatar
 from app.models.follows import Follow
 from app.models.learnings import Learning
 from app.models.posts import AttachmentType, Post, PostAttachment, PostReaction, ReactionType
@@ -29,11 +28,7 @@ def _build_post_response(
 ) -> PostResponse:
     # 1. Author Info
     author = post.author
-    avatar_url = None
-    if author and author.avatar_id:
-        avatar = db.query(Avatar).filter(Avatar.id == author.avatar_id).first()
-        if avatar:
-            avatar_url = avatar.url
+    avatar_url = author.user_avatar.svg_data if (author and author.user_avatar and author.user_avatar.svg_data) else None
 
     author_name = author.name if author else "Anonymous"
     author_username = author.username if author else "user"

@@ -1,5 +1,3 @@
-from uuid import UUID
-
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 from app.utils.username import UsernameStr
@@ -24,7 +22,6 @@ class UserPatch(BaseModel):
     first_name: str | None = Field(default=None, min_length=1, max_length=50)
     last_name: str | None = Field(default=None, max_length=50)
     bio: str | None = Field(default=None, max_length=500)
-    avatar_id: UUID | None = None
     country_code: str | None = Field(default=None, min_length=2, max_length=2)
 
 

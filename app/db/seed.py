@@ -2,9 +2,11 @@ from sqlalchemy.orm import Session
 
 from app.configs.logger_config import logger
 from app.db.database import SessionLocal
+from app.models.avatars import AvatarAsset
 from app.models.categories import Category
 from app.models.icons import Icon
 from app.models.levels import Level
+from seed_data.avatar_assets import seed_avatar_assets
 from seed_data.categories import seed_categories
 from seed_data.levels import seed_levels
 from seed_data.seed_social import seed_social_data
@@ -60,18 +62,46 @@ def seed_categories_table(db: Session, icon: Icon) -> int:
     return added
 
 
+def seed_avatar_assets_table(db: Session) -> int:
+    existing = {(row.slot, row.slug) for row in db.query(AvatarAsset.slot, AvatarAsset.slug).all()}
+    added = 0
+
+    for item in seed_avatar_assets:
+        if (item.slot, item.slug) in existing:
+            continue
+        db.add(
+            AvatarAsset(
+                slot=item.slot,
+                slug=item.slug,
+                name=item.name,
+                tier=item.tier,
+                required_value=item.required_value,
+                color_channel=item.color_channel,
+                is_active=True,
+            )
+        )
+        added += 1
+
+    db.commit()
+    return added
+
+
 def run() -> None:
     db = SessionLocal()
     try:
         icon = seed_default_icon(db)
         levels_added = seed_levels_table(db)
         categories_added = seed_categories_table(db, icon)
+        avatar_assets_added = seed_avatar_assets_table(db)
         logger.info(
-            "Seed complete: %s levels, %s categories added",
+            "Seed complete: %s levels, %s categories, %s avatar assets added",
             levels_added,
             categories_added,
+            avatar_assets_added,
         )
-        print(f"levels added: {levels_added}, categories added: {categories_added}")
+        print(
+            f"levels added: {levels_added}, categories added: {categories_added}, avatar assets added: {avatar_assets_added}"
+        )
         seed_social_data()
     finally:
         db.close()
