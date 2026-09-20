@@ -23,8 +23,7 @@ seed_avatar_assets: list[AvatarAssetSeed] = [
     AvatarAssetSeed("skinTone", "light", "Light", "FREE", 0, "skinTone"),
     AvatarAssetSeed("skinTone", "tan", "Tan", "FREE", 0, "skinTone"),
     AvatarAssetSeed("skinTone", "warmBrown", "Warm Brown", "FREE", 0, "skinTone"),
-    AvatarAssetSeed("skinTone", "deepBronze", "Deep Bronze", "FREE", 0, "skinTone"),
-    AvatarAssetSeed("skinTone", "mysticSlate", "Mystic Slate", "LEVEL", 3, "skinTone"),
+    AvatarAssetSeed("skinTone", "deepBronze", "Deep Bronze", "LEVEL", 3, "skinTone"),
     
     # Hair Style
     AvatarAssetSeed("hairStyle", "trainer", "Classic Trainer", "FREE", 0),
@@ -71,7 +70,7 @@ seed_avatar_assets: list[AvatarAssetSeed] = [
     
     # Facial Hair
     AvatarAssetSeed("facialHair", "none", "Clean Shave", "FREE", 0),
-    AvatarAssetSeed("facialHair", "stubble", "5 O'Clock Stubble", "FREE", 0),
+    AvatarAssetSeed("facialHair", "shaved", "Shaved Shadow", "FREE", 0),
     AvatarAssetSeed("facialHair", "mustache", "Classic Mustache", "FREE", 0),
     AvatarAssetSeed("facialHair", "lightBeard", "Light Beard", "FREE", 0),
     AvatarAssetSeed("facialHair", "beard", "Full Wrap Beard", "FREE", 0),
@@ -105,7 +104,6 @@ seed_avatar_assets: list[AvatarAssetSeed] = [
     AvatarAssetSeed("accessory", "none", "None", "FREE", 0),
     AvatarAssetSeed("accessory", "blush", "Anime Blush", "FREE", 0),
     AvatarAssetSeed("accessory", "earring", "Gold Earring", "FREE", 0),
-    AvatarAssetSeed("accessory", "freckles", "Freckles", "FREE", 0),
     
     # Background
     AvatarAssetSeed("background", "none", "Transparent (No BG)", "FREE", 0),
