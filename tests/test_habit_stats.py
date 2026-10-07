@@ -64,3 +64,9 @@ def test_overview_empty_user(client, auth_headers):
     body = client.get("/habits/me/stats/overview", headers=auth_headers).json()
     assert body["habits"] == []
     assert body["today"] == {"completed": 0, "total": 0, "rate": 0.0}
+
+
+def test_month_only_end_clipped_to_today(client, auth_headers, habit):
+    today = utc_today()
+    body = client.get(f"/habits/me/{habit}/stats?month={today.month}", headers=auth_headers).json()
+    assert body["end_date"] == today.isoformat()

@@ -21,7 +21,7 @@ from app.schemas.analysis.habit_stats import (
 )
 from app.services.habits import check_habit_access
 from app.services.streaks import effective_streak
-from app.utils.dates import local_today
+from app.utils.dates import local_today, to_local_date
 
 
 def resolve_date_range(
@@ -35,7 +35,7 @@ def resolve_date_range(
     elif month:
         start_date = date(today.year, month, 1)
         last_day = calendar.monthrange(today.year, month)[1]
-        end_date = date(today.year, month, last_day)
+        end_date = min(date(today.year, month, last_day), today)
     elif year:
         start_date = date(year, 1, 1)
         end_date = min(date(year, 12, 31), today)
@@ -104,7 +104,7 @@ def build_habit_stats(
 
     first_day = start_date
     if user_habit.created_at:
-        first_day = max(start_date, user_habit.created_at.date())
+        first_day = max(start_date, to_local_date(user_habit.created_at, tz_name))
     elapsed_days = max((end_date - first_day).days + 1, 1)
     completion_rate = min(total_count / elapsed_days, 1.0)
 
