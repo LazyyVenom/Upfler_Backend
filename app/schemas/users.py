@@ -1,21 +1,20 @@
 from typing import Literal
 from zoneinfo import ZoneInfo
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.schemas.account import SocialProfileResponse
+from app.schemas.auth import NormalizedEmail
 from app.utils.username import UsernameStr
 
-AccentId = Literal[
-    "zinc", "indigo", "violet", "blue", "cyan", "emerald", "amber", "rose"
-]
+AccentId = Literal["zinc", "indigo", "violet", "blue", "cyan", "emerald", "amber", "rose"]
 ThemeMode = Literal["light", "dark", "system"]
 
 
 class UserResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
-    email: EmailStr
+    email: str
     username: str | None = None
     first_name: str
     last_name: str | None = None
@@ -31,7 +30,7 @@ class UserResponse(BaseModel):
 
 
 class UserPatch(BaseModel):
-    email: EmailStr | None = None
+    email: NormalizedEmail | None = None
     username: UsernameStr | None = None
     first_name: str | None = Field(default=None, min_length=1, max_length=50)
     last_name: str | None = Field(default=None, max_length=50)

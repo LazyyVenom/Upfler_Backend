@@ -2,6 +2,7 @@ from datetime import UTC, datetime
 
 from fastapi import HTTPException, status
 from sqlalchemy import or_
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.security import hash_password, verify_password
@@ -16,10 +17,10 @@ from app.schemas.account import SocialProfileItem
 def replace_social_profiles(
     db: Session, user: User, items: list[SocialProfileItem]
 ) -> list[SocialProfile]:
+    db.query(User.id).filter(User.id == user.id).with_for_update().first()
     db.query(SocialProfile).filter(SocialProfile.user_id == user.id).delete()
     rows = [
-        SocialProfile(user_id=user.id, platform=item.platform, url=str(item.url))
-        for item in items
+        SocialProfile(user_id=user.id, platform=item.platform, url=str(item.url)) for item in items
     ]
     db.add_all(rows)
     db.commit()
@@ -34,6 +35,7 @@ def _require_password(user: User, password: str | None) -> None:
 def change_password(db: Session, user: User, current: str | None, new: str) -> None:
     _require_password(user, current)
     user.password_hash = hash_password(new)
+    user.token_version = (user.token_version or 0) + 1
     db.commit()
 
 
@@ -42,7 +44,7 @@ def delete_account(db: Session, user: User, password: str | None) -> None:
     now = datetime.now(UTC)
     user.account_status = AccountStatus.DELETED
     user.deleted_at = now
-    user.username = f"deleted_{user.id.hex[:12]}"
+    user.username = f"deleted_{user.id.hex}"
     user.email = f"deleted+{user.id.hex}@deleted.invalid"
     user.first_name = "Deleted"
     user.last_name = None
@@ -59,4 +61,10 @@ def delete_account(db: Session, user: User, password: str | None) -> None:
     db.query(Post).filter(Post.user_id == user.id, Post.deleted_at.is_(None)).update(
         {Post.deleted_at: now}
     )
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "Could not delete account, please retry"
+        ) from None
