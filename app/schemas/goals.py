@@ -19,6 +19,13 @@ class GoalCreationRequest(GoalBase):
     quote: str | None = Field(default=None, max_length=500)
 
 
+class GoalUpdateRequest(BaseModel):
+    title: str | None = Field(default=None, min_length=1, max_length=200)
+    description: str | None = Field(default=None, max_length=2000)
+    quote: str | None = Field(default=None, max_length=500)
+    publishing_type: PublishingType | None = None
+
+
 class GoalShortResponse(BaseModel):
     id: uuid.UUID
     title: str

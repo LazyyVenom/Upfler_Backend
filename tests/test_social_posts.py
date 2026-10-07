@@ -360,6 +360,6 @@ def test_follow_lists_hide_suspended_users_and_trim_names(client, db):
     follow(client, me, suspended_name)
     set_status(db, suspended_name, "SUSPENDED")
 
-    followers = client.get("/users/me/followers", headers=me).json()["items"]
+    followers = client.get(f"/users/{name}/followers", headers=me).json()["items"]
     assert [item["name"] for item in followers] == ["Post"]
-    assert client.get("/users/me/following", headers=me).json()["items"] == []
+    assert client.get(f"/users/{name}/following", headers=me).json()["items"] == []
