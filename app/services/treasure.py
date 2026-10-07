@@ -61,6 +61,7 @@ def _roll(db: Session, category: str, rng: random.Random) -> CollectibleCard:
 
 def open_chest(db: Session, user: User, tier: ChestTier, rng: random.Random | None = None):
     rng = rng or _system_rng
+    ensure_starter_pack(db, user)
     chest = (
         db.query(UserChest)
         .filter(UserChest.user_id == user.id, UserChest.tier == tier.value)
@@ -99,6 +100,7 @@ def open_chest(db: Session, user: User, tier: ChestTier, rng: random.Random | No
 
 def claim_daily(db: Session, user: User, rng: random.Random | None = None) -> str:
     rng = rng or _system_rng
+    ensure_starter_pack(db, user)
     today = local_today(user.timezone)
     tier = rng.choices(list(DAILY_TIER_WEIGHTS), weights=list(DAILY_TIER_WEIGHTS.values()), k=1)[0]
     inserted = db.execute(
