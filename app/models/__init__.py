@@ -1,5 +1,7 @@
 from .avatars import AssetSlot, AssetTier, AvatarAsset, UserAvatar
+from .bookmarks import Bookmark, BookmarkTarget
 from .categories import Category
+from .focus import FocusKind, FocusMode, FocusSession, UserFocusSettings
 from .follows import Follow
 from .goals import Goal
 from .habits.habit_loggings import HabitLogging
@@ -8,10 +10,12 @@ from .habits.user_habits import UserHabit
 from .icons import Icon
 from .learnings import Learning
 from .levels import Level
+from .notifications import Notification, NotificationPreferences, NotificationType
 from .posts import AttachmentType, Post, PostAttachment, PostReaction, ReactionType
 from .rewards import RewardEvent, RewardSource, UserWallet
 from .social_profiles import SocialProfile
 from .tasks import Task
+from .trackers import ProgressTracker, ProgressTrackerEntry, TrackerUnit
 from .treasure import (
     CardCategory,
     ChestOpening,
@@ -30,12 +34,17 @@ __all__ = [
     "AssetTier",
     "AttachmentType",
     "AvatarAsset",
+    "Bookmark",
+    "BookmarkTarget",
     "CardCategory",
     "Category",
     "ChestOpening",
     "ChestTier",
     "CollectibleCard",
     "DailyChestClaim",
+    "FocusKind",
+    "FocusMode",
+    "FocusSession",
     "Follow",
     "Goal",
     "HabitLogging",
@@ -43,19 +52,26 @@ __all__ = [
     "Icon",
     "Learning",
     "Level",
+    "Notification",
+    "NotificationPreferences",
+    "NotificationType",
     "Post",
     "PostAttachment",
+    "ProgressTracker",
+    "ProgressTrackerEntry",
     "PostReaction",
     "ReactionType",
     "RewardEvent",
     "RewardSource",
     "SocialProfile",
     "Task",
+    "TrackerUnit",
     "Unit",
     "User",
     "UserAvatar",
     "UserCard",
     "UserChest",
+    "UserFocusSettings",
     "UserHabit",
     "UserInterest",
     "UserWallet",
