@@ -1,6 +1,7 @@
 import random
 import uuid
 from datetime import datetime, timedelta
+from types import SimpleNamespace
 
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
@@ -38,9 +39,17 @@ from app.services import bookmarks, pets, social, trackers, treasure
 from app.services.account import replace_social_profiles
 from app.services.categories import add_user_interest
 from app.services.focus import create_session
-from app.services.habits import create_template, log_habit, take_template
+from app.services.habits import (
+    MAX_BACKFILL_DAYS,
+    create_template,
+    get_user_habit,
+    log_habit,
+    resolve_status,
+    take_template,
+)
 from app.services.learnings import create_learning
 from app.services.posts import create_post, toggle_reaction
+from app.services.streaks import recompute_streak
 from app.services.tasks import create_task, update_task
 from app.utils.dates import local_today, resolve_zone
 
@@ -264,6 +273,20 @@ def _habit_unit_name(template: HabitTemplate, units: dict[str, Unit]) -> str:
 
 
 def _log(db: Session, user: User, template: HabitTemplate, day, value: float, note=None):
+    if day < local_today(user.timezone) - timedelta(days=MAX_BACKFILL_DAYS):
+        user_habit = get_user_habit(db, user.id, template.id)
+        db.add(
+            HabitLogging(
+                user_id=user.id,
+                template_id=template.id,
+                date=day,
+                value=value,
+                log_note=note,
+                status=resolve_status(value, user_habit.target_value),
+            )
+        )
+        db.commit()
+        return
     log_habit(
         db,
         user,
@@ -319,6 +342,8 @@ def _take_and_log_habits(db, user, templates, units, specs, rng, days):
             _seed_weekly_logs(db, user, template, unit, plan, rng, days, today)
         else:
             _seed_daily_logs(db, user, template, unit, target, (start, cur, gap, past), rng, days, today)
+        recompute_streak(db, get_user_habit(db, user.id, template.id), today)
+        db.commit()
 
 
 def _person_specs(index: int, rng: random.Random, templates, units):
@@ -346,9 +371,9 @@ def _seed_tasks(db: Session, user: User, specs, now: datetime):
     zone = resolve_zone(user.timezone)
     for title, created_days, due_hours, complete, publishing in specs:
         end_time = now + timedelta(hours=due_hours) if due_hours is not None else None
-        task = create_task(
+        task, _ = create_task(
             db,
-            user.id,
+            user,
             TaskCreationRequest(title=title, end_time=end_time, publishing_type=publishing),
         )
         created = (now - timedelta(days=created_days)).astimezone(zone)
@@ -408,6 +433,35 @@ def _seed_trackers(db: Session, user: User, rng: random.Random):
             trackers.add_entry(db, user, tracker.id, float(amount), rng.choice([None, "Logged", "Nice progress"]))
 
 
+def _add_session(db: Session, user: User, direct: bool, fields: dict):
+    if not direct:
+        create_session(db, user, FocusSessionCreate(**fields))
+        return
+    request = SimpleNamespace(**{"template_id": None, **fields})
+    exists = (
+        db.query(FocusSession.id)
+        .filter(FocusSession.user_id == user.id, FocusSession.client_session_id == request.client_session_id)
+        .first()
+    )
+    if exists:
+        return
+    db.add(
+        FocusSession(
+            user_id=user.id,
+            template_id=request.template_id,
+            kind=request.kind.value,
+            mode=request.mode.value,
+            planned_seconds=request.planned_seconds,
+            duration_seconds=request.duration_seconds,
+            started_at=request.started_at,
+            ended_at=request.ended_at,
+            completed=request.completed,
+            client_session_id=request.client_session_id,
+        )
+    )
+    db.commit()
+
+
 def _seed_focus(db: Session, user: User, templates, rng: random.Random):
     zone = resolve_zone(user.timezone)
     today = local_today(user.timezone)
@@ -429,10 +483,11 @@ def _seed_focus(db: Session, user: User, templates, rng: random.Random):
                 start = datetime(day.year, day.month, day.day, hour, minute, tzinfo=zone)
                 end = start + timedelta(seconds=seconds)
             template = linked[(back + slot_index) % len(linked)]
-            create_session(
+            _add_session(
                 db,
                 user,
-                FocusSessionCreate(
+                back >= 2,
+                dict(
                     kind=kind,
                     mode=FocusMode.FOCUS,
                     template_id=template.id,
@@ -447,10 +502,11 @@ def _seed_focus(db: Session, user: User, templates, rng: random.Random):
             )
             count += 1
             if kind == FocusKind.TIMER and back > 0:
-                create_session(
+                _add_session(
                     db,
                     user,
-                    FocusSessionCreate(
+                    back >= 2,
+                    dict(
                         kind=FocusKind.TIMER,
                         mode=FocusMode.SHORT_BREAK,
                         planned_seconds=300,
