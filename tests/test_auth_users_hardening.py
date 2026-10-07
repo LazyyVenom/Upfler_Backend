@@ -116,7 +116,18 @@ def test_password_change_revokes_old_tokens(client):
         json={"current_password": body["password"], "new_password": "brandnewpass1"},
         headers=old_access,
     )
-    assert change.status_code == 204
+    assert change.status_code == 200
+    new_tokens = change.json()
+    assert set(new_tokens) == {"access_token", "refresh_token", "token_type"}
+    assert new_tokens["token_type"] == "bearer"
+    new_headers = {"Authorization": f"Bearer {new_tokens['access_token']}"}
+    assert client.get("/users/me", headers=new_headers).status_code == 200
+    assert (
+        client.post(
+            "/auth/refresh-token", json={"refresh_token": new_tokens["refresh_token"]}
+        ).status_code
+        == 200
+    )
     assert client.get("/users/me", headers=old_access).status_code == 401
     assert (
         client.post("/auth/refresh-token", json={"refresh_token": old_refresh}).status_code == 401
