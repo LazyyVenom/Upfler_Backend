@@ -52,7 +52,6 @@ class Post(Base):
     )
     deleted_at = Column(DateTime(timezone=True), nullable=True)
 
-    # Relationships
     author = relationship("User", foreign_keys=[user_id])
     attachments = relationship(
         "PostAttachment", back_populates="post", cascade="all, delete-orphan"
@@ -73,7 +72,6 @@ class PostAttachment(Base):
     )
     attachment_type = Column(Enum(AttachmentType), nullable=False, index=True)
 
-    # Specific foreign keys for relational querying
     habit_log_id = Column(
         ForeignKey("habit_loggings.id", ondelete="SET NULL"), nullable=True, index=True
     )
@@ -87,14 +85,12 @@ class PostAttachment(Base):
         ForeignKey("tasks.id", ondelete="SET NULL"), nullable=True, index=True
     )
 
-    # Point-in-time snapshot for immutable metrics
     snapshot_data = Column(JSONB, nullable=True)
 
     created_at = Column(
         DateTime(timezone=True), server_default=text("now()"), nullable=False
     )
 
-    # Relationships
     post = relationship("Post", back_populates="attachments")
     habit_log = relationship("HabitLogging", foreign_keys=[habit_log_id])
     learning = relationship("Learning", foreign_keys=[learning_id])
@@ -119,7 +115,6 @@ class PostReaction(Base):
         DateTime(timezone=True), server_default=text("now()"), nullable=False
     )
 
-    # Relationships
     post = relationship("Post", back_populates="reactions")
     user = relationship("User", foreign_keys=[user_id])
 

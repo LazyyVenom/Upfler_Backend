@@ -20,7 +20,7 @@ router = APIRouter(prefix="/social", tags=["Social Posts & Feed"])
 
 @router.get("/feed", response_model=FeedListResponse)
 def get_feed(
-    filter_type: str = Query("all", alias="filter"),
+    filter_type: posts_service.FeedFilter = Query("all", alias="filter"),
     page: int = Query(1, ge=1),
     size: int = Query(20, ge=1, le=100),
     db: Session = Depends(get_db),

@@ -1,6 +1,7 @@
 from uuid import UUID
 
 from fastapi import HTTPException, status
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.models.learnings import Learning
@@ -72,11 +73,12 @@ def delete_learning(db: Session, user: User, learning_id: UUID) -> None:
             Learning.user_id == user.id,
             Learning.deleted_at.is_(None),
         )
+        .with_for_update()
         .first()
     )
     if not learning:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Learning not found")
 
     revoke(db, user, RewardSource.LEARNING_CREATE, str(learning.id))
-    db.delete(learning)
+    learning.deleted_at = func.now()
     db.commit()

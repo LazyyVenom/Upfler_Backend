@@ -27,5 +27,4 @@ class Learning(Base):
     )
     deleted_at = Column(DateTime(timezone=True), nullable=True)
 
-    # Relationship
     user = relationship("User", foreign_keys=[user_id])

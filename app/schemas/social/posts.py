@@ -1,7 +1,7 @@
 from datetime import datetime
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.models.posts import AttachmentType, ReactionType
 from app.schemas.common_enums import PublishingType
@@ -15,7 +15,22 @@ class PostAttachmentCreate(BaseModel):
     goal_id: UUID | None = None
     task_id: UUID | None = None
     new_learning: LearningCreate | None = None
-    snapshot_data: dict | None = None
+
+    @model_validator(mode="after")
+    def _single_target(self):
+        targets = {
+            AttachmentType.HABIT_LOG: self.habit_log_id,
+            AttachmentType.LEARNING: self.learning_id or self.new_learning,
+            AttachmentType.GOAL: self.goal_id,
+            AttachmentType.TASK: self.task_id,
+        }
+        if targets.pop(self.attachment_type) is None:
+            raise ValueError(f"{self.attachment_type.value} attachment needs its id")
+        if any(value is not None for value in targets.values()):
+            raise ValueError("Attachment has ids for another type")
+        if self.learning_id is not None and self.new_learning is not None:
+            raise ValueError("Use either learning_id or new_learning")
+        return self
 
 
 class PostAttachmentResponse(BaseModel):
@@ -54,16 +69,10 @@ class UserReactions(BaseModel):
 
 
 class PostCreate(BaseModel):
-    title: str | None = None
-    content: str
+    title: str | None = Field(default=None, max_length=200)
+    content: str = Field(min_length=1, max_length=10_000)
     publishing_type: PublishingType = PublishingType.PUBLIC
-    attachments: list[PostAttachmentCreate] = []
-
-
-class PostUpdate(BaseModel):
-    title: str | None = None
-    content: str | None = None
-    publishing_type: PublishingType | None = None
+    attachments: list[PostAttachmentCreate] = Field(default=[], max_length=10)
 
 
 class PostResponse(BaseModel):

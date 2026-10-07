@@ -122,6 +122,14 @@ def retract(
     ).delete(synchronize_session=False)
 
 
+def retract_entity(db: Session, user_id: UUID, type: NotificationType, entity_id) -> None:
+    db.query(Notification).filter(
+        Notification.user_id == user_id,
+        Notification.type == type.value,
+        Notification.entity_key == _entity_key(entity_id),
+    ).delete(synchronize_session=False)
+
+
 def _actor_visible():
     return or_(
         Notification.actor_id.is_(None),

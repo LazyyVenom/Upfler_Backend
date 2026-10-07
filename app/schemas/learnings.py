@@ -1,7 +1,7 @@
 from datetime import datetime
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.schemas.rewards import RewardSummary
 
@@ -13,13 +13,15 @@ class LearningBase(BaseModel):
 
 
 class LearningCreate(LearningBase):
-    pass
+    title: str = Field(min_length=1, max_length=200)
+    takeaway: str = Field(min_length=1, max_length=5000)
+    category: str | None = Field(default=None, max_length=100)
 
 
 class LearningUpdate(BaseModel):
-    title: str | None = None
-    takeaway: str | None = None
-    category: str | None = None
+    title: str | None = Field(default=None, min_length=1, max_length=200)
+    takeaway: str | None = Field(default=None, min_length=1, max_length=5000)
+    category: str | None = Field(default=None, max_length=100)
 
 
 class LearningResponse(LearningBase):
