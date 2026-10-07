@@ -123,3 +123,47 @@ def test_delete_revokes_reward(client, auth_headers):
     created = client.post("/focus/sessions", json=session_body(), headers=auth_headers).json()
     client.delete(f"/focus/sessions/{created['id']}", headers=auth_headers)
     assert client.get("/xp/me", headers=auth_headers).json()["xp"] == 0
+
+
+def test_unknown_template_is_404(client, auth_headers):
+    response = client.post(
+        "/focus/sessions", json=session_body(str(uuid.uuid4())), headers=auth_headers
+    )
+    assert response.status_code == 404
+
+
+def test_template_not_taken_by_user_is_404(client, auth_headers, minutes_habit):
+    suffix = uuid.uuid4().hex[:8]
+    other = client.post(
+        "/auth/register",
+        json={
+            "email": f"{suffix}@example.com",
+            "username": f"u{suffix}",
+            "first_name": "Other",
+            "last_name": "User",
+            "password": "password123",
+        },
+    ).json()
+    headers = {"Authorization": f"Bearer {other['access_token']}"}
+    response = client.post("/focus/sessions", json=session_body(minutes_habit), headers=headers)
+    assert response.status_code == 404
+
+
+def test_insert_conflict_returns_existing_session(client, auth_headers, monkeypatch):
+    from app.services import focus
+
+    body = session_body()
+    first = client.post("/focus/sessions", json=body, headers=auth_headers)
+    real = focus._existing
+    calls = {"n": 0}
+
+    def skip_first_lookup(db, user, client_id):
+        calls["n"] += 1
+        return None if calls["n"] == 1 else real(db, user, client_id)
+
+    monkeypatch.setattr(focus, "_existing", skip_first_lookup)
+    second = client.post("/focus/sessions", json=body, headers=auth_headers)
+    assert calls["n"] == 2
+    assert second.status_code == 200
+    assert second.json()["id"] == first.json()["id"]
+    assert second.json()["rewards"] is None

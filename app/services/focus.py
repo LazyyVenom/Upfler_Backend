@@ -17,7 +17,7 @@ from app.models.users import User
 from app.schemas.focus import FocusSessionCreate, FocusSettingsUpdate
 from app.schemas.habits import HabitLogPostRequest, LogMode
 from app.schemas.rewards import RewardSummary
-from app.services.habits import _apply_log
+from app.services.habits import _apply_log, get_user_habit
 from app.services.rewards import award, revoke
 from app.utils.dates import local_today
 
@@ -62,20 +62,30 @@ def create_session(
     if existing:
         return existing, None, False
 
-    session = FocusSession(
-        user_id=user.id,
-        template_id=request.template_id,
-        kind=request.kind.value,
-        mode=request.mode.value,
-        planned_seconds=request.planned_seconds,
-        duration_seconds=request.duration_seconds,
-        started_at=request.started_at,
-        ended_at=request.ended_at,
-        completed=request.completed,
-        client_session_id=request.client_session_id,
-    )
-    db.add(session)
-    db.flush()
+    if request.template_id:
+        get_user_habit(db, user.id, request.template_id)
+
+    session_id = db.execute(
+        insert(FocusSession)
+        .values(
+            user_id=user.id,
+            template_id=request.template_id,
+            kind=request.kind.value,
+            mode=request.mode.value,
+            planned_seconds=request.planned_seconds,
+            duration_seconds=request.duration_seconds,
+            started_at=request.started_at,
+            ended_at=request.ended_at,
+            completed=request.completed,
+            client_session_id=request.client_session_id,
+        )
+        .on_conflict_do_nothing(constraint="focus_client_session_uc")
+        .returning(FocusSession.id)
+    ).scalar_one_or_none()
+    if session_id is None:
+        db.rollback()
+        return _existing(db, user, request.client_session_id), None, False
+    session = db.get(FocusSession, session_id)
 
     is_focus = request.mode == FocusMode.FOCUS
     if is_focus and request.log_to_habit and request.template_id:
