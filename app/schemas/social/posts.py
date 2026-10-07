@@ -3,8 +3,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from app.models.enums import PublishingType
 from app.models.posts import AttachmentType, ReactionType
-from app.schemas.common_enums import PublishingType
 from app.schemas.learnings import LearningCreate
 
 

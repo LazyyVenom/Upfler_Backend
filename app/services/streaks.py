@@ -4,9 +4,9 @@ from datetime import date, timedelta
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
+from app.models.enums import TargetType
 from app.models.habits.habit_loggings import HabitLogging
 from app.models.habits.user_habits import UserHabit
-from app.schemas.common_enums import TargetType
 
 
 def period_start(day: date, target_type: TargetType) -> date:

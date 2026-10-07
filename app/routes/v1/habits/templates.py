@@ -9,7 +9,6 @@ from app.core.dependencies import get_current_user
 from app.db.database import get_db
 from app.models.users import User
 from app.schemas.habits import (
-    DetailedHabitTemplateResponse,
     HabitTemplatePostRequest,
     HabitTemplatePostResponse,
     HabitTemplateResponse,
@@ -52,7 +51,7 @@ def list_my_habit_templates(
     return paginate(get_user_habit_templates(db, user.id))
 
 
-@router.get("/{template_id}", response_model=DetailedHabitTemplateResponse)
+@router.get("/{template_id}", response_model=HabitTemplateResponse)
 def get_habit_template(
     template_id: UUID = Path(..., description="ID of the habit template"),
     db: Session = Depends(get_db),

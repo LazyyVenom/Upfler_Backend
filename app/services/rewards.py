@@ -1,6 +1,5 @@
 from dataclasses import replace
 from datetime import datetime, time
-from uuid import UUID
 
 from fastapi import HTTPException, status
 from sqlalchemy import delete, func, update
@@ -11,6 +10,7 @@ from app.models.levels import Level
 from app.models.rewards import RewardEvent, RewardSource, UserWallet
 from app.models.users import User
 from app.schemas.rewards import RewardSummary
+from app.services.reward_effects import apply_side_effects, revoke_pet_reward
 from app.services.reward_rules import (
     DAILY_XP_CAPS,
     REWARD_RULES,
@@ -29,6 +29,12 @@ def level_for(db: Session, xp: int) -> int:
 def get_wallet(db: Session, user_id) -> UserWallet:
     db.execute(insert(UserWallet).values(user_id=user_id).on_conflict_do_nothing())
     return db.query(UserWallet).filter(UserWallet.user_id == user_id).with_for_update().one()
+
+
+def read_wallet(db: Session, user_id) -> int:
+    treats = get_wallet(db, user_id).treats
+    db.commit()
+    return treats
 
 
 def spend_treats(db: Session, user_id, amount: int) -> None:
@@ -67,42 +73,6 @@ def _capped(db: Session, user: User, source: RewardSource, bundle: RewardBundle)
         treats=bundle.treats * remaining // bundle.xp,
         pet_xp=bundle.pet_xp * remaining // bundle.xp,
     )
-
-
-def apply_side_effects(
-    db: Session,
-    user: User,
-    source: RewardSource,
-    bundle: RewardBundle,
-    sign: int,
-    source_id: str | None = None,
-) -> UUID | None:
-    pet_id = None
-    if sign > 0 and source == RewardSource.STARTER_PACK and source_id == "v1":
-        from app.services.treasure import STARTER_CHESTS, grant_chest
-
-        for tier, count in STARTER_CHESTS.items():
-            grant_chest(db, user.id, tier.value, count)
-    if sign > 0 and bundle.chest_tier:
-        from app.services.treasure import grant_chest
-
-        grant_chest(db, user.id, bundle.chest_tier)
-    if bundle.pet_xp:
-        from app.services.pets import apply_reward_to_primary_pet
-
-        pet_id = apply_reward_to_primary_pet(db, user, source, bundle, sign)
-    if sign > 0 and source == RewardSource.LEVEL_UP:
-        from app.models.notifications import NotificationType
-        from app.services.notifications import notify
-
-        notify(
-            db,
-            user.id,
-            NotificationType.LEVEL_UP,
-            entity_id=source_id,
-            payload={"level": int(source_id)},
-        )
-    return pet_id
 
 
 def lock_user(db: Session, user: User) -> None:
@@ -192,8 +162,6 @@ def revoke(db: Session, user: User, source: RewardSource, source_id: str) -> boo
         -1,
         source_id=str(source_id),
     )
-    from app.services.pets import revoke_pet_reward
-
     revoke_pet_reward(db, user, source, pet_id, pet_xp)
     return True
 

@@ -22,28 +22,17 @@ from app.schemas.treasure import (
     TreasureMeResponse,
     TreasureStats,
 )
+from app.services.reward_effects import grant_chest
 from app.services.reward_rules import RewardBundle
+from app.services.rewards import award
 from app.utils.dates import local_today
 
 CHEST_CONFIGS = {ChestTier.WOODEN: (1, 1), ChestTier.IRON: (2, 2), ChestTier.GOLD: (3, 3)}
 DAILY_TIER_WEIGHTS = {ChestTier.WOODEN: 60, ChestTier.IRON: 30, ChestTier.GOLD: 10}
-STARTER_CHESTS = {ChestTier.WOODEN: 3, ChestTier.IRON: 2, ChestTier.GOLD: 1}
 _system_rng = random.SystemRandom()
 
 
-def grant_chest(db: Session, user_id, tier: str, count: int = 1) -> None:
-    db.execute(
-        insert(UserChest)
-        .values(user_id=user_id, tier=tier, count=count)
-        .on_conflict_do_update(
-            index_elements=["user_id", "tier"], set_={"count": UserChest.count + count}
-        )
-    )
-
-
 def ensure_starter_pack(db: Session, user: User) -> None:
-    from app.services.rewards import award
-
     award(db, user, RewardSource.STARTER_PACK, "v1", RewardBundle())
 
 
@@ -93,7 +82,7 @@ def open_chest(db: Session, user: User, tier: ChestTier, rng: random.Random | No
             drops.append({"card_id": card.id, "count": owned, "is_new_unlock": is_new_unlock})
     opening = ChestOpening(user_id=user.id, tier=tier.value, drops=drops)
     db.add(opening)
-    db.flush()
+    db.commit()
     db.refresh(opening)
     return opening
 
@@ -112,6 +101,7 @@ def claim_daily(db: Session, user: User, rng: random.Random | None = None) -> st
     if inserted is None:
         raise HTTPException(status.HTTP_409_CONFLICT, "Daily chest already claimed")
     grant_chest(db, user.id, tier.value)
+    db.commit()
     return tier.value
 
 
@@ -165,7 +155,7 @@ def get_progress(db: Session, user: User) -> TreasureMeResponse:
         )
         .first()
     )
-    return TreasureMeResponse(
+    response = TreasureMeResponse(
         chest_counts=chest_counts,
         card_counts=card_counts,
         unlocked_card_ids=unlocked,
@@ -174,6 +164,8 @@ def get_progress(db: Session, user: User) -> TreasureMeResponse:
         ),
         can_claim_daily=claimed is None,
     )
+    db.commit()
+    return response
 
 
 def list_openings(db: Session, user_id, limit: int) -> list[ChestOpening]:

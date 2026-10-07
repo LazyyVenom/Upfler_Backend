@@ -26,26 +26,19 @@ def list_species(db: Session = Depends(get_db), user: User = Depends(get_current
 
 @router.get("/me", response_model=PetsMeResponse)
 def get_my_pets(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
-    result = service.get_me(db, user)
-    db.commit()
-    return result
+    return service.get_me(db, user)
 
 
 @router.post("", response_model=PetResponse, status_code=status.HTTP_201_CREATED)
 def adopt_pet(
     payload: AdoptRequest, db: Session = Depends(get_db), user: User = Depends(get_current_user)
 ):
-    pet = service.adopt(db, user, payload)
-    db.commit()
-    db.refresh(pet)
-    return pet
+    return service.adopt(db, user, payload)
 
 
 @router.post("/daily-visit", response_model=PetActionResponse)
 def daily_visit(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
-    result = service.daily_visit(db, user)
-    db.commit()
-    return result
+    return service.daily_visit(db, user)
 
 
 @router.patch("/{pet_id}", response_model=PetResponse)
@@ -55,33 +48,23 @@ def rename_pet(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
-    pet = service.rename(db, user, pet_id, payload.nickname)
-    db.commit()
-    db.refresh(pet)
-    return pet
+    return service.rename(db, user, pet_id, payload.nickname)
 
 
 @router.post("/{pet_id}/primary", response_model=PetResponse)
 def make_primary(
     pet_id: UUID, db: Session = Depends(get_db), user: User = Depends(get_current_user)
 ):
-    pet = service.set_primary(db, user, pet_id)
-    db.commit()
-    db.refresh(pet)
-    return pet
+    return service.set_primary(db, user, pet_id)
 
 
 @router.post("/{pet_id}/feed", response_model=PetActionResponse)
 def feed_pet(pet_id: UUID, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
-    result = service.feed(db, user, pet_id)
-    db.commit()
-    return result
+    return service.feed(db, user, pet_id)
 
 
 @router.post("/{pet_id}/interact", response_model=PetActionResponse)
 def interact_pet(
     pet_id: UUID, db: Session = Depends(get_db), user: User = Depends(get_current_user)
 ):
-    result = service.interact(db, user, pet_id)
-    db.commit()
-    return result
+    return service.interact(db, user, pet_id)

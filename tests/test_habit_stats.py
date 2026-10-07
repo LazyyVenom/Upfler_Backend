@@ -1,8 +1,10 @@
 import datetime
 
+from _clock import utc_today
+
 
 def iso(days_ago=0):
-    today = datetime.datetime.now(datetime.UTC).date()
+    today = utc_today()
     return (today - datetime.timedelta(days=days_ago)).isoformat()
 
 
@@ -12,10 +14,6 @@ def log(client, headers, habit, value, days_ago=0):
         json={"template_id": habit, "value": value, "date": iso(days_ago)},
         headers=headers,
     )
-
-
-def utc_today():
-    return datetime.datetime.now(datetime.UTC).date()
 
 
 def test_stats_include_status_per_day(client, auth_headers, habit):

@@ -18,21 +18,6 @@ from sqlalchemy.orm import relationship
 from app.db.database import Base
 
 
-class AssetSlot(enum.StrEnum):
-    SKIN_TONE = "skinTone"
-    HEAD_SHAPE = "headShape"
-    HAIR_STYLE = "hairStyle"
-    EYES = "eyes"
-    EYEBROWS = "eyebrows"
-    MOUTH = "mouth"
-    FACIAL_HAIR = "facialHair"
-    HEADWEAR = "headwear"
-    GLASSES = "glasses"
-    ACCESSORY = "accessory"
-    BACKGROUND = "background"
-    AURA = "aura"
-
-
 class AssetTier(enum.StrEnum):
     FREE = "FREE"
     PREMIUM = "PREMIUM"

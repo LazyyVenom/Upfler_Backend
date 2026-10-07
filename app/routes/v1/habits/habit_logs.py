@@ -13,7 +13,7 @@ from app.services.habits import delete_habit_log, list_habit_logs, log_habit
 router = APIRouter(prefix="/habits/logs", tags=["Habits"])
 
 
-@router.post("", response_model=HabitLogResponse, status_code=status.HTTP_200_OK)
+@router.post("", response_model=HabitLogResponse)
 def add_habit_logs(
     request: HabitLogPostRequest,
     db: Session = Depends(get_db),

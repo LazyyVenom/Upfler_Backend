@@ -20,7 +20,6 @@ depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
-    # 1. Create avatar_assets table
     op.create_table(
         "avatar_assets",
         sa.Column(
@@ -58,7 +57,6 @@ def upgrade() -> None:
         op.f("ix_avatar_assets_slug"), "avatar_assets", ["slug"], unique=False
     )
 
-    # 2. Create user_avatars table
     op.create_table(
         "user_avatars",
         sa.Column("user_id", sa.Uuid(), nullable=False),

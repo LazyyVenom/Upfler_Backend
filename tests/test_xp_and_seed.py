@@ -52,3 +52,10 @@ def test_xp_endpoint_never_returns_404_placeholder(client, auth_headers):
     body = client.get("/xp/me", headers=auth_headers).json()
     assert body["level_name"] != "404"
     assert body["tier"]
+
+
+def test_seed_provides_habit_units(client, auth_headers):
+    from seed_data.habit_units import HABIT_UNITS
+
+    names = {unit["name"] for unit in client.get("/habits/units", headers=auth_headers).json()}
+    assert set(HABIT_UNITS) <= names

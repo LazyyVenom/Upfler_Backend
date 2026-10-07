@@ -3,10 +3,7 @@ import uuid
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
-
-
-def utc_today():
-    return datetime.datetime.now(datetime.UTC).date()
+from _clock import utc_today
 
 
 def wednesday():

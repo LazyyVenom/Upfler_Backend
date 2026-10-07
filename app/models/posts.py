@@ -15,7 +15,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import relationship
 
 from app.db.database import Base
-from app.schemas.common_enums import PublishingType
+from app.models.enums import PublishingType
 
 
 class AttachmentType(enum.Enum):

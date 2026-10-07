@@ -1,6 +1,7 @@
 from datetime import date
+from zoneinfo import ZoneInfo
 
-from app.schemas.common_enums import TargetType
+from app.models.enums import TargetType
 from app.services.streaks import current_run, effective_streak, longest_run, period_start
 from app.utils.dates import local_today
 
@@ -44,7 +45,10 @@ def test_effective_streak_zero_when_stale():
     assert effective_streak(5, d(7), d(8), TargetType.DAILY) == 5
 
 
-def test_local_today_uses_user_timezone():
-    assert local_today("Asia/Kolkata") is not None
-    assert local_today(None) == local_today("UTC")
-    assert local_today("Not/AZone") == local_today("UTC")
+def test_local_today_uses_user_timezone(frozen_now):
+    assert local_today("Asia/Kolkata") == frozen_now.astimezone(ZoneInfo("Asia/Kolkata")).date()
+    assert local_today("Pacific/Kiritimati") == (
+        frozen_now.astimezone(ZoneInfo("Pacific/Kiritimati")).date()
+    )
+    assert local_today(None) == frozen_now.date()
+    assert local_today("Not/AZone") == frozen_now.date()

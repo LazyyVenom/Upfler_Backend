@@ -74,9 +74,7 @@ def remove_notification(
 def get_notification_preferences(
     db: Session = Depends(get_db), user: User = Depends(get_current_user)
 ):
-    prefs = service.get_preferences(db, user.id)
-    db.commit()
-    return prefs
+    return service.read_preferences(db, user.id)
 
 
 @router.patch(

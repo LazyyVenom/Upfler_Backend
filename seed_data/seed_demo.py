@@ -1,4 +1,6 @@
+import os
 import random
+import secrets
 import uuid
 from datetime import datetime, timedelta
 from types import SimpleNamespace
@@ -6,16 +8,18 @@ from types import SimpleNamespace
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
+from app.configs.logger_config import logger
 from app.core.security import hash_password
 from app.db.database import SessionLocal
+from app.db.seed import seed_default_icon, seed_habit_units
 from app.models.bookmarks import BookmarkTarget
 from app.models.categories import Category
+from app.models.enums import PublishingType, TargetType
 from app.models.focus import FocusKind, FocusMode, FocusSession
 from app.models.goals import Goal
 from app.models.habits.habit_loggings import HabitLogging
 from app.models.habits.habit_templates import HabitTemplate, HabitType
 from app.models.habits.user_habits import UserHabit
-from app.models.icons import Icon
 from app.models.learnings import Learning
 from app.models.pets import UserPet
 from app.models.posts import AttachmentType, Post, PostReaction, ReactionType
@@ -27,7 +31,6 @@ from app.models.units import Unit
 from app.models.user_interests import UserInterest
 from app.models.users import AccountStatus, User
 from app.schemas.account import SocialProfileItem
-from app.schemas.common_enums import PublishingType, TargetType
 from app.schemas.focus import FocusSessionCreate
 from app.schemas.habits import HabitLogPostRequest, HabitTemplatePostRequest, TakeHabitRequest
 from app.schemas.learnings import LearningCreate
@@ -52,22 +55,12 @@ from app.services.posts import create_post, toggle_reaction
 from app.services.streaks import recompute_streak
 from app.services.tasks import create_task, update_task
 from app.utils.dates import local_today, resolve_zone
+from seed_data.habit_units import HABIT_UNITS
 
 DEMO_USERNAME = "demo"
-DEMO_PASSWORD = "demo12345"
+DEMO_PASSWORD = os.environ.get("DEMO_PASSWORD") or secrets.token_urlsafe(12)
 DEMO_EMAIL = "demo@upfler.dev"
 NAMESPACE = uuid.UUID("5d0c3f1e-8a54-4c55-9a52-3f0f6a9d2b11")
-
-UNITS = {
-    "Kilometers": ("km", 0.1, 100.0, 0.5),
-    "Minutes": ("mins", 1.0, 1440.0, 5.0),
-    "Hours": ("hrs", 0.5, 24.0, 0.5),
-    "Pages": ("pgs", 1.0, 1000.0, 1.0),
-    "Sessions": ("sessions", 1.0, 10.0, 1.0),
-    "Times": ("times", 1.0, 50.0, 1.0),
-    "Words": ("words", 50.0, 20000.0, 50.0),
-    "Liters": ("L", 0.25, 10.0, 0.25),
-}
 
 TEMPLATES = [
     ("Morning Run", "Health & Fitness", "Kilometers"),
@@ -163,32 +156,8 @@ def _has(db: Session, model, user_id) -> bool:
 
 
 def _ensure_units(db: Session) -> dict[str, Unit]:
-    units = {}
-    for name, (abbreviation, low, high, step) in UNITS.items():
-        unit = db.query(Unit).filter(Unit.name == name).first()
-        if not unit:
-            unit = Unit(
-                name=name,
-                abbreviation=abbreviation,
-                min_value=low,
-                max_value=high,
-                step_size=step,
-            )
-            db.add(unit)
-            db.flush()
-        units[name] = unit
-    db.commit()
-    return units
-
-
-def _default_icon(db: Session) -> Icon:
-    icon = db.query(Icon).filter(Icon.name == "default").first()
-    if not icon:
-        icon = Icon(name="default", url="https://placehold.co/64x64.png")
-        db.add(icon)
-        db.commit()
-        db.refresh(icon)
-    return icon
+    seed_habit_units(db)
+    return {name: db.query(Unit).filter(Unit.name == name).first() for name in HABIT_UNITS}
 
 
 def _ensure_user(
@@ -227,7 +196,7 @@ def _ensure_user(
 
 
 def _ensure_templates(db: Session, creator: User, units: dict[str, Unit]) -> dict[str, HabitTemplate]:
-    icon = _default_icon(db)
+    icon = seed_default_icon(db)
     categories = {row.name: row.id for row in db.query(Category).all()}
     result = {}
     for name, category, unit in TEMPLATES:
@@ -814,7 +783,7 @@ def run_demo(db: Session) -> dict:
 def main() -> None:
     db = SessionLocal()
     try:
-        print(run_demo(db))
+        logger.info("Demo seed complete: %s", run_demo(db))
     finally:
         db.close()
 
