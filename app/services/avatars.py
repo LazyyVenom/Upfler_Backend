@@ -156,23 +156,26 @@ def save_user_avatar(
     db: Session, user: User, payload: AvatarSaveRequest
 ) -> UserAvatarResponse:
     _check_loadout(db, user, payload.loadout)
-    row = db.execute(
-        insert(UserAvatar)
-        .values(user_id=user.id, loadout=payload.loadout, svg_data=payload.svg_data, version=1)
-        .on_conflict_do_update(
+    statement = insert(UserAvatar).values(
+        user_id=user.id,
+        loadout=payload.loadout,
+        svg_data=payload.svg_data,
+        version=1,
+    )
+    loadout, svg_data, version = db.execute(
+        statement.on_conflict_do_update(
             index_elements=[UserAvatar.user_id],
             set_={
-                "loadout": payload.loadout,
-                "svg_data": payload.svg_data,
+                "loadout": statement.excluded.loadout,
+                "svg_data": statement.excluded.svg_data,
                 "version": UserAvatar.version + 1,
                 "updated_at": func.now(),
             },
-        )
-        .returning(UserAvatar.loadout, UserAvatar.svg_data, UserAvatar.version)
+        ).returning(UserAvatar.loadout, UserAvatar.svg_data, UserAvatar.version)
     ).one()
     db.commit()
 
-    return UserAvatarResponse(loadout=row.loadout, svg_data=row.svg_data, version=row.version)
+    return UserAvatarResponse(loadout=loadout, svg_data=svg_data, version=version)
 
 
 def get_public_avatar(db: Session, username: str) -> UserAvatar:

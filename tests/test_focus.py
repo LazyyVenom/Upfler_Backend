@@ -59,8 +59,8 @@ def test_duplicate_client_session_id_is_idempotent(client, auth_headers):
 def test_sessions_increment_habit_log(client, auth_headers, minutes_habit):
     client.post("/focus/sessions", json=session_body(minutes_habit, 1500), headers=auth_headers)
     client.post("/focus/sessions", json=session_body(minutes_habit, 600), headers=auth_headers)
-    progress = client.get("/habits/me", headers=auth_headers).json()[0]
-    assert progress["value"] == 35
+    rows = client.get(f"/habits/logs?template_id={minutes_habit}", headers=auth_headers).json()
+    assert sum(row["value"] for row in rows) == 35
 
 
 def test_delete_with_revert_subtracts_from_log(client, auth_headers, minutes_habit):
@@ -68,7 +68,8 @@ def test_delete_with_revert_subtracts_from_log(client, auth_headers, minutes_hab
         "/focus/sessions", json=session_body(minutes_habit, 1500), headers=auth_headers
     ).json()
     client.delete(f"/focus/sessions/{created['id']}?revert_log=true", headers=auth_headers)
-    assert client.get("/habits/me", headers=auth_headers).json()[0]["value"] == 0
+    rows = client.get(f"/habits/logs?template_id={minutes_habit}", headers=auth_headers).json()
+    assert sum(row["value"] for row in rows) == 0
 
 
 def test_short_session_gets_no_reward(client, auth_headers):
@@ -82,7 +83,8 @@ def test_break_mode_never_logs_or_rewards(client, auth_headers, minutes_habit):
     body = {**session_body(minutes_habit, 600), "mode": "SHORT_BREAK"}
     response = client.post("/focus/sessions", json=body, headers=auth_headers)
     assert response.json()["rewards"] is None
-    assert client.get("/habits/me", headers=auth_headers).json()[0]["value"] == 0
+    rows = client.get(f"/habits/logs?template_id={minutes_habit}", headers=auth_headers).json()
+    assert sum(row["value"] for row in rows) == 0
 
 
 def test_stats_totals(client, auth_headers):

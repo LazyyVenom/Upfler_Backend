@@ -1,7 +1,7 @@
 """gamification_fixes
 
 Revision ID: a1c0e5f00112
-Revises: a1c0e5f00111
+Revises: a1c0e5f00115
 Create Date: 2026-10-08 22:00:00.000000
 
 """
@@ -13,7 +13,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "a1c0e5f00112"
-down_revision: str | Sequence[str] | None = "a1c0e5f00111"
+down_revision: str | Sequence[str] | None = "a1c0e5f00115"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

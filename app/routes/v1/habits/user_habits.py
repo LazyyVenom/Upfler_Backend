@@ -6,9 +6,10 @@ from sqlalchemy.orm import Session
 from app.core.dependencies import get_current_user
 from app.db.database import get_db
 from app.models.users import User
-from app.schemas.habits import HabitProgress, TakeHabitRequest
+from app.schemas.habits import HabitProgress, TakeHabitRequest, UnitResponse
 from app.services.habits import (
     get_user_habit_progress,
+    list_units,
     remove_user_habit,
     take_template,
 )
@@ -32,6 +33,13 @@ def get_my_habits(
         }
         for row in get_user_habit_progress(db, user).all()
     ]
+
+
+@router.get("/units", response_model=list[UnitResponse])
+def get_habit_units(
+    db: Session = Depends(get_db), user: User = Depends(get_current_user)
+):
+    return list_units(db)
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)

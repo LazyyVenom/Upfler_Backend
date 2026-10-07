@@ -1,11 +1,10 @@
-
 from pydantic import BaseModel
 
+from app.schemas.account import SocialProfileResponse
 from app.schemas.categories import ShortCategory
 from app.schemas.common_enums import PublishingType
 from app.schemas.goals import GoalShortResponse
 from app.schemas.habits import HabitProgress, HabitTemplateResponse
-from app.schemas.social_profiles import SocialProfileResponse
 from app.schemas.tasks import TaskShortResponse
 from app.schemas.xp import XPStatus
 

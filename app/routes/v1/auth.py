@@ -26,7 +26,7 @@ def refresh_token(request: RefreshTokenRequest, db: Session = Depends(get_db)):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid refresh token"
         )
-    return issue_tokens(get_active_user_by_id(db, payload.get("id")))
+    return issue_tokens(get_active_user_by_id(db, payload.get("id"), payload.get("ver", 0)))
 
 
 @router.post("/register", response_model=Token, status_code=status.HTTP_201_CREATED)

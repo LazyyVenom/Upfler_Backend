@@ -22,7 +22,7 @@ def test_weekly_xp_ranking(client):
     b = register(client, "lbb")
     complete_tasks(client, a, 3)
     complete_tasks(client, b, 1)
-    body = board(client, a, category="XP", period="WEEK")
+    body = board(client, a, category="XP", period="WEEK", size=100)
     names = [row["username"] for row in body["items"]]
     assert names.index("lba") < names.index("lbb")
     assert body["me"]["score"] == 90

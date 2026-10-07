@@ -19,7 +19,7 @@ from app.schemas.habits import HabitLogPostRequest, LogMode
 from app.schemas.rewards import RewardSummary
 from app.services.habits import _apply_log, get_user_habit
 from app.services.rewards import award, revoke
-from app.utils.dates import local_today
+from app.utils.dates import local_today, to_local_date
 
 MINUTE_PATTERN = re.compile(r"^(min|mins|minute|minutes)$", re.IGNORECASE)
 HOUR_PATTERN = re.compile(r"^(h|hr|hrs|hour|hours)$", re.IGNORECASE)
@@ -121,7 +121,10 @@ def create_session(
                 HabitLogPostRequest(
                     template_id=request.template_id,
                     value=value,
-                    date=local_today(user.timezone),
+                    date=min(
+                        to_local_date(request.ended_at, user.timezone),
+                        local_today(user.timezone),
+                    ),
                     mode=LogMode.INCREMENT,
                 ),
             )
@@ -165,6 +168,8 @@ def delete_session(db: Session, user: User, session_id: UUID, revert_log: bool) 
     session = (
         db.query(FocusSession)
         .filter(FocusSession.id == session_id, FocusSession.user_id == user.id)
+        .with_for_update()
+        .populate_existing()
         .first()
     )
     if not session:
@@ -240,11 +245,9 @@ def get_settings(db: Session, user: User) -> UserFocusSettings:
 
 
 def update_settings(db: Session, user: User, request: FocusSettingsUpdate) -> UserFocusSettings:
+    if request.default_template_id:
+        get_user_habit(db, user.id, request.default_template_id)
     settings = get_settings(db, user)
-    if request.default_template_id and not (
-        db.query(HabitTemplate.id).filter(HabitTemplate.id == request.default_template_id).first()
-    ):
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Habit template not found")
     for field, value in request.model_dump().items():
         setattr(settings, field, value)
     db.commit()

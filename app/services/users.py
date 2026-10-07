@@ -2,6 +2,7 @@ import secrets
 
 from fastapi import HTTPException, status
 from sqlalchemy import func
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Query, Session
 
 from app.models.avatars import UserAvatar
@@ -11,12 +12,14 @@ from app.schemas.users import UserPatch
 from app.utils.username import (
     USERNAME_MIN_LENGTH,
     generate_username,
+    is_reserved_username,
     random_username,
 )
 
 
 def serialize_user(db: Session, user: User) -> dict:
-    avatar_url = user.user_avatar.svg_data if (user.user_avatar and user.user_avatar.svg_data) else ""
+    avatar = user.user_avatar
+    avatar_url = avatar.svg_data if avatar and avatar.svg_data else ""
 
     profiles = (
         db.query(SocialProfile)
@@ -39,7 +42,7 @@ def serialize_user(db: Session, user: User) -> dict:
         "timezone": user.timezone,
         "has_password": user.password_hash is not None,
         "social_profiles": [
-            {"platform": row.platform, "url": row.url} for row in profiles
+            {"id": row.id, "platform": row.platform, "url": row.url} for row in profiles
         ],
     }
 
@@ -63,20 +66,25 @@ def update_user(db: Session, user: User, request: UserPatch) -> User:
     updates = request.model_dump(exclude_unset=True)
 
     username = updates.get("username")
-    if username and username != user.username:
-        if db.query(User.id).filter(User.username == username).first():
-            raise HTTPException(status.HTTP_409_CONFLICT, "Username already exists")
+    if username and username != user.username and username_exists(db, username):
+        raise HTTPException(status.HTTP_409_CONFLICT, "Username already exists")
 
     email = updates.get("email")
-    if email and email != user.email:
-        if db.query(User.id).filter(User.email == email).first():
+    if email and email != user.email.lower():
+        if email_exists(db, email, exclude_id=user.id):
             raise HTTPException(status.HTTP_409_CONFLICT, "Email already registered")
         updates["email_verified"] = False
 
     for field, value in updates.items():
         setattr(user, field, value)
 
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "Username or email already registered"
+        ) from None
     db.refresh(user)
     return user
 
@@ -107,15 +115,29 @@ def username_exists(db: Session, username: str) -> bool:
     return db.query(User.id).filter(User.username == username).first() is not None
 
 
+def email_exists(db: Session, email: str, exclude_id=None) -> bool:
+    query = db.query(User.id).filter(
+        func.lower(User.email) == email.lower(),
+        User.account_status != AccountStatus.DELETED,
+    )
+    if exclude_id is not None:
+        query = query.filter(User.id != exclude_id)
+    return query.first() is not None
+
+
+def _usable(db: Session, candidate: str) -> bool:
+    return not is_reserved_username(candidate) and not username_exists(db, candidate)
+
+
 def allocate_username(db: Session, first_name: str, last_name: str) -> str:
     for _ in range(5):
         candidate = generate_username(first_name, last_name)
-        if len(candidate) >= USERNAME_MIN_LENGTH and not username_exists(db, candidate):
+        if len(candidate) >= USERNAME_MIN_LENGTH and _usable(db, candidate):
             return candidate
 
     for _ in range(5):
         candidate = random_username()
-        if not username_exists(db, candidate):
+        if _usable(db, candidate):
             return candidate
 
     return f"u{secrets.token_hex(8)}"
