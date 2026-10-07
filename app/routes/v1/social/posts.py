@@ -31,6 +31,25 @@ def get_feed(
     )
 
 
+@router.get("/users/{username}/posts", response_model=FeedListResponse)
+def get_user_posts(
+    username: str = Path(...),
+    page: int = Query(1, ge=1),
+    size: int = Query(20, ge=1, le=100),
+    exclude_post_id: UUID | None = Query(None),
+    db: Session = Depends(get_db),
+    user: User | None = Depends(get_optional_current_user),
+):
+    return posts_service.get_user_posts(
+        db,
+        username=username,
+        current_user=user,
+        page=page,
+        size=size,
+        exclude_post_id=exclude_post_id,
+    )
+
+
 @router.post("/posts", response_model=PostResponse, status_code=status.HTTP_201_CREATED)
 def create_post(
     request: PostCreate,
