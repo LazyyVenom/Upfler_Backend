@@ -178,6 +178,7 @@ def resolve_status(value: float, target_value: float) -> Status:
 
 def log_habit(db: Session, user: User, request: HabitLogPostRequest) -> HabitLogging:
     user_habit = get_user_habit(db, user.id, request.template_id)
+    db.refresh(user_habit, with_for_update=True)
     statement = insert(HabitLogging).values(
         user_id=user.id,
         template_id=request.template_id,
@@ -232,6 +233,7 @@ def delete_habit_log(db: Session, user: User, log_id: UUID) -> None:
     if not log:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Log not found")
     user_habit = get_user_habit(db, user.id, log.template_id)
+    db.refresh(user_habit, with_for_update=True)
     db.delete(log)
     db.flush()
     recompute_streak(db, user_habit, local_today(user.timezone))
