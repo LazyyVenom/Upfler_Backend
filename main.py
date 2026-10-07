@@ -14,6 +14,7 @@ from app.routes.v1 import (
     goals,
     google_auth,
     learnings,
+    notifications,
     rewards,
     tasks,
     trackers,
@@ -74,6 +75,7 @@ app.include_router(posts.router)
 app.include_router(learnings.router)
 app.include_router(habits_stats.router)
 app.include_router(habit_logs.router)
+app.include_router(notifications.router)
 app.include_router(bookmarks.router)
 app.include_router(trackers.router)
 

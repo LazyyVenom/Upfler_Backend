@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.models.follows import Follow
 from app.models.learnings import Learning
+from app.models.notifications import NotificationType
 from app.models.posts import AttachmentType, Post, PostAttachment, PostReaction, ReactionType
 from app.models.user_interests import UserInterest
 from app.models.users import User
@@ -21,6 +22,7 @@ from app.schemas.social.posts import (
     UserReactions,
 )
 from app.services.bookmarks import get_bookmarked_post_ids
+from app.services.notifications import notify, retract
 from app.services.xp import get_xp_status
 
 
@@ -268,6 +270,19 @@ def delete_post(db: Session, post_id: UUID, current_user: User) -> None:
     db.commit()
 
 
+def notify_reaction(
+    db: Session, post: Post, current_user: User, reaction_type: ReactionType
+) -> None:
+    notify(
+        db,
+        post.user_id,
+        NotificationType.REACTION,
+        actor_id=current_user.id,
+        entity_id=post.id,
+        payload={"reaction_type": getattr(reaction_type, "value", str(reaction_type))},
+    )
+
+
 def toggle_reaction(
     db: Session, post_id: UUID, current_user: User, reaction_type: ReactionType
 ) -> ReactionToggleResponse:
@@ -292,11 +307,15 @@ def toggle_reaction(
         if existing.reaction_type == reaction_type:
             # Same reaction clicked: remove
             db.delete(existing)
+            retract(
+                db, post.user_id, NotificationType.REACTION, current_user.id, post.id
+            )
             db.commit()
             is_active = False
         else:
             # Different reaction clicked: update to new reaction
             existing.reaction_type = reaction_type
+            notify_reaction(db, post, current_user, reaction_type)
             db.commit()
             is_active = True
     else:
@@ -306,6 +325,7 @@ def toggle_reaction(
             reaction_type=reaction_type,
         )
         db.add(new_reaction)
+        notify_reaction(db, post, current_user, reaction_type)
         db.commit()
         is_active = True
 
