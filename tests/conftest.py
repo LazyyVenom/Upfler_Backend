@@ -1,4 +1,6 @@
+import datetime
 import os
+import time
 import uuid
 
 import pytest
@@ -40,6 +42,20 @@ def app():
     engine.dispose()
     drop_database(admin, TEST_DB_NAME)
     admin.dispose()
+
+
+MIDNIGHT_GUARD_SECONDS = 15
+
+
+@pytest.fixture(autouse=True)
+def _avoid_utc_midnight():
+    now = datetime.datetime.now(datetime.UTC)
+    next_midnight = datetime.datetime.combine(
+        now.date() + datetime.timedelta(days=1), datetime.time(), tzinfo=datetime.UTC
+    )
+    remaining = (next_midnight - now).total_seconds()
+    if remaining < MIDNIGHT_GUARD_SECONDS:
+        time.sleep(remaining + 1)
 
 
 @pytest.fixture()
