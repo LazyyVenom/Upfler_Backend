@@ -15,6 +15,7 @@ from app.routes.v1 import (
     google_auth,
     learnings,
     tasks,
+    trackers,
     users,
     users_interests,
     xp,
@@ -72,6 +73,7 @@ app.include_router(learnings.router)
 app.include_router(habits_stats.router)
 app.include_router(habit_logs.router)
 app.include_router(bookmarks.router)
+app.include_router(trackers.router)
 
 add_pagination(app)
 

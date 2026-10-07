@@ -87,3 +87,18 @@ def test_streak_uses_local_today(client, auth_headers, habit, db):
     kiri_today = local_today("Pacific/Kiritimati").isoformat()
     log(client, auth_headers, habit, 5.0, day=kiri_today)
     assert client.get("/habits/me", headers=auth_headers).json()[0]["streak"] == 1
+
+
+def test_profile_streak_is_zero_when_lapsed(client, auth_headers, habit, db):
+    from app.models.habits.user_habits import UserHabit
+
+    me = client.get("/users/me", headers=auth_headers).json()
+    log(client, auth_headers, habit, 5.0)
+    user_habit = db.query(UserHabit).filter(UserHabit.template_id == habit).one()
+    user_habit.current_streak_count = 3
+    user_habit.last_completed_period = datetime.date.today() - datetime.timedelta(days=10)
+    db.commit()
+    profile = client.get(f"/users/profile/{me['username']}", headers=auth_headers).json()
+    streaks = [row["streak"] for row in profile["user_progress"]["PUBLIC"]]
+    assert streaks == [0]
+    assert client.get("/habits/me", headers=auth_headers).json()[0]["streak"] == 0
