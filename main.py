@@ -14,6 +14,7 @@ from app.routes.v1 import (
     focus,
     goals,
     google_auth,
+    leaderboards,
     learnings,
     notifications,
     rewards,
@@ -81,6 +82,7 @@ app.include_router(focus.router)
 app.include_router(notifications.router)
 app.include_router(bookmarks.router)
 app.include_router(trackers.router)
+app.include_router(leaderboards.router)
 app.include_router(treasure.router)
 
 add_pagination(app)
