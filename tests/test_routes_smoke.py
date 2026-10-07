@@ -4,8 +4,6 @@ GET_ROUTES_REQUIRING_AUTH = [
     "/users/me",
     "/users",
     "/users/interests/me",
-    "/users/me/followers",
-    "/users/me/following",
     "/xp/me",
     "/tasks/me",
     "/goals/me",
