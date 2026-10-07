@@ -7,7 +7,7 @@ from pydantic import BaseModel
 class NotificationActor(BaseModel):
     username: str
     name: str
-    avatar_url: str
+    avatar_url: str | None = None
 
 
 class NotificationResponse(BaseModel):

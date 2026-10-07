@@ -3,7 +3,7 @@ from datetime import datetime
 
 from pydantic import BaseModel, Field
 
-from app.schemas.common_enums import PublishingType
+from app.models.enums import PublishingType
 from app.schemas.rewards import RewardSummary
 
 TITLE_MAX_LENGTH = 200

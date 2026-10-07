@@ -1,8 +1,10 @@
 import datetime
 
+from _clock import utc_today
+
 
 def today():
-    return datetime.datetime.now(datetime.UTC).date().isoformat()
+    return utc_today().isoformat()
 
 
 def test_template_creation_returns_id(client, auth_headers, habit):
@@ -64,7 +66,7 @@ def test_relogging_same_day_upserts(client, auth_headers, habit, db):
     count = (
         db.query(HabitLogging)
         .filter(HabitLogging.template_id == habit)
-        .filter(HabitLogging.date == datetime.datetime.now(datetime.UTC).date())
+        .filter(HabitLogging.date == utc_today())
         .count()
     )
     assert count == 1
@@ -86,14 +88,14 @@ def test_streak_counts_when_today_not_logged(client, auth_headers, habit, db):
                 template_id=habit,
                 user_id=user_habit.user_id,
                 value=5.0,
-                date=datetime.datetime.now(datetime.UTC).date() - datetime.timedelta(days=offset),
+                date=utc_today() - datetime.timedelta(days=offset),
                 status=Status.COMPLETE,
             )
         )
     db.commit()
     from app.services.streaks import recompute_streak
 
-    recompute_streak(db, user_habit, datetime.datetime.now(datetime.UTC).date())
+    recompute_streak(db, user_habit, utc_today())
     db.commit()
 
     response = client.get(f"/habits/me/{habit}/stats", headers=auth_headers)

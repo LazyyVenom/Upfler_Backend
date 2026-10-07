@@ -5,7 +5,7 @@ from app.core.dependencies import get_current_user
 from app.db.database import get_db
 from app.models.users import User
 from app.schemas.rewards import RewardEventResponse, WalletResponse
-from app.services.rewards import get_wallet, list_reward_events
+from app.services.rewards import list_reward_events, read_wallet
 
 router = APIRouter(tags=["Rewards"])
 
@@ -14,9 +14,7 @@ router = APIRouter(tags=["Rewards"])
 def get_self_wallet(
     db: Session = Depends(get_db), user: User = Depends(get_current_user)
 ):
-    wallet = get_wallet(db, user.id)
-    db.commit()
-    return WalletResponse(treats=wallet.treats)
+    return WalletResponse(treats=read_wallet(db, user.id))
 
 
 @router.get("/rewards/me", response_model=list[RewardEventResponse])

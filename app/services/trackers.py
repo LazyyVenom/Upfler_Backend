@@ -1,3 +1,4 @@
+import math
 from uuid import UUID
 
 from fastapi import HTTPException, status
@@ -57,12 +58,18 @@ def delete_tracker(db: Session, user: User, tracker_id: UUID) -> None:
     db.commit()
 
 
+def _finite_or_422(value: float) -> float:
+    if not math.isfinite(value):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Value is out of range")
+    return value
+
+
 def add_entry(
     db: Session, user: User, tracker_id: UUID, amount: float, note: str | None
 ) -> ProgressTracker:
     tracker = _get_tracker(db, user, tracker_id, lock=True)
     db.add(ProgressTrackerEntry(tracker_id=tracker.id, amount=amount, note=note))
-    tracker.current_value = (tracker.current_value or 0) + amount
+    tracker.current_value = _finite_or_422((tracker.current_value or 0) + amount)
     db.commit()
     db.refresh(tracker)
     return tracker
@@ -72,7 +79,7 @@ def set_value(
     db: Session, user: User, tracker_id: UUID, value: float, note: str | None
 ) -> ProgressTracker:
     tracker = _get_tracker(db, user, tracker_id, lock=True)
-    delta = value - (tracker.current_value or 0)
+    delta = _finite_or_422(value - (tracker.current_value or 0))
     db.add(ProgressTrackerEntry(tracker_id=tracker.id, amount=delta, note=note))
     tracker.current_value = value
     db.commit()
@@ -89,7 +96,7 @@ def delete_entry(db: Session, user: User, tracker_id: UUID, entry_id: UUID) -> N
     )
     if not entry:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Entry not found")
-    tracker.current_value = (tracker.current_value or 0) - entry.amount
+    tracker.current_value = _finite_or_422((tracker.current_value or 0) - entry.amount)
     db.delete(entry)
     db.commit()
 

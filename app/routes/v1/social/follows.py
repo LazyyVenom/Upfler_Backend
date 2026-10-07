@@ -51,7 +51,7 @@ def get_following_by_username(
     return paginate(build_following_query(db, target.id, user.id))
 
 
-@router.put("/me/following/{username}", status_code=status.HTTP_200_OK)
+@router.put("/me/following/{username}")
 def follow(
     username: str = Path(...),
     db: Session = Depends(get_db),

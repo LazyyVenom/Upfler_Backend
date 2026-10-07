@@ -11,9 +11,12 @@ from app.models.tasks import Task
 from app.models.users import User
 from app.services.categories import get_user_categories
 from app.services.goals import get_user_goals
-from app.services.habits import get_user_habit_progress, get_user_habit_templates
+from app.services.habits import (
+    adjust_streaks,
+    get_user_habit_progress,
+    get_user_habit_templates,
+)
 from app.services.social import users_follow_status
-from app.services.streaks import effective_streak
 from app.services.tasks import get_user_tasks
 from app.services.visibility import get_publishing_status_wise_data
 from app.services.xp import get_xp_status
@@ -34,7 +37,7 @@ def build_user_profile(db: Session, viewer: User, target: User) -> dict:
     is_friend = follow_status["friends"] or mine
 
     avatar = target.user_avatar
-    avatar_url = avatar.svg_data if avatar and avatar.svg_data else ""
+    avatar_url = avatar.svg_data if avatar and avatar.svg_data else None
 
     counts = get_follow_counts(db, target.id)
 
@@ -47,10 +50,7 @@ def build_user_profile(db: Session, viewer: User, target: User) -> dict:
         friends=is_friend,
     )
     for items in user_progress.values():
-        for item in items:
-            item["streak"] = effective_streak(
-                item["streak"], item["last_completed_period"], today, item["target_type"]
-            )
+        adjust_streaks(items, today)
 
     return {
         "mine": mine,
@@ -72,7 +72,9 @@ def build_user_profile(db: Session, viewer: User, target: User) -> dict:
             .all()
         ),
         "habit_templates": (
-            get_user_habit_templates(db, target.id).limit(PROFILE_COLLECTION_LIMIT).all()
+            get_user_habit_templates(db, target.id, approved_only=not mine)
+            .limit(PROFILE_COLLECTION_LIMIT)
+            .all()
         ),
         "user_progress": user_progress,
         "goals": get_publishing_status_wise_data(

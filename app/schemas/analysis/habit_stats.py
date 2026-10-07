@@ -4,7 +4,7 @@ from uuid import UUID
 
 from pydantic import BaseModel
 
-from app.schemas.common_enums import TargetType
+from app.models.enums import TargetType
 
 DayStatus = Literal["COMPLETE", "INCOMPLETE", "SKIPPED"]
 

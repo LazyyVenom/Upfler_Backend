@@ -35,7 +35,7 @@ def test_services_do_not_import_routes():
 
 
 def test_models_are_a_leaf_layer():
-    assert not offenders("models", ("from app.services", "from app.routes"))
+    assert not offenders("models", ("from app.services", "from app.routes", "from app.schemas"))
 
 
 def test_no_legacy_utils_modules_remain():

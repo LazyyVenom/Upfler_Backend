@@ -1,10 +1,12 @@
 import json
 import math
+import re
 
 from fastapi import HTTPException, Request, status
 
 MAX_PAGE = 10_000
 NUL = "\x00"
+_UNSIGNED_INTEGER = re.compile(r"\s*\+?\d+\s*", re.ASCII)
 
 
 def _contains_nul(value) -> bool:
@@ -21,6 +23,13 @@ def _reject(detail: str) -> HTTPException:
     return HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail)
 
 
+def _page_too_large(page: str) -> bool:
+    if not _UNSIGNED_INTEGER.fullmatch(page):
+        return False
+    digits = page.strip().lstrip("+").lstrip("0")
+    return len(digits) > len(str(MAX_PAGE)) or int(digits or "0") > MAX_PAGE
+
+
 async def reject_unsafe_input(request: Request) -> None:
     if NUL in request.scope.get("path", ""):
         raise _reject("Request path contains invalid characters")
@@ -30,7 +39,7 @@ async def reject_unsafe_input(request: Request) -> None:
             raise _reject("Query parameters contain invalid characters")
 
     page = request.query_params.get("page")
-    if page is not None and page.strip().lstrip("+-").isdecimal() and int(page) > MAX_PAGE:
+    if page is not None and _page_too_large(page):
         raise _reject(f"page must be at most {MAX_PAGE}")
 
     content_type = request.headers.get("content-type", "")

@@ -20,7 +20,6 @@ depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
-    # 1. Create learnings table
     op.create_table(
         "learnings",
         sa.Column("id", sa.Uuid(), server_default=sa.text("gen_random_uuid()"), nullable=False),
@@ -38,7 +37,6 @@ def upgrade() -> None:
     op.create_index(op.f("ix_learnings_user_id"), "learnings", ["user_id"], unique=False)
     op.create_index(op.f("ix_learnings_category"), "learnings", ["category"], unique=False)
 
-    # 2. Create posts table
     publishing_type_enum = postgresql.ENUM("PUBLIC", "FRIENDS", "PRIVATE", name="publishingtype", create_type=False)
     op.create_table(
         "posts",
@@ -57,9 +55,7 @@ def upgrade() -> None:
     op.create_index(op.f("ix_posts_user_id"), "posts", ["user_id"], unique=False)
     op.create_index(op.f("ix_posts_publishing_type"), "posts", ["publishing_type"], unique=False)
 
-    # 3. Create post_attachments table
     attachment_type_enum = postgresql.ENUM("HABIT_LOG", "LEARNING", "GOAL", "TASK", name="attachmenttype", create_type=False)
-    # Ensure enum type exists if not already created
     op.execute(
         "DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'attachmenttype') THEN "
         "CREATE TYPE attachmenttype AS ENUM ('HABIT_LOG', 'LEARNING', 'GOAL', 'TASK'); END IF; END $$;"
@@ -91,7 +87,6 @@ def upgrade() -> None:
     op.create_index(op.f("ix_post_attachments_goal_id"), "post_attachments", ["goal_id"], unique=False)
     op.create_index(op.f("ix_post_attachments_task_id"), "post_attachments", ["task_id"], unique=False)
 
-    # 4. Create post_reactions table
     reaction_type_enum = postgresql.ENUM("FIRE", "CLAP", "ROCKET", "INSPIRED", name="reactiontype", create_type=False)
     op.execute(
         "DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'reactiontype') THEN "

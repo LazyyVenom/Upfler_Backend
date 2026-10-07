@@ -53,6 +53,9 @@ class FocusSession(Base):
         CheckConstraint(
             "duration_seconds >= 0 AND duration_seconds <= 86400", name="focus_duration_range"
         ),
+        CheckConstraint(
+            "abs(logged_value) < 'Infinity'::float8", name="focus_logged_value_finite"
+        ),
     )
 
 

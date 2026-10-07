@@ -1,8 +1,6 @@
 import datetime
 
-
-def utc_today():
-    return datetime.datetime.now(datetime.UTC).date()
+from _clock import utc_today
 
 
 def days_ago(days):
@@ -173,7 +171,7 @@ def test_pet_xp_revoke_hits_the_pet_that_received_it(client, auth_headers, db):
 
 def test_negative_pet_xp_drops_levels():
     from app.models.pets import UserPet
-    from app.services.pets import apply_pet_xp
+    from app.services.reward_effects import apply_pet_xp
 
     pet = UserPet(level=1, xp=90)
     apply_pet_xp(pet, 25)

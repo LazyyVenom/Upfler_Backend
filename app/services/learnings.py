@@ -29,13 +29,17 @@ def create_learning(
     return learning, rewards
 
 
-def get_user_learnings(db: Session, user_id: UUID) -> list[Learning]:
-    return (
-        db.query(Learning)
-        .filter(Learning.user_id == user_id, Learning.deleted_at.is_(None))
-        .order_by(Learning.created_at.desc())
+def get_user_learnings(
+    db: Session, user_id: UUID, page: int, size: int
+) -> tuple[list[Learning], int]:
+    query = db.query(Learning).filter(Learning.user_id == user_id, Learning.deleted_at.is_(None))
+    items = (
+        query.order_by(Learning.created_at.desc(), Learning.id)
+        .offset((page - 1) * size)
+        .limit(size)
         .all()
     )
+    return items, query.count()
 
 
 def update_learning(

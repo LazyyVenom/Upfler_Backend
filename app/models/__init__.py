@@ -1,4 +1,4 @@
-from .avatars import AssetSlot, AssetTier, AvatarAsset, UserAvatar
+from .avatars import AssetTier, AvatarAsset, UserAvatar
 from .bookmarks import Bookmark, BookmarkTarget
 from .categories import Category
 from .focus import FocusKind, FocusMode, FocusSession, UserFocusSettings
@@ -32,7 +32,6 @@ from .user_interests import UserInterest
 from .users import User
 
 __all__ = [
-    "AssetSlot",
     "AssetTier",
     "AttachmentType",
     "AvatarAsset",

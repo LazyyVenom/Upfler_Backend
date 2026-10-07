@@ -124,6 +124,9 @@ def test_url_encoded_svg_is_accepted_and_served_decoded(client, auth_headers):
         "<svg/>",
         "data:image/svg+xml,%3Csvg%3E%3Cscript%3Ealert(1)%3C%2Fscript%3E%3C%2Fsvg%3E",
         "data:image/svg+xml,<svg>" + "<rect/>" * 20000 + "</svg>",
+        "data:image/svg+xml,<?xml-stylesheet type='text/xsl' href='http://evil/x.xsl'?><svg/>",
+        "data:image/svg+xml,<svg><?xml-stylesheet href='http://evil/x.css'?></svg>",
+        "data:image/svg+xml,%3C%3Fxml-stylesheet href='x'%3F%3E<svg/>",
     ],
 )
 def test_unsafe_svg_is_rejected(client, auth_headers, svg):

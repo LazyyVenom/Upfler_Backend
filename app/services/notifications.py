@@ -13,8 +13,9 @@ from app.models.notifications import (
     NotificationPreferences,
     NotificationType,
 )
-from app.models.users import AccountStatus, User
+from app.models.users import User
 from app.schemas.notifications import NotificationActor, NotificationResponse
+from app.services.visibility import active_user_clause
 
 
 def get_preferences(db: Session, user_id: UUID) -> NotificationPreferences:
@@ -28,6 +29,12 @@ def get_preferences(db: Session, user_id: UUID) -> NotificationPreferences:
         .filter(NotificationPreferences.user_id == user_id)
         .one()
     )
+
+
+def read_preferences(db: Session, user_id: UUID) -> NotificationPreferences:
+    prefs = get_preferences(db, user_id)
+    db.commit()
+    return prefs
 
 
 def update_preferences(
@@ -133,7 +140,7 @@ def retract_entity(db: Session, user_id: UUID, type: NotificationType, entity_id
 def _actor_visible():
     return or_(
         Notification.actor_id.is_(None),
-        (User.account_status == AccountStatus.ACTIVE) & User.deleted_at.is_(None),
+        active_user_clause(),
     )
 
 
@@ -166,7 +173,7 @@ def to_response(row) -> NotificationResponse:
         actor=NotificationActor(
             username=actor.username,
             name=" ".join(p for p in (actor.first_name, actor.last_name) if p),
-            avatar_url=avatar or "",
+            avatar_url=avatar or None,
         )
         if actor
         else None,

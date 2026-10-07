@@ -1,5 +1,6 @@
-import datetime
 import uuid
+
+from _clock import utc_today
 
 
 def register(client):
@@ -25,7 +26,7 @@ def log_habit(client, headers, habit):
             "template_id": habit,
             "value": 1.0,
             "mode": "SET",
-            "date": datetime.datetime.now(datetime.UTC).date().isoformat(),
+            "date": utc_today().isoformat(),
         },
         headers=headers,
     )

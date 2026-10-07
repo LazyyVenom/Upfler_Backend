@@ -46,7 +46,7 @@ def _local_name(name: str) -> tuple[str | None, str]:
 
 
 def is_safe_svg(markup: str) -> bool:
-    if "<!" in markup.replace("<![CDATA[", ""):
+    if "<!" in markup.replace("<![CDATA[", "") or "<?" in markup:
         return False
     try:
         root = ET.fromstring(markup)

@@ -18,7 +18,7 @@ class Settings(BaseSettings):
     GOOGLE_REDIRECT_URL: str
     SESSION_SECRET_KEY: SecretStr
 
-    DEBUG: bool = True
+    DEBUG: bool = False
     FRONTEND_OAUTH_REDIRECT: str
     CORS_ORIGINS: Annotated[list[str], NoDecode] = ["http://localhost:5173"]
     BASE_DIR: Path = Path(__file__).parent.parent.parent

@@ -1,6 +1,5 @@
 import datetime
 import os
-import time
 import uuid
 
 import pytest
@@ -44,18 +43,19 @@ def app():
     admin.dispose()
 
 
-MIDNIGHT_GUARD_SECONDS = 15
-
-
 @pytest.fixture(autouse=True)
-def _avoid_utc_midnight():
-    now = datetime.datetime.now(datetime.UTC)
-    next_midnight = datetime.datetime.combine(
-        now.date() + datetime.timedelta(days=1), datetime.time(), tzinfo=datetime.UTC
-    )
-    remaining = (next_midnight - now).total_seconds()
-    if remaining < MIDNIGHT_GUARD_SECONDS:
-        time.sleep(remaining + 1)
+def frozen_now(monkeypatch):
+    import app.utils.dates as dates
+
+    instant = datetime.datetime.now(datetime.UTC)
+
+    class FrozenDatetime(datetime.datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return instant.astimezone(tz) if tz else instant.replace(tzinfo=None)
+
+    monkeypatch.setattr(dates, "datetime", FrozenDatetime)
+    return instant
 
 
 @pytest.fixture()

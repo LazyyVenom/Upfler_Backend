@@ -1,5 +1,6 @@
 from sqlalchemy import (
     Boolean,
+    CheckConstraint,
     Column,
     Date,
     DateTime,
@@ -13,7 +14,7 @@ from sqlalchemy import (
 )
 
 from app.db.database import Base
-from app.schemas.common_enums import PublishingType, TargetType
+from app.models.enums import PublishingType, TargetType
 
 
 class UserHabit(Base):
@@ -35,4 +36,7 @@ class UserHabit(Base):
 
     __table_args__ = (
         UniqueConstraint("template_id", "user_id", name="template_user_uc"),
+        CheckConstraint(
+            "abs(target_value) < 'Infinity'::float8", name="user_habit_target_finite"
+        ),
     )

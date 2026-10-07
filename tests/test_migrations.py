@@ -62,3 +62,44 @@ def test_migrations_match_models_and_round_trip(scratch_url):
 
     again = _alembic(scratch_url, "upgrade", "head")
     assert again.returncode == 0, again.stderr
+
+
+def test_finite_migration_repairs_non_finite_rows(scratch_url):
+    assert _alembic(scratch_url, "upgrade", "a1c0e5f00112").returncode == 0
+    engine = sa.create_engine(scratch_url)
+    try:
+        with engine.begin() as conn:
+            user_id = conn.execute(
+                sa.text(
+                    "INSERT INTO users (username, email, first_name) "
+                    "VALUES ('inf', 'inf@example.com', 'Inf') RETURNING id"
+                )
+            ).scalar_one()
+            tracker_id = conn.execute(
+                sa.text(
+                    "INSERT INTO progress_trackers (user_id, title, current_value, target_value) "
+                    "VALUES (:user_id, 't', 'Infinity', 'NaN') RETURNING id"
+                ),
+                {"user_id": user_id},
+            ).scalar_one()
+            conn.execute(
+                sa.text(
+                    "INSERT INTO progress_tracker_entries (tracker_id, amount) "
+                    "VALUES (:tracker_id, '-Infinity')"
+                ),
+                {"tracker_id": tracker_id},
+            )
+        upgrade = _alembic(scratch_url, "upgrade", "head")
+        assert upgrade.returncode == 0, upgrade.stderr
+        with engine.connect() as conn:
+            tracker = conn.execute(
+                sa.text("SELECT current_value, target_value FROM progress_trackers")
+            ).one()
+            assert tuple(tracker) == (0, 1)
+            assert conn.execute(sa.text("SELECT amount FROM progress_tracker_entries")).scalar() == 0
+        with engine.begin() as conn, pytest.raises(sa.exc.IntegrityError):
+            conn.execute(
+                sa.text("UPDATE progress_trackers SET current_value = 'Infinity'")
+            )
+    finally:
+        engine.dispose()

@@ -1,3 +1,5 @@
+import os
+import secrets
 import uuid
 from datetime import UTC, datetime, timedelta
 
@@ -8,6 +10,7 @@ from app.core.security import hash_password
 from app.db.database import SessionLocal
 from app.models.avatars import UserAvatar
 from app.models.categories import Category
+from app.models.enums import PublishingType
 from app.models.follows import Follow
 from app.models.goals import Goal
 from app.models.learnings import Learning
@@ -15,7 +18,8 @@ from app.models.posts import AttachmentType, Post, PostAttachment, PostReaction,
 from app.models.tasks import Task
 from app.models.user_interests import UserInterest
 from app.models.users import AccountStatus, AccountType, User
-from app.schemas.common_enums import PublishingType
+
+SOCIAL_PASSWORD = os.environ.get("SOCIAL_SEED_PASSWORD") or secrets.token_urlsafe(12)
 
 SOCIAL_USERS = [
     {
@@ -116,6 +120,7 @@ def seed_social_data():
     db: Session = SessionLocal()
     try:
         user_records = {}
+        created_users = 0
         for u in SOCIAL_USERS:
             user = db.query(User).filter(User.username == u["username"]).first()
             if not user:
@@ -125,7 +130,7 @@ def seed_social_data():
                     email=u["email"],
                     first_name=u["first_name"],
                     last_name=u["last_name"],
-                    password_hash=hash_password("Password@123"),
+                    password_hash=hash_password(SOCIAL_PASSWORD),
                     bio=u["bio"],
                     country_code=u["country_code"],
                     xp_points=u["xp_points"],
@@ -135,6 +140,7 @@ def seed_social_data():
                 )
                 db.add(user)
                 db.flush()
+                created_users += 1
 
             user_av = db.query(UserAvatar).filter(UserAvatar.user_id == user.id).first()
             if not user_av:
@@ -541,6 +547,8 @@ def seed_social_data():
             len(learning_objs),
             post_count,
         )
+        if created_users:
+            logger.info("Social seed login password: %s", SOCIAL_PASSWORD)
     except Exception:
         db.rollback()
         raise

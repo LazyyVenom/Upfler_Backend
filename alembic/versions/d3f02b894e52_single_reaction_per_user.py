@@ -17,7 +17,6 @@ depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
-    # 1. Deduplicate any existing multi-reactions keeping the latest one per (post_id, user_id)
     op.execute(
         """
         DELETE FROM post_reactions
@@ -28,9 +27,7 @@ def upgrade() -> None:
         );
         """
     )
-    # 2. Drop old multi-reaction constraint
     op.drop_constraint("post_user_reaction_uc", "post_reactions", type_="unique")
-    # 3. Add single reaction per user constraint
     op.create_unique_constraint("post_user_reaction_uc", "post_reactions", ["post_id", "user_id"])
 
 

@@ -1,28 +1,20 @@
-import math
 from datetime import datetime
-from typing import Annotated, Literal
+from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field
 
-
-def _mark_non_finite(value):
-    if isinstance(value, float) and not math.isfinite(value):
-        return "non-finite"
-    return value
-
-
-FiniteFloat = Annotated[float, BeforeValidator(_mark_non_finite)]
+from app.schemas.numbers import TrackerAmount, TrackerPositive
 
 
 class TrackerCreate(BaseModel):
     model_config = ConfigDict(allow_inf_nan=False)
 
     title: str = Field(min_length=1, max_length=120)
-    target_value: FiniteFloat = Field(gt=0)
+    target_value: TrackerPositive
     unit_label: str | None = Field(default=None, max_length=16)
     unit_position: Literal["prefix", "suffix"] = "suffix"
-    step: FiniteFloat = Field(default=1, gt=0)
+    step: TrackerPositive = 1
     color_theme: str | None = Field(default=None, max_length=24)
 
 
@@ -30,10 +22,10 @@ class TrackerUpdate(BaseModel):
     model_config = ConfigDict(allow_inf_nan=False)
 
     title: str | None = Field(default=None, min_length=1, max_length=120)
-    target_value: FiniteFloat | None = Field(default=None, gt=0)
+    target_value: TrackerPositive | None = None
     unit_label: str | None = Field(default=None, max_length=16)
     unit_position: Literal["prefix", "suffix"] | None = None
-    step: FiniteFloat | None = Field(default=None, gt=0)
+    step: TrackerPositive | None = None
     color_theme: str | None = Field(default=None, max_length=24)
 
 
@@ -54,15 +46,15 @@ class TrackerResponse(BaseModel):
 class EntryCreate(BaseModel):
     model_config = ConfigDict(allow_inf_nan=False)
 
-    amount: FiniteFloat
-    note: str | None = None
+    amount: TrackerAmount
+    note: str | None = Field(default=None, max_length=500)
 
 
 class SetValueRequest(BaseModel):
     model_config = ConfigDict(allow_inf_nan=False)
 
-    value: FiniteFloat
-    note: str | None = None
+    value: TrackerAmount
+    note: str | None = Field(default=None, max_length=500)
 
 
 class EntryResponse(BaseModel):

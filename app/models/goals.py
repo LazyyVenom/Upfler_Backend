@@ -1,7 +1,7 @@
 from sqlalchemy import Column, DateTime, Enum, ForeignKey, Text, Uuid, text
 
 from app.db.database import Base
-from app.schemas.common_enums import PublishingType
+from app.models.enums import PublishingType
 
 
 class Goal(Base):

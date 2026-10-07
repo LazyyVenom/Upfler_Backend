@@ -7,13 +7,12 @@ from app.models.levels import Level, LevelCategory
 from app.models.rewards import RewardEvent
 from app.models.users import User
 from app.schemas.rewards import XpHistoryPoint
-from app.schemas.xp import XPStatus
 from app.utils.dates import resolve_zone
 
 UNRANKED_LEVEL_NAME = "Unranked"
 
 
-def get_xp_status(db: Session, cur_xp: int | None) -> XPStatus:
+def get_xp_status(db: Session, cur_xp: int | None) -> dict:
     cur_xp = cur_xp or 0
     level = (
         db.query(Level)

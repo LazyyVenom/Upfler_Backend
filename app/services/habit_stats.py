@@ -5,6 +5,7 @@ from uuid import UUID
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
+from app.models.enums import TargetType
 from app.models.habits.habit_loggings import HabitLogging, Status
 from app.models.habits.habit_templates import HabitTemplate
 from app.models.habits.user_habits import UserHabit
@@ -19,7 +20,6 @@ from app.schemas.analysis.habit_stats import (
     OverviewHabit,
     OverviewToday,
 )
-from app.schemas.common_enums import TargetType
 from app.services.habits import check_habit_access
 from app.services.streaks import effective_streak, next_period, period_start
 from app.utils.dates import local_today, to_local_date

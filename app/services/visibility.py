@@ -1,8 +1,17 @@
-from sqlalchemy import inspect
+from sqlalchemy import and_, inspect
 from sqlalchemy.engine import Row
 from sqlalchemy.orm.query import RowReturningQuery
 
-from app.schemas.common_enums import PublishingType
+from app.models.enums import PublishingType
+from app.models.users import AccountStatus, User
+
+
+def active_user_clause(user=User):
+    return and_(user.account_status == AccountStatus.ACTIVE, user.deleted_at.is_(None))
+
+
+def is_active_user(user: User) -> bool:
+    return user.account_status == AccountStatus.ACTIVE and user.deleted_at is None
 
 
 def allowed_publishing_types(mine: bool, friends: bool) -> set[PublishingType]:

@@ -20,7 +20,7 @@ from app.models.rewards import RewardSource
 from app.models.tasks import Task
 from app.models.units import Unit
 from app.models.user_interests import UserInterest
-from app.models.users import AccountStatus, User
+from app.models.users import User
 from app.schemas.social.posts import (
     AuthorInfo,
     FeedListResponse,
@@ -36,6 +36,7 @@ from app.services.bookmarks import get_bookmarked_post_ids
 from app.services.notifications import notify, retract, retract_entity
 from app.services.post_visibility import visible_post_clause
 from app.services.rewards import award
+from app.services.visibility import active_user_clause
 
 FeedFilter = Literal["all", "interests", "following", "my_logs"]
 
@@ -66,7 +67,7 @@ def _reaction_state(
         .join(User, User.id == PostReaction.user_id)
         .filter(
             PostReaction.post_id.in_(post_ids),
-            User.account_status == AccountStatus.ACTIVE,
+            active_user_clause(),
         )
         .group_by(PostReaction.post_id, PostReaction.reaction_type)
         .all()
@@ -291,11 +292,7 @@ def get_user_posts(
     viewer_id = current_user.id if current_user else None
     author_id = (
         db.query(User.id)
-        .filter(
-            User.username == username,
-            User.deleted_at.is_(None),
-            User.account_status == AccountStatus.ACTIVE,
-        )
+        .filter(User.username == username, active_user_clause())
         .scalar()
     )
     if author_id is None:
@@ -353,7 +350,7 @@ def notify_reaction(
         NotificationType.REACTION,
         actor_id=current_user.id,
         entity_id=post.id,
-        payload={"reaction_type": getattr(reaction_type, "value", str(reaction_type))},
+        payload={"reaction_type": reaction_type.value},
     )
 
 

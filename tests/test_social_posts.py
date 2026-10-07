@@ -1,7 +1,7 @@
-import datetime
 import threading
 import uuid
 
+from _clock import utc_today
 from sqlalchemy import event
 
 
@@ -176,7 +176,7 @@ def test_habit_log_snapshot_is_built_server_side(client, auth_headers, habit):
             "template_id": habit,
             "value": 2.0,
             "mode": "SET",
-            "date": datetime.datetime.now(datetime.UTC).date().isoformat(),
+            "date": utc_today().isoformat(),
         },
         headers=auth_headers,
     ).json()

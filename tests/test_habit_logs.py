@@ -1,8 +1,10 @@
 import datetime
 
+from _clock import utc_today
+
 
 def today():
-    return datetime.datetime.now(datetime.UTC).date().isoformat()
+    return utc_today().isoformat()
 
 
 def log(client, headers, habit, value, mode="SET", day=None):
@@ -38,7 +40,7 @@ def test_increment_never_goes_negative(client, auth_headers, habit):
 
 def test_streak_written_on_log(client, auth_headers, habit):
     yesterday = (
-        datetime.datetime.now(datetime.UTC).date() - datetime.timedelta(days=1)
+        utc_today() - datetime.timedelta(days=1)
     ).isoformat()
     log(client, auth_headers, habit, 5.0, day=yesterday)
     log(client, auth_headers, habit, 5.0)
@@ -97,7 +99,7 @@ def test_profile_streak_is_zero_when_lapsed(client, auth_headers, habit, db):
     user_habit = db.query(UserHabit).filter(UserHabit.template_id == habit).one()
     user_habit.current_streak_count = 3
     user_habit.last_completed_period = (
-        datetime.datetime.now(datetime.UTC).date() - datetime.timedelta(days=10)
+        utc_today() - datetime.timedelta(days=10)
     )
     db.commit()
     profile = client.get(f"/users/profile/{me['username']}", headers=auth_headers).json()

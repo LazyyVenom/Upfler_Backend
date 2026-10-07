@@ -1,6 +1,7 @@
 import enum
 
 from sqlalchemy import (
+    CheckConstraint,
     Column,
     Date,
     DateTime,
@@ -38,4 +39,5 @@ class HabitLogging(Base):
         UniqueConstraint(
             "template_id", "user_id", "date", name="template_user_date_uc"
         ),
+        CheckConstraint("abs(value) < 'Infinity'::float8", name="habit_log_value_finite"),
     )

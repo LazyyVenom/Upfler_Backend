@@ -157,7 +157,7 @@ def test_set_primary_keeps_single_primary(client, auth_headers, species, db):
 
 def test_apply_pet_xp_multi_level_and_negative():
     from app.models.pets import UserPet
-    from app.services.pets import apply_pet_xp, pet_level_threshold
+    from app.services.reward_effects import apply_pet_xp, pet_level_threshold
 
     assert pet_level_threshold(1) == 100
     assert pet_level_threshold(3) == 220

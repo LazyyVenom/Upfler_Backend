@@ -1,8 +1,6 @@
 import datetime
 
-
-def utc_today():
-    return datetime.datetime.now(datetime.UTC).date()
+from _clock import utc_today
 
 
 def today():

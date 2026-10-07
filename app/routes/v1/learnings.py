@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Path, status
+from fastapi import APIRouter, Depends, Path, Query, status
 from sqlalchemy.orm import Session
 
 from app.core.dependencies import get_current_user
@@ -19,13 +19,15 @@ router = APIRouter(prefix="/learnings", tags=["Learnings"])
 
 @router.get("", response_model=LearningListResponse)
 def get_user_learnings(
+    page: int = Query(1, ge=1),
+    size: int = Query(100, ge=1, le=100),
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
-    items = learnings_service.get_user_learnings(db, user.id)
+    items, total = learnings_service.get_user_learnings(db, user.id, page, size)
     return LearningListResponse(
         items=[LearningResponse.model_validate(item) for item in items],
-        total=len(items),
+        total=total,
     )
 
 
