@@ -280,6 +280,38 @@ def get_feed(
     return FeedListResponse(items=_build_post_responses(db, posts, viewer_id), total=total)
 
 
+def get_user_posts(
+    db: Session,
+    username: str,
+    current_user: User | None = None,
+    page: int = 1,
+    size: int = 20,
+    exclude_post_id: UUID | None = None,
+) -> FeedListResponse:
+    viewer_id = current_user.id if current_user else None
+    author_id = (
+        db.query(User.id)
+        .filter(
+            User.username == username,
+            User.deleted_at.is_(None),
+            User.account_status == AccountStatus.ACTIVE,
+        )
+        .scalar()
+    )
+    if author_id is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "User not found")
+
+    query = _post_loader(db).filter(visible_post_clause(viewer_id), Post.user_id == author_id)
+    if exclude_post_id is not None:
+        query = query.filter(Post.id != exclude_post_id)
+
+    total = query.count()
+    posts = (
+        query.order_by(Post.created_at.desc(), Post.id).offset((page - 1) * size).limit(size).all()
+    )
+    return FeedListResponse(items=_build_post_responses(db, posts, viewer_id), total=total)
+
+
 def _visible_post_or_404(db: Session, post_id: UUID, viewer_id: UUID | None) -> Post:
     post = _post_loader(db).filter(Post.id == post_id, visible_post_clause(viewer_id)).first()
     if not post:
