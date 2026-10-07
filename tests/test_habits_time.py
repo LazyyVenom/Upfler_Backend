@@ -334,3 +334,19 @@ def test_weekly_stats_and_overview_follow_period(client, auth_headers, habit, mo
     assert stats["streak"] == 1
     overview = client.get("/habits/me/stats/overview", headers=auth_headers).json()
     assert overview["today"]["completed"] == 1
+
+
+def test_parallel_avatar_saves_upsert_and_count_versions(client, auth_headers):
+    payload = {
+        "loadout": {"hairStyle": "trainer", "skinTone": "peach"},
+        "svg_data": "data:image/svg+xml;utf8,<svg viewBox='0 0 32 32'></svg>",
+    }
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        codes = list(
+            pool.map(
+                lambda _: client.put("/avatars/me", json=payload, headers=auth_headers).status_code,
+                range(8),
+            )
+        )
+    assert codes == [200] * 8
+    assert client.get("/avatars/me", headers=auth_headers).json()["version"] == 8
