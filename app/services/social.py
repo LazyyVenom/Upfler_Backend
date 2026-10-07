@@ -49,7 +49,7 @@ def build_followers_query(db: Session, target_user_id: UUID, current_user_id: UU
     return (
         db.query(
             User.username.label("username"),
-            func.concat_ws(" ", User.first_name, User.last_name).label("name"),
+            func.concat_ws(" ", User.first_name, func.nullif(User.last_name, "")).label("name"),
             func.coalesce(UserAvatar.svg_data, "").label("avatar_url"),
             exists()
             .where(follow_back.follower_id == current_user_id)
@@ -60,6 +60,7 @@ def build_followers_query(db: Session, target_user_id: UUID, current_user_id: UU
         .select_from(Follow)
         .filter(Follow.following_id == target_user_id)
         .join(User, User.id == Follow.follower_id)
+        .filter(User.account_status == AccountStatus.ACTIVE, User.deleted_at.is_(None))
         .outerjoin(UserAvatar, User.id == UserAvatar.user_id)
     )
 
@@ -69,7 +70,7 @@ def build_following_query(db: Session, target_user_id: UUID, current_user_id: UU
     return (
         db.query(
             User.username.label("username"),
-            func.concat_ws(" ", User.first_name, User.last_name).label("name"),
+            func.concat_ws(" ", User.first_name, func.nullif(User.last_name, "")).label("name"),
             func.coalesce(UserAvatar.svg_data, "").label("avatar_url"),
             literal(True).label("you_follow"),
             exists()
@@ -80,6 +81,7 @@ def build_following_query(db: Session, target_user_id: UUID, current_user_id: UU
         .select_from(Follow)
         .filter(Follow.follower_id == target_user_id)
         .join(User, User.id == Follow.following_id)
+        .filter(User.account_status == AccountStatus.ACTIVE, User.deleted_at.is_(None))
         .outerjoin(UserAvatar, User.id == UserAvatar.user_id)
     )
 
@@ -93,7 +95,7 @@ def build_suggested_users_query(db: Session, current_user_id: UUID):
     return (
         db.query(
             User.username.label("username"),
-            func.concat_ws(" ", User.first_name, User.last_name).label("name"),
+            func.concat_ws(" ", User.first_name, func.nullif(User.last_name, "")).label("name"),
             func.coalesce(UserAvatar.svg_data, "").label("avatar_url"),
             User.bio.label("bio"),
             User.xp_points.label("xp_points"),

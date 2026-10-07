@@ -533,25 +533,13 @@ def _assets(db: Session, user: User) -> dict:
 def _snapshot(kind: AttachmentType, asset) -> PostAttachmentCreate | None:
     if asset is None:
         return None
-    if kind == AttachmentType.HABIT_LOG:
-        return PostAttachmentCreate(
-            attachment_type=kind,
-            habit_log_id=asset.id,
-            snapshot_data={"value": asset.value, "date": asset.date.isoformat()},
-        )
-    if kind == AttachmentType.LEARNING:
-        return PostAttachmentCreate(
-            attachment_type=kind,
-            learning_id=asset.id,
-            snapshot_data={"title": asset.title, "takeaway": asset.takeaway},
-        )
-    if kind == AttachmentType.GOAL:
-        return PostAttachmentCreate(
-            attachment_type=kind, goal_id=asset.id, snapshot_data={"title": asset.title}
-        )
-    return PostAttachmentCreate(
-        attachment_type=kind, task_id=asset.id, snapshot_data={"title": asset.title}
-    )
+    field = {
+        AttachmentType.HABIT_LOG: "habit_log_id",
+        AttachmentType.LEARNING: "learning_id",
+        AttachmentType.GOAL: "goal_id",
+        AttachmentType.TASK: "task_id",
+    }[kind]
+    return PostAttachmentCreate(attachment_type=kind, **{field: asset.id})
 
 
 def _seed_posts(db: Session, user: User, plans):
@@ -666,15 +654,23 @@ def _seed_reactions_and_bookmarks(db: Session, demo: User, others: list[User], d
     if db.query(PostReaction).filter(PostReaction.user_id.in_([u.id for u in others])).first():
         return
     kinds = list(ReactionType)
-    for post in demo_posts[:3]:
-        for index, other in enumerate(others[:7]):
-            toggle_reaction(db, post.id, other, kinds[(index + len(post.title or "")) % len(kinds)])
+    planned = [
+        (post, other, kinds[(index + len(post.title or "")) % len(kinds)])
+        for post in demo_posts[:3]
+        for index, other in enumerate(others[:7])
+    ]
     for index, post in enumerate(other_posts):
-        if post.publishing_type != PublishingType.PRIVATE:
-            toggle_reaction(db, post.id, demo, kinds[index % len(kinds)])
-        for other in others[index % 3 : index % 3 + 3]:
-            if other.id != post.user_id:
-                toggle_reaction(db, post.id, other, kinds[(index + 1) % len(kinds)])
+        planned.append((post, demo, kinds[index % len(kinds)]))
+        planned.extend(
+            (post, other, kinds[(index + 1) % len(kinds)])
+            for other in others[index % 3 : index % 3 + 3]
+            if other.id != post.user_id
+        )
+    for post, reactor, kind in planned:
+        try:
+            toggle_reaction(db, post.id, reactor, kind)
+        except HTTPException:
+            db.rollback()
     for post in other_posts[:4]:
         if post.publishing_type == PublishingType.PUBLIC:
             bookmarks.add_bookmark(db, demo, BookmarkTarget.POST, post.id)

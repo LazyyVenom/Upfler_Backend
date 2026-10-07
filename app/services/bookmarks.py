@@ -1,48 +1,19 @@
 from uuid import UUID
 
 from fastapi import HTTPException, status
-from sqlalchemy import and_, exists, or_
+from sqlalchemy import and_, or_
 from sqlalchemy.dialects.postgresql import insert
-from sqlalchemy.orm import Session, aliased
+from sqlalchemy.orm import Session
 
 from app.models.avatars import UserAvatar
 from app.models.bookmarks import Bookmark, BookmarkTarget
 from app.models.categories import Category
-from app.models.follows import Follow
 from app.models.habits.habit_templates import HabitTemplate
 from app.models.posts import Post
-from app.models.users import AccountStatus, User
+from app.models.users import User
 from app.schemas.bookmarks import BookmarkAuthor, BookmarkItem
-from app.schemas.common_enums import PublishingType
 from app.services.habits import get_template_or_404
-
-
-def _visible_post_clause(viewer_id: UUID):
-    forward = aliased(Follow)
-    backward = aliased(Follow)
-    friends = and_(
-        exists().where(
-            forward.follower_id == viewer_id, forward.following_id == Post.user_id
-        ),
-        exists().where(
-            backward.follower_id == Post.user_id, backward.following_id == viewer_id
-        ),
-    )
-    author = aliased(User)
-    active_author = exists().where(
-        author.id == Post.user_id,
-        author.deleted_at.is_(None),
-        author.account_status == AccountStatus.ACTIVE,
-    )
-    return and_(
-        Post.deleted_at.is_(None),
-        active_author,
-        or_(
-            Post.user_id == viewer_id,
-            Post.publishing_type == PublishingType.PUBLIC,
-            and_(Post.publishing_type == PublishingType.FRIENDS, friends),
-        ),
-    )
+from app.services.post_visibility import visible_post_clause
 
 
 def add_bookmark(
@@ -51,7 +22,7 @@ def add_bookmark(
     if target_type == BookmarkTarget.POST:
         visible = (
             db.query(Post.id)
-            .filter(Post.id == target_id, _visible_post_clause(user.id))
+            .filter(Post.id == target_id, visible_post_clause(user.id))
             .first()
         )
         if not visible:
@@ -137,7 +108,7 @@ def build_bookmarks_query(
                 and_(
                     Bookmark.target_type == BookmarkTarget.POST.value,
                     Post.id.is_not(None),
-                    _visible_post_clause(user.id),
+                    visible_post_clause(user.id),
                 ),
                 and_(
                     Bookmark.target_type == BookmarkTarget.HABIT_TEMPLATE.value,

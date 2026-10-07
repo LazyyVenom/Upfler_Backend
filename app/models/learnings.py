@@ -20,9 +20,11 @@ class Learning(Base):
         DateTime(timezone=True), server_default=text("now()"), nullable=False
     )
     updated_at = Column(
-        DateTime(timezone=True), server_default=text("now()"), onupdate=func.now()
+        DateTime(timezone=True),
+        server_default=text("now()"),
+        onupdate=func.now(),
+        nullable=False,
     )
     deleted_at = Column(DateTime(timezone=True), nullable=True)
 
-    # Relationship
     user = relationship("User", foreign_keys=[user_id])
