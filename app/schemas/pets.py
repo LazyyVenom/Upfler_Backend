@@ -1,0 +1,57 @@
+from datetime import datetime
+from typing import Literal
+from uuid import UUID
+
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class PetSpeciesResponse(BaseModel):
+    id: str
+    name: str
+    title: str | None
+    description: str | None
+    perk: str | None
+    starter_available: bool
+    unlock_card_id: str | None
+    is_unlocked: bool
+
+
+class PetResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    species_id: str
+    nickname: str
+    is_primary: bool
+    level: int
+    xp: int
+    vitality: int
+    bond_points: int
+    wisdom_points: int
+    spirit_points: int
+    last_fed_at: datetime | None
+    last_interacted_at: datetime | None
+    unlocked_at: datetime
+
+
+class PetsMeResponse(BaseModel):
+    pets: list[PetResponse]
+    treats: int
+    visited_today: bool
+
+
+class AdoptRequest(BaseModel):
+    species_id: str
+    nickname: str | None = Field(default=None, min_length=1, max_length=40)
+    method: Literal["TREATS", "CARDS"]
+
+
+class RenameRequest(BaseModel):
+    nickname: str = Field(min_length=1, max_length=40)
+
+
+class PetActionResponse(BaseModel):
+    pet: PetResponse
+    treats: int
+    rewarded: bool
+    leveled_up: bool

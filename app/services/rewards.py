@@ -67,7 +67,7 @@ def apply_side_effects(
     sign: int,
     source_id: str | None = None,
 ) -> None:
-    if sign > 0 and source == RewardSource.STARTER_PACK:
+    if sign > 0 and source == RewardSource.STARTER_PACK and source_id == "v1":
         from app.services.treasure import STARTER_CHESTS, grant_chest
 
         for tier, count in STARTER_CHESTS.items():
@@ -76,6 +76,10 @@ def apply_side_effects(
         from app.services.treasure import grant_chest
 
         grant_chest(db, user.id, bundle.chest_tier)
+    if bundle.pet_xp:
+        from app.services.pets import apply_reward_to_primary_pet
+
+        apply_reward_to_primary_pet(db, user, source, bundle, sign)
     if sign > 0 and source == RewardSource.LEVEL_UP:
         from app.models.notifications import NotificationType
         from app.services.notifications import notify
