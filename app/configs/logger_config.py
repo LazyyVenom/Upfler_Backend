@@ -13,7 +13,7 @@ logger.propagate = False
 if not logger.handlers:
     formatter = logging.Formatter(
         "%(asctime)s.%(msecs)03d - %(levelname)s - [%(module)s] - %(message)s",
-        datefmt="%Y-%m-%d %H:%M:%S"
+        datefmt="%Y-%m-%d %H:%M:%S",
     )
 
     console_handler = logging.StreamHandler(sys.stdout)

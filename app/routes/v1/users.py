@@ -1,3 +1,4 @@
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Response, status
 from fastapi_pagination import Page
@@ -26,6 +27,7 @@ from app.services.users import (
     update_user,
     username_exists,
 )
+from app.utils.username import UsernameStr
 
 router = APIRouter(prefix="/users", tags=["Users"])
 
@@ -55,7 +57,7 @@ def fetch_users(
 
 @router.get("/username-available", response_model=UsernameAvailability)
 def username_available(
-    username: str = Query(..., min_length=1, max_length=50),
+    username: Annotated[UsernameStr, Query()],
     db: Session = Depends(get_db),
 ):
     return {"available": not username_exists(db, username)}

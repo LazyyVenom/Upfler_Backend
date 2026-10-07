@@ -1,34 +1,34 @@
-
+from sqlalchemy import inspect
+from sqlalchemy.engine import Row
 from sqlalchemy.orm.query import RowReturningQuery
 
 from app.schemas.common_enums import PublishingType
 
 
-def get_publishing_status_wise_data(
-    query: RowReturningQuery, mine: bool = False, friends: bool = False
-) -> dict[PublishingType, list]:
+def allowed_publishing_types(mine: bool, friends: bool) -> set[PublishingType]:
     if mine:
-        allowed = {
-            PublishingType.PRIVATE,
-            PublishingType.FRIENDS,
-            PublishingType.PUBLIC,
-        }
-    elif friends:
-        allowed = {PublishingType.FRIENDS, PublishingType.PUBLIC}
-    else:
-        allowed = {PublishingType.PUBLIC}
+        return {PublishingType.PRIVATE, PublishingType.FRIENDS, PublishingType.PUBLIC}
+    if friends:
+        return {PublishingType.FRIENDS, PublishingType.PUBLIC}
+    return {PublishingType.PUBLIC}
 
-    rows = query.all()
+
+def _as_dict(row) -> dict:
+    if isinstance(row, Row):
+        return dict(row._mapping)
+    return {attr.key: getattr(row, attr.key) for attr in inspect(row).mapper.column_attrs}
+
+
+def get_publishing_status_wise_data(
+    query: RowReturningQuery,
+    column,
+    limit: int,
+    mine: bool = False,
+    friends: bool = False,
+) -> dict[PublishingType, list]:
+    allowed = allowed_publishing_types(mine, friends)
+    rows = query.filter(column.in_(allowed)).limit(limit).all()
     result: dict[PublishingType, list] = {pt: [] for pt in PublishingType}
     for row in rows:
-        pt = row.publishing_type
-        if isinstance(pt, str):
-            pt = PublishingType(pt)
-        if pt in allowed:
-            if hasattr(row, "_mapping"):
-                result[pt].append(dict(row._mapping))
-            else:
-                result[pt].append(
-                    {k: v for k, v in vars(row).items() if not k.startswith("_")}
-                )
+        result[PublishingType(row.publishing_type)].append(_as_dict(row))
     return result

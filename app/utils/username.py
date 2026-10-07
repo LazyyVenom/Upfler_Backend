@@ -3,11 +3,24 @@ import secrets
 import string
 from typing import Annotated
 
-from pydantic import BeforeValidator, Field
+from pydantic import AfterValidator, BeforeValidator, Field
 
 ALLOWED_CHARS = string.ascii_lowercase + string.digits + "_"
 USERNAME_MIN_LENGTH = 3
 USERNAME_MAX_LENGTH = 25
+RESERVED_USERNAMES = frozenset({"me", "suggested", "profile", "interests"})
+DELETED_USERNAME_PREFIX = "deleted_"
+
+
+def is_reserved_username(value: str) -> bool:
+    return value in RESERVED_USERNAMES or value.startswith(DELETED_USERNAME_PREFIX)
+
+
+def _reject_reserved(value: str) -> str:
+    if is_reserved_username(value):
+        raise ValueError("Username is reserved")
+    return value
+
 
 UsernameStr = Annotated[
     str,
@@ -17,6 +30,7 @@ UsernameStr = Annotated[
         max_length=USERNAME_MAX_LENGTH,
         pattern=r"^[a-z0-9_]+$",
     ),
+    AfterValidator(_reject_reserved),
 ]
 
 

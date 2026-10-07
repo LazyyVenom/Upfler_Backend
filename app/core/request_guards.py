@@ -1,0 +1,62 @@
+import json
+import math
+
+from fastapi import HTTPException, Request, status
+
+MAX_PAGE = 10_000
+NUL = "\x00"
+
+
+def _contains_nul(value) -> bool:
+    if isinstance(value, str):
+        return NUL in value
+    if isinstance(value, dict):
+        return any(_contains_nul(k) or _contains_nul(v) for k, v in value.items())
+    if isinstance(value, list):
+        return any(_contains_nul(item) for item in value)
+    return False
+
+
+def _reject(detail: str) -> HTTPException:
+    return HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail)
+
+
+async def reject_unsafe_input(request: Request) -> None:
+    if NUL in request.scope.get("path", ""):
+        raise _reject("Request path contains invalid characters")
+
+    for key, value in request.query_params.multi_items():
+        if NUL in key or NUL in value:
+            raise _reject("Query parameters contain invalid characters")
+
+    page = request.query_params.get("page")
+    if page is not None and page.strip().lstrip("+-").isdecimal() and int(page) > MAX_PAGE:
+        raise _reject(f"page must be at most {MAX_PAGE}")
+
+    content_type = request.headers.get("content-type", "")
+    if "json" not in content_type:
+        return
+    body = await request.body()
+    if b"\x00" in body:
+        raise _reject("Request body contains invalid characters")
+    if b"\\u0000" in body:
+        try:
+            parsed = json.loads(body)
+        except ValueError:
+            return
+        if _contains_nul(parsed):
+            raise _reject("Request body contains invalid characters")
+
+
+def json_safe(value):
+    if isinstance(value, float) and not math.isfinite(value):
+        return str(value)
+    if isinstance(value, bytes):
+        return value.decode(errors="replace")
+    if isinstance(value, dict):
+        return {str(json_safe(k)): json_safe(v) for k, v in value.items()}
+    if isinstance(value, list | tuple | set):
+        return [json_safe(item) for item in value]
+    if isinstance(value, str | int | float | bool) or value is None:
+        return value
+    return str(value)
