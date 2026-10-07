@@ -1,8 +1,9 @@
 from dataclasses import replace
 from datetime import datetime, time
+from uuid import UUID
 
 from fastapi import HTTPException, status
-from sqlalchemy import delete, func
+from sqlalchemy import delete, func, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -56,6 +57,8 @@ def _capped(db: Session, user: User, source: RewardSource, bundle: RewardBundle)
     if cap is None:
         return bundle
     remaining = max(cap - _xp_earned_today(db, user, source), 0)
+    if remaining == 0:
+        return replace(bundle, xp=0, treats=0, pet_xp=0)
     return replace(bundle, xp=min(bundle.xp, remaining))
 
 
@@ -66,7 +69,8 @@ def apply_side_effects(
     bundle: RewardBundle,
     sign: int,
     source_id: str | None = None,
-) -> None:
+) -> UUID | None:
+    pet_id = None
     if sign > 0 and source == RewardSource.STARTER_PACK and source_id == "v1":
         from app.services.treasure import STARTER_CHESTS, grant_chest
 
@@ -79,7 +83,7 @@ def apply_side_effects(
     if bundle.pet_xp:
         from app.services.pets import apply_reward_to_primary_pet
 
-        apply_reward_to_primary_pet(db, user, source, bundle, sign)
+        pet_id = apply_reward_to_primary_pet(db, user, source, bundle, sign)
     if sign > 0 and source == RewardSource.LEVEL_UP:
         from app.models.notifications import NotificationType
         from app.services.notifications import notify
@@ -91,6 +95,7 @@ def apply_side_effects(
             entity_id=source_id,
             payload={"level": int(source_id)},
         )
+    return pet_id
 
 
 def lock_user(db: Session, user: User) -> None:
@@ -105,8 +110,8 @@ def award(
     source_id: str,
     bundle: RewardBundle | None = None,
 ) -> RewardSummary | None:
-    bundle = _capped(db, user, source, bundle or REWARD_RULES[source])
     lock_user(db, user)
+    bundle = _capped(db, user, source, bundle or REWARD_RULES[source])
     inserted = db.execute(
         insert(RewardEvent)
         .values(
@@ -127,7 +132,11 @@ def award(
     before = level_for(db, user.xp_points or 0)
     user.xp_points = (user.xp_points or 0) + bundle.xp
     get_wallet(db, user.id).treats += bundle.treats
-    apply_side_effects(db, user, source, bundle, 1, source_id=str(source_id))
+    pet_id = apply_side_effects(db, user, source, bundle, 1, source_id=str(source_id))
+    if pet_id is not None:
+        db.execute(
+            update(RewardEvent).where(RewardEvent.id == inserted).values(pet_id=pet_id)
+        )
     after = level_for(db, user.xp_points)
 
     leveled_up = after > before
@@ -160,11 +169,11 @@ def revoke(db: Session, user: User, source: RewardSource, source_id: str) -> boo
             RewardEvent.source_type == source.value,
             RewardEvent.source_id == str(source_id),
         )
-        .returning(RewardEvent.xp, RewardEvent.treats, RewardEvent.pet_xp)
+        .returning(RewardEvent.xp, RewardEvent.treats, RewardEvent.pet_xp, RewardEvent.pet_id)
     ).first()
     if deleted is None:
         return False
-    xp, treats, pet_xp = deleted
+    xp, treats, pet_xp, pet_id = deleted
     user.xp_points = max((user.xp_points or 0) - xp, 0)
     wallet = get_wallet(db, user.id)
     wallet.treats = max(wallet.treats - treats, 0)
@@ -172,10 +181,13 @@ def revoke(db: Session, user: User, source: RewardSource, source_id: str) -> boo
         db,
         user,
         source,
-        RewardBundle(xp=xp, treats=treats, pet_xp=pet_xp),
+        RewardBundle(xp=xp, treats=treats),
         -1,
         source_id=str(source_id),
     )
+    from app.services.pets import revoke_pet_reward
+
+    revoke_pet_reward(db, user, source, pet_id, pet_xp)
     return True
 
 def list_reward_events(db: Session, user_id, limit: int) -> list[RewardEvent]:

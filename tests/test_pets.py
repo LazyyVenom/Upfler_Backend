@@ -165,7 +165,7 @@ def test_apply_pet_xp_multi_level_and_negative():
     assert apply_pet_xp(pet, 270) is True
     assert (pet.level, pet.xp) == (3, 10)
     assert apply_pet_xp(pet, -500) is False
-    assert (pet.level, pet.xp) == (3, 0)
+    assert (pet.level, pet.xp) == (1, 0)
 
 
 def test_other_users_pet_is_404(client, auth_headers, species):

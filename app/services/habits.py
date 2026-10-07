@@ -27,6 +27,9 @@ from app.services.rewards import award, revoke
 from app.services.streaks import recompute_streak
 from app.utils.dates import local_today
 
+MAX_BACKFILL_DAYS = 30
+REWARD_WINDOW_DAYS = 1
+
 
 def get_user_habit_progress(db: Session, user: User) -> RowReturningQuery:
     today = local_today(user.timezone)
@@ -211,7 +214,8 @@ def _apply_log(
     streak_source_id = f"{log.template_id}:{log.date.isoformat()}"
     rewards = None
     if log.status == Status.COMPLETE:
-        rewards = award(db, user, RewardSource.HABIT_COMPLETE, str(log.id))
+        if log.date >= today - timedelta(days=REWARD_WINDOW_DAYS):
+            rewards = award(db, user, RewardSource.HABIT_COMPLETE, str(log.id))
         if user_habit.current_streak_count >= 2 and log.date == today:
             award(db, user, RewardSource.STREAK_DAY, streak_source_id)
     else:
@@ -223,6 +227,16 @@ def _apply_log(
 def log_habit(
     db: Session, user: User, request: HabitLogPostRequest
 ) -> tuple[HabitLogging, RewardSummary | None]:
+    today = local_today(user.timezone)
+    if request.date > today:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, "Log date cannot be in the future"
+        )
+    if request.date < today - timedelta(days=MAX_BACKFILL_DAYS):
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            f"Log date cannot be more than {MAX_BACKFILL_DAYS} days ago",
+        )
     log, rewards = _apply_log(db, user, request)
     db.commit()
     db.refresh(log)
@@ -344,10 +358,11 @@ def take_template(db: Session, user_id: UUID, request: TakeHabitRequest) -> str:
     return "ok"
 
 
-def remove_user_habit(db: Session, user_id: UUID, template_id: UUID) -> None:
+def remove_user_habit(db: Session, user: User, template_id: UUID) -> None:
     user_habit = (
         db.query(UserHabit)
-        .filter(UserHabit.user_id == user_id, UserHabit.template_id == template_id)
+        .filter(UserHabit.user_id == user.id, UserHabit.template_id == template_id)
+        .with_for_update()
         .first()
     )
     if not user_habit:
@@ -355,11 +370,19 @@ def remove_user_habit(db: Session, user_id: UUID, template_id: UUID) -> None:
             status.HTTP_404_NOT_FOUND, "Habit not found in your active routine"
         )
 
-    # Clean up associated loggings for this user and template
-    db.query(HabitLogging).filter(
-        HabitLogging.user_id == user_id,
-        HabitLogging.template_id == template_id,
-    ).delete()
+    logs = (
+        db.query(HabitLogging)
+        .filter(
+            HabitLogging.user_id == user.id,
+            HabitLogging.template_id == template_id,
+        )
+        .with_for_update()
+        .all()
+    )
+    for log in logs:
+        revoke(db, user, RewardSource.HABIT_COMPLETE, str(log.id))
+        revoke(db, user, RewardSource.STREAK_DAY, f"{log.template_id}:{log.date.isoformat()}")
+        db.delete(log)
 
     db.delete(user_habit)
     db.commit()

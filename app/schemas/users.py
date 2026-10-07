@@ -16,7 +16,7 @@ class UserResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     email: EmailStr
-    username: str
+    username: str | None = None
     first_name: str
     last_name: str | None = None
     bio: str | None = None
@@ -40,6 +40,13 @@ class UserPatch(BaseModel):
     accent_color: AccentId | None = None
     theme: ThemeMode | None = None
     timezone: str | None = None
+
+    @field_validator("email", "username", "first_name")
+    @classmethod
+    def reject_null(cls, value, info):
+        if value is None:
+            raise ValueError(f"{info.field_name} cannot be null")
+        return value
 
     @field_validator("timezone")
     @classmethod

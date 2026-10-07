@@ -1,4 +1,4 @@
-from datetime import date, datetime
+from datetime import UTC, date, datetime, timedelta
 from typing import Self
 from uuid import UUID
 
@@ -6,6 +6,9 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.models.focus import FocusKind, FocusMode
 from app.schemas.rewards import RewardSummary
+
+CLOCK_SKEW = timedelta(seconds=60)
+MAX_SESSION_AGE = timedelta(hours=48)
 
 
 class FocusSessionCreate(BaseModel):
@@ -21,10 +24,24 @@ class FocusSessionCreate(BaseModel):
     client_session_id: UUID
 
     @model_validator(mode="after")
-    def check_order(self) -> Self:
+    def check_times(self) -> Self:
+        self.started_at = _aware(self.started_at)
+        self.ended_at = _aware(self.ended_at)
         if self.ended_at <= self.started_at:
             raise ValueError("ended_at must be after started_at")
+        now = datetime.now(UTC)
+        if self.ended_at > now + CLOCK_SKEW:
+            raise ValueError("ended_at cannot be in the future")
+        if self.ended_at < now - MAX_SESSION_AGE:
+            raise ValueError("ended_at is too far in the past")
+        span = self.ended_at - self.started_at + CLOCK_SKEW
+        if self.duration_seconds > span.total_seconds():
+            raise ValueError("duration_seconds exceeds the session interval")
         return self
+
+
+def _aware(value: datetime) -> datetime:
+    return value if value.tzinfo else value.replace(tzinfo=UTC)
 
 
 class FocusSessionResponse(BaseModel):

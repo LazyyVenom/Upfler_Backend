@@ -50,4 +50,4 @@ def remove_my_habit(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
-    remove_user_habit(db, user.id, template_id)
+    remove_user_habit(db, user, template_id)
