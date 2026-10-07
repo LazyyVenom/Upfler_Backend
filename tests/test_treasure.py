@@ -99,3 +99,10 @@ def test_starter_species_cards_do_not_drop(client, auth_headers, cards):
     catalog = client.get("/treasure/catalog", headers=auth_headers).json()
     pet_ids = {card["id"] for card in catalog["cards"] if card["category"] == "PET"}
     assert pet_ids == {"pet_dragon", "pet_owl"}
+
+
+def test_daily_claim_cannot_repeat_by_changing_timezone(client, auth_headers, cards):
+    client.patch("/users/me", json={"timezone": "Pacific/Kiritimati"}, headers=auth_headers)
+    assert client.post("/treasure/daily-claim", headers=auth_headers).status_code == 200
+    client.patch("/users/me", json={"timezone": "Pacific/Pago_Pago"}, headers=auth_headers)
+    assert client.post("/treasure/daily-claim", headers=auth_headers).status_code == 409

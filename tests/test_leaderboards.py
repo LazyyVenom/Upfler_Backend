@@ -70,3 +70,51 @@ def test_invalid_category_422(client):
 def test_huge_page_is_422(client):
     viewer = register(client, "lbpage")
     assert client.get("/leaderboards?page=99999999999999999999", headers=viewer).status_code == 422
+
+
+def _streak_habit(client, db, headers, fixtures, username, streak, days_ago, publishing):
+    import datetime
+
+    from _clock import utc_today
+
+    from app.models.habits.user_habits import UserHabit
+    from app.models.users import User
+
+    template = client.post(
+        "/habits/templates",
+        json={
+            "category_id": str(fixtures["category"].id),
+            "name": f"S{streak}{publishing}",
+            "unit_id": str(fixtures["unit"].id),
+        },
+        headers=headers,
+    ).json()["id"]
+    client.post(
+        "/habits",
+        json={"template_id": template, "target_value": 1, "publishing_type": publishing},
+        headers=headers,
+    )
+    user_id = db.query(User.id).filter(User.username == username).scalar()
+    db.query(UserHabit).filter(
+        UserHabit.user_id == user_id, UserHabit.template_id == template
+    ).update(
+        {
+            "current_streak_count": streak,
+            "last_completed_period": utc_today() - datetime.timedelta(days=days_ago),
+        }
+    )
+    db.commit()
+
+
+def test_streak_board_uses_effective_public_streaks(client, db, habit_fixtures):
+    fresh = register(client, "lbstfresh")
+    stale = register(client, "lbststale")
+    _streak_habit(client, db, fresh, habit_fixtures, "lbstfresh", 3, 1, "PUBLIC")
+    _streak_habit(client, db, fresh, habit_fixtures, "lbstfresh", 40, 0, "PRIVATE")
+    _streak_habit(client, db, stale, habit_fixtures, "lbststale", 12, 10, "PUBLIC")
+    scores = {
+        row["username"]: row["score"]
+        for row in board(client, fresh, category="STREAKS", period="ALL", size=100)["items"]
+    }
+    assert scores.get("lbstfresh") == 3
+    assert "lbststale" not in scores

@@ -200,3 +200,29 @@ def test_set_primary_back_and_forth(client, auth_headers, species, db):
         assert client.post(f"/pets/{target}/primary", headers=auth_headers).status_code == 200
         pets = me(client, auth_headers)["pets"]
         assert [p["id"] for p in pets if p["is_primary"]] == [target]
+
+
+def test_vitality_decays_after_feeding_so_feeding_works_again(client, auth_headers, species, db):
+    pet_id = me(client, auth_headers)["pets"][0]["id"]
+    give_treats(db, 5)
+    first = client.post(f"/pets/{pet_id}/feed", headers=auth_headers)
+    assert first.status_code == 200
+    assert first.json()["pet"]["vitality"] == 100
+    assert client.post(f"/pets/{pet_id}/feed", headers=auth_headers).status_code == 409
+    db.execute(
+        text("UPDATE user_pets SET last_fed_at = now() - interval '20 hours' WHERE id = :id"),
+        {"id": pet_id},
+    )
+    db.commit()
+    assert me(client, auth_headers)["pets"][0]["vitality"] == 60
+    again = client.post(f"/pets/{pet_id}/feed", headers=auth_headers)
+    assert again.status_code == 200
+    assert again.json()["pet"]["vitality"] == 95
+
+
+def test_daily_visit_is_once_per_day_across_timezone_change(client, auth_headers, species):
+    client.patch("/users/me", json={"timezone": "Pacific/Kiritimati"}, headers=auth_headers)
+    assert client.post("/pets/daily-visit", headers=auth_headers).json()["rewarded"] is True
+    client.patch("/users/me", json={"timezone": "Pacific/Pago_Pago"}, headers=auth_headers)
+    assert client.post("/pets/daily-visit", headers=auth_headers).json()["rewarded"] is False
+    assert me(client, auth_headers)["visited_today"] is True

@@ -1,3 +1,6 @@
+import pytest
+
+
 def me(client, headers):
     return client.get("/users/me", headers=headers).json()
 
@@ -19,6 +22,13 @@ def test_timezone_validated(client, auth_headers):
     assert client.patch("/users/me", json={"timezone": "Asia/Kolkata"}, headers=auth_headers).status_code == 200
     assert me(client, auth_headers)["timezone"] == "Asia/Kolkata"
     assert client.patch("/users/me", json={"timezone": "Mars/Base"}, headers=auth_headers).status_code == 422
+
+
+@pytest.mark.parametrize("name", ["posixrules", "localtime", "Factory", "posix/UTC", "right/UTC"])
+def test_non_iana_timezone_names_are_422(client, auth_headers, name):
+    response = client.patch("/users/me", json={"timezone": name}, headers=auth_headers)
+    assert response.status_code == 422
+    assert client.get("/xp/me/history", headers=auth_headers).status_code == 200
 
 
 def test_null_timezone_is_422(client, auth_headers):

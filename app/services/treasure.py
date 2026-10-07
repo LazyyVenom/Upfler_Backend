@@ -25,7 +25,7 @@ from app.schemas.treasure import (
 from app.services.reward_effects import grant_chest
 from app.services.reward_rules import RewardBundle
 from app.services.rewards import award
-from app.utils.dates import local_today
+from app.utils.dates import utc_today
 
 CHEST_CONFIGS = {ChestTier.WOODEN: (1, 1), ChestTier.IRON: (2, 2), ChestTier.GOLD: (3, 3)}
 DAILY_TIER_WEIGHTS = {ChestTier.WOODEN: 60, ChestTier.IRON: 30, ChestTier.GOLD: 10}
@@ -90,7 +90,7 @@ def open_chest(db: Session, user: User, tier: ChestTier, rng: random.Random | No
 def claim_daily(db: Session, user: User, rng: random.Random | None = None) -> str:
     rng = rng or _system_rng
     ensure_starter_pack(db, user)
-    today = local_today(user.timezone)
+    today = utc_today()
     tier = rng.choices(list(DAILY_TIER_WEIGHTS), weights=list(DAILY_TIER_WEIGHTS.values()), k=1)[0]
     inserted = db.execute(
         insert(DailyChestClaim)
@@ -151,7 +151,7 @@ def get_progress(db: Session, user: User) -> TreasureMeResponse:
         db.query(DailyChestClaim)
         .filter(
             DailyChestClaim.user_id == user.id,
-            DailyChestClaim.claim_date == local_today(user.timezone),
+            DailyChestClaim.claim_date == utc_today(),
         )
         .first()
     )
