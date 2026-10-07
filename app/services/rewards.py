@@ -68,7 +68,15 @@ def apply_side_effects(
     sign: int,
     source_id: str | None = None,
 ) -> None:
-    return None
+    if sign > 0 and source == RewardSource.STARTER_PACK:
+        from app.services.treasure import STARTER_CHESTS, grant_chest
+
+        for tier, count in STARTER_CHESTS.items():
+            grant_chest(db, user.id, tier.value, count)
+    if sign > 0 and bundle.chest_tier:
+        from app.services.treasure import grant_chest
+
+        grant_chest(db, user.id, bundle.chest_tier)
 
 
 def award(

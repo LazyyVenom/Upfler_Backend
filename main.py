@@ -15,6 +15,7 @@ from app.routes.v1 import (
     learnings,
     rewards,
     tasks,
+    treasure,
     users,
     users_interests,
     xp,
@@ -72,6 +73,7 @@ app.include_router(posts.router)
 app.include_router(learnings.router)
 app.include_router(habits_stats.router)
 app.include_router(habit_logs.router)
+app.include_router(treasure.router)
 
 add_pagination(app)
 

@@ -12,6 +12,15 @@ from .posts import AttachmentType, Post, PostAttachment, PostReaction, ReactionT
 from .rewards import RewardEvent, RewardSource, UserWallet
 from .social_profiles import SocialProfile
 from .tasks import Task
+from .treasure import (
+    CardCategory,
+    ChestOpening,
+    ChestTier,
+    CollectibleCard,
+    DailyChestClaim,
+    UserCard,
+    UserChest,
+)
 from .units import Unit
 from .user_interests import UserInterest
 from .users import User
@@ -21,7 +30,12 @@ __all__ = [
     "AssetTier",
     "AttachmentType",
     "AvatarAsset",
+    "CardCategory",
     "Category",
+    "ChestOpening",
+    "ChestTier",
+    "CollectibleCard",
+    "DailyChestClaim",
     "Follow",
     "Goal",
     "HabitLogging",
@@ -40,6 +54,8 @@ __all__ = [
     "Unit",
     "User",
     "UserAvatar",
+    "UserCard",
+    "UserChest",
     "UserHabit",
     "UserInterest",
     "UserWallet",
