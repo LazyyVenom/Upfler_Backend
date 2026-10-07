@@ -1,3 +1,4 @@
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Response, status
 from fastapi_pagination import Page
@@ -14,18 +15,21 @@ from app.schemas.account import (
     SocialProfilesRequest,
     UsernameAvailability,
 )
+from app.schemas.auth import Token
 from app.schemas.users import UserPatch, UserResponse, UserSearch
 from app.services.account import (
     change_password,
     delete_account,
     replace_social_profiles,
 )
+from app.services.auth import issue_tokens
 from app.services.users import (
     search_users,
     serialize_user,
     update_user,
     username_exists,
 )
+from app.utils.username import UsernameStr
 
 router = APIRouter(prefix="/users", tags=["Users"])
 
@@ -55,7 +59,7 @@ def fetch_users(
 
 @router.get("/username-available", response_model=UsernameAvailability)
 def username_available(
-    username: str = Query(..., min_length=1, max_length=50),
+    username: Annotated[UsernameStr, Query()],
     db: Session = Depends(get_db),
 ):
     return {"available": not username_exists(db, username)}
@@ -70,14 +74,14 @@ def put_social_profiles(
     return replace_social_profiles(db, user, request)
 
 
-@router.post("/me/password", status_code=status.HTTP_204_NO_CONTENT)
+@router.post("/me/password", response_model=Token)
 def update_password(
     request: PasswordChange,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
     change_password(db, user, request.current_password, request.new_password)
-    return Response(status_code=status.HTTP_204_NO_CONTENT)
+    return issue_tokens(user)
 
 
 @router.delete("/me", status_code=status.HTTP_204_NO_CONTENT)

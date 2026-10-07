@@ -59,7 +59,14 @@ def _capped(db: Session, user: User, source: RewardSource, bundle: RewardBundle)
     remaining = max(cap - _xp_earned_today(db, user, source), 0)
     if remaining == 0:
         return replace(bundle, xp=0, treats=0, pet_xp=0)
-    return replace(bundle, xp=min(bundle.xp, remaining))
+    if remaining >= bundle.xp:
+        return bundle
+    return replace(
+        bundle,
+        xp=remaining,
+        treats=bundle.treats * remaining // bundle.xp,
+        pet_xp=bundle.pet_xp * remaining // bundle.xp,
+    )
 
 
 def apply_side_effects(
@@ -100,7 +107,7 @@ def apply_side_effects(
 
 def lock_user(db: Session, user: User) -> None:
     db.flush()
-    db.refresh(user, with_for_update=True)
+    db.refresh(user, with_for_update={"key_share": True})
 
 
 def award(

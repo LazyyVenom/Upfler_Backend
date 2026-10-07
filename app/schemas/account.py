@@ -3,6 +3,8 @@ from uuid import UUID
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, HttpUrl
 
+from app.schemas.auth import PasswordStr
+
 Platform = Literal["GITHUB", "TWITTER", "LINKEDIN", "WEBSITE"]
 
 
@@ -33,7 +35,7 @@ SocialProfilesRequest = Annotated[
 
 class PasswordChange(BaseModel):
     current_password: str | None = None
-    new_password: str = Field(min_length=8)
+    new_password: PasswordStr
 
 
 class AccountDelete(BaseModel):

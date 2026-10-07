@@ -1,4 +1,5 @@
 from fastapi import HTTPException, status
+from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -25,7 +26,11 @@ ALREADY_REGISTERED = HTTPException(
 
 
 def issue_tokens(user: User) -> dict:
-    payload = {"id": str(user.id), "role": user.account_type.value}
+    payload = {
+        "id": str(user.id),
+        "role": user.account_type.value,
+        "ver": user.token_version or 0,
+    }
     return {
         "access_token": create_access_token(payload),
         "refresh_token": create_refresh_token(payload),
@@ -33,13 +38,16 @@ def issue_tokens(user: User) -> dict:
     }
 
 
+def email_matches(email: str):
+    return func.lower(User.email) == email.strip().lower()
+
+
 def authenticate(db: Session, credentials: UserLogin) -> User:
+    identifier = credentials.identifier.strip().lower()
     user = (
         db.query(User)
-        .filter(
-            (User.username == credentials.identifier)
-            | (User.email == credentials.identifier)
-        )
+        .filter((User.username == identifier) | email_matches(identifier))
+        .order_by(User.created_at)
         .first()
     )
 
@@ -55,9 +63,9 @@ def authenticate(db: Session, credentials: UserLogin) -> User:
     return user
 
 
-def get_active_user_by_id(db: Session, user_id: str | None) -> User:
+def get_active_user_by_id(db: Session, user_id: str | None, version: int = 0) -> User:
     user = db.query(User).filter(User.id == user_id).first()
-    if not user or user.account_status != AccountStatus.ACTIVE:
+    if not user or user.account_status != AccountStatus.ACTIVE or user.token_version != version:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid refresh token"
         )
@@ -67,7 +75,7 @@ def get_active_user_by_id(db: Session, user_id: str | None) -> User:
 def register(db: Session, request: UserRegister) -> User:
     existing = (
         db.query(User.id)
-        .filter((User.username == request.username) | (User.email == request.email))
+        .filter((User.username == request.username) | email_matches(request.email))
         .first()
     )
     if existing:
@@ -93,17 +101,20 @@ def register(db: Session, request: UserRegister) -> User:
 
 
 def get_or_create_google_user(db: Session, user_info: dict) -> User:
-    email = user_info.get("email")
+    email = user_info["email"].strip().lower()
 
-    user = (
-        db.query(User)
-        .filter(User.email == email, User.email_verified.is_(True))
-        .first()
-    )
+    user = db.query(User).filter(email_matches(email)).order_by(User.created_at).first()
 
     if user:
         if user.account_status != AccountStatus.ACTIVE:
             raise INACTIVE_ACCOUNT
+        if not user.email_verified:
+            user.password_hash = None
+            user.password_reset_token = None
+            user.email_verification_token = None
+            user.email_verified = True
+            user.token_version = (user.token_version or 0) + 1
+            db.commit()
         return user
 
     first_name = user_info.get("given_name") or "User"
@@ -123,8 +134,6 @@ def get_or_create_google_user(db: Session, user_info: dict) -> User:
         db.refresh(user)
     except IntegrityError:
         db.rollback()
-        raise HTTPException(
-            status.HTTP_409_CONFLICT, "Could not create account"
-        ) from None
+        raise HTTPException(status.HTTP_409_CONFLICT, "Could not create account") from None
 
     return user

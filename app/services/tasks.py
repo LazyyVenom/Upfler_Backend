@@ -43,7 +43,7 @@ def create_task(
     task = Task(
         user_id=user.id,
         title=request.title,
-        completed=bool(request.completed),
+        completed=request.completed,
         publishing_type=request.publishing_type,
         end_time=request.end_time,
     )
@@ -60,11 +60,14 @@ def create_task(
 
 
 def get_owned_task(db: Session, user_id: UUID, task_id: UUID) -> Task:
-    task = db.query(Task).filter(Task.id == task_id).first()
+    task = (
+        db.query(Task)
+        .filter(Task.id == task_id, Task.user_id == user_id)
+        .with_for_update()
+        .first()
+    )
     if not task:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Task not found")
-    if task.user_id != user_id:
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "Not your task")
     return task
 
 
@@ -74,7 +77,7 @@ def update_task(
     task = get_owned_task(db, user.id, task_id)
     if request.title is not None:
         task.title = request.title
-    if request.end_time is not None:
+    if "end_time" in request.model_fields_set:
         task.end_time = request.end_time
     if request.publishing_type is not None:
         task.publishing_type = request.publishing_type

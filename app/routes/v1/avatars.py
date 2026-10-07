@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy.orm import Session
 
 from app.core.dependencies import get_current_user
@@ -8,22 +8,29 @@ from app.schemas.avatars import (
     AvatarManifestResponse,
     AvatarSaveRequest,
     UserAvatarResponse,
+    decode_svg_data,
+    is_safe_svg,
 )
 from app.services.avatars import (
     get_avatar_manifest,
-    get_avatar_svg_by_username,
+    get_public_avatar,
     get_user_avatar,
     save_user_avatar,
 )
 
 router = APIRouter(prefix="/avatars", tags=["Avatars"])
 
+SVG_HEADERS = {
+    "Cache-Control": "public, max-age=300, must-revalidate",
+    "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'",
+    "X-Content-Type-Options": "nosniff",
+}
+
 
 @router.get("/manifest", response_model=AvatarManifestResponse)
 def fetch_manifest(
     user: User = Depends(get_current_user), db: Session = Depends(get_db)
 ):
-    """Fetches the full avatar asset catalog with runtime unlock flags for the authenticated user."""
     return get_avatar_manifest(db, user)
 
 
@@ -31,7 +38,6 @@ def fetch_manifest(
 def get_my_avatar(
     user: User = Depends(get_current_user), db: Session = Depends(get_db)
 ):
-    """Fetches the current user's active avatar loadout."""
     return get_user_avatar(db, user)
 
 
@@ -41,25 +47,18 @@ def update_my_avatar(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """Saves the user's active avatar loadout and pre-rendered vector cache."""
     return save_user_avatar(db, user, payload)
 
 
 @router.get("/{username}.svg")
-def get_avatar_svg(username: str, db: Session = Depends(get_db)):
-    """Serves the raw SVG for public embeds, profile cards, and feeds with edge caching."""
-    svg_content = get_avatar_svg_by_username(db, username)
-    
-    # If the stored string is a data URI, extract the raw SVG XML
-    if svg_content.startswith("data:image/svg+xml;utf8,"):
-        svg_content = svg_content[len("data:image/svg+xml;utf8,") :]
-    elif svg_content.startswith("data:image/svg+xml,"):
-        svg_content = svg_content[len("data:image/svg+xml,") :]
+def get_avatar_svg(username: str, request: Request, db: Session = Depends(get_db)):
+    user_avatar = get_public_avatar(db, username)
+    markup = decode_svg_data(user_avatar.svg_data)
+    if markup is None or not is_safe_svg(markup):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Avatar not found")
 
-    return Response(
-        content=svg_content,
-        media_type="image/svg+xml",
-        headers={
-            "Cache-Control": "public, max-age=31536000, immutable",
-        },
-    )
+    etag = f'"{user_avatar.user_id}-{user_avatar.version}"'
+    headers = {**SVG_HEADERS, "ETag": etag}
+    if request.headers.get("if-none-match") == etag:
+        return Response(status_code=status.HTTP_304_NOT_MODIFIED, headers=headers)
+    return Response(content=markup, media_type="image/svg+xml", headers=headers)

@@ -4,7 +4,10 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.models.follows import Follow
+from app.models.goals import Goal
+from app.models.habits.user_habits import UserHabit
 from app.models.social_profiles import SocialProfile
+from app.models.tasks import Task
 from app.models.users import User
 from app.services.categories import get_user_categories
 from app.services.goals import get_user_goals
@@ -30,13 +33,16 @@ def build_user_profile(db: Session, viewer: User, target: User) -> dict:
     follow_status = users_follow_status(db, viewer.id, target.id)
     is_friend = follow_status["friends"] or mine
 
-    avatar_url = target.user_avatar.svg_data if (target.user_avatar and target.user_avatar.svg_data) else ""
+    avatar = target.user_avatar
+    avatar_url = avatar.svg_data if avatar and avatar.svg_data else ""
 
     counts = get_follow_counts(db, target.id)
 
     today = local_today(target.timezone)
     user_progress = get_publishing_status_wise_data(
-        get_user_habit_progress(db, target).limit(PROFILE_COLLECTION_LIMIT),
+        get_user_habit_progress(db, target),
+        UserHabit.publishing_type,
+        PROFILE_COLLECTION_LIMIT,
         mine=mine,
         friends=is_friend,
     )
@@ -66,18 +72,20 @@ def build_user_profile(db: Session, viewer: User, target: User) -> dict:
             .all()
         ),
         "habit_templates": (
-            get_user_habit_templates(db, target.id)
-            .limit(PROFILE_COLLECTION_LIMIT)
-            .all()
+            get_user_habit_templates(db, target.id).limit(PROFILE_COLLECTION_LIMIT).all()
         ),
         "user_progress": user_progress,
         "goals": get_publishing_status_wise_data(
-            get_user_goals(db, target.id).limit(PROFILE_COLLECTION_LIMIT),
+            get_user_goals(db, target.id),
+            Goal.publishing_type,
+            PROFILE_COLLECTION_LIMIT,
             mine=mine,
             friends=is_friend,
         ),
         "tasks": get_publishing_status_wise_data(
-            get_user_tasks(db, target.id).limit(PROFILE_COLLECTION_LIMIT),
+            get_user_tasks(db, target.id),
+            Task.publishing_type,
+            PROFILE_COLLECTION_LIMIT,
             mine=mine,
             friends=is_friend,
         ),

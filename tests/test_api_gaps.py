@@ -21,7 +21,12 @@ def register(client):
 def log_habit(client, headers, habit):
     response = client.post(
         "/habits/logs",
-        json={"template_id": habit, "value": 1.0, "mode": "SET", "date": datetime.datetime.now(datetime.UTC).date().isoformat()},
+        json={
+            "template_id": habit,
+            "value": 1.0,
+            "mode": "SET",
+            "date": datetime.datetime.now(datetime.UTC).date().isoformat(),
+        },
         headers=headers,
     )
     assert response.status_code == 200, response.text
@@ -40,9 +45,7 @@ def post_with_log(client, headers, log_id):
 
 
 def test_create_learning_returns_rewards(client, auth_headers):
-    response = client.post(
-        "/learnings", json={"title": "t", "takeaway": "k"}, headers=auth_headers
-    )
+    response = client.post("/learnings", json={"title": "t", "takeaway": "k"}, headers=auth_headers)
     assert response.status_code == 201
     assert response.json()["rewards"]["xp"] == 40
 
@@ -63,9 +66,10 @@ def test_me_has_password_and_social_profiles(client, auth_headers):
         headers=auth_headers,
     )
     body = client.get("/users/me", headers=auth_headers).json()
-    [profile] = body["social_profiles"]
-    assert profile["id"]
-    assert (profile["platform"], profile["url"]) == ("GITHUB", "https://github.com/a")
+    assert [{"platform": p["platform"], "url": p["url"]} for p in body["social_profiles"]] == [
+        {"platform": "GITHUB", "url": "https://github.com/a"}
+    ]
+    assert body["social_profiles"][0]["id"]
 
 
 def test_patch_me_returns_new_fields(client, auth_headers):

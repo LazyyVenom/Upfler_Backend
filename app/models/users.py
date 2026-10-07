@@ -5,6 +5,7 @@ from sqlalchemy import (
     Column,
     DateTime,
     Enum,
+    Index,
     Integer,
     String,
     Text,
@@ -33,9 +34,7 @@ class AccountStatus(enum.Enum):
 class User(Base):
     __tablename__ = "users"
 
-    id = Column(
-        Uuid, primary_key=True, server_default=text("gen_random_uuid()"), index=True
-    )
+    id = Column(Uuid, primary_key=True, server_default=text("gen_random_uuid()"), index=True)
     first_name = Column(Text, nullable=False)
     last_name = Column(Text)
     username = Column(Text, unique=True, index=True)
@@ -49,16 +48,24 @@ class User(Base):
     email_verified = Column(Boolean, default=False)
     password_reset_token = Column(Text)
     xp_points = Column(Integer, default=0)
+    token_version = Column(Integer, nullable=False, server_default="0", default=0)
     timezone = Column(Text, nullable=False, server_default="UTC", default="UTC")
     accent_color = Column(String(16), nullable=True)
     theme = Column(String(8), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=text("now()"))
-    updated_at = Column(
-        DateTime(timezone=True), server_default=text("now()"), onupdate=func.now()
-    )
+    updated_at = Column(DateTime(timezone=True), server_default=text("now()"), onupdate=func.now())
     deleted_at = Column(DateTime(timezone=True))
     user_avatar = relationship(
         "UserAvatar", back_populates="user", uselist=False, cascade="all, delete-orphan"
+    )
+
+    __table_args__ = (
+        Index(
+            "uq_users_email_lower_active",
+            text("lower(email)"),
+            unique=True,
+            postgresql_where=text("account_status <> 'DELETED'"),
+        ),
     )
 
     @property

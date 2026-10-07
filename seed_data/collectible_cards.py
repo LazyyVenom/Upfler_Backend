@@ -13,9 +13,6 @@ class CardSeed:
 PET_CARDS: list[CardSeed] = [
     CardSeed("pet_dragon", "Shenron Dragon Card", "PET", None, "dragon"),
     CardSeed("pet_owl", "Astral Owl Card", "PET", None, "owl"),
-    CardSeed("pet_kitty", "Cyber Kitty Card", "PET", None, "kitty"),
-    CardSeed("pet_shiba", "Pixel Shiba Card", "PET", None, "shiba"),
-    CardSeed("pet_fox", "Kitsune Fox Card", "PET", None, "fox"),
 ]
 
 USER_SKIN_CARDS: list[CardSeed] = [

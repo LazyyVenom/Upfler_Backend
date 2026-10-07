@@ -1,18 +1,20 @@
+from collections import defaultdict
 from datetime import date, timedelta
 from uuid import UUID
 
 from fastapi import HTTPException, status
-from sqlalchemy import and_, case, func
+from sqlalchemy import and_, case, func, or_
 from sqlalchemy.dialects.postgresql import insert
-from sqlalchemy.orm import Query, Session
+from sqlalchemy.orm import Session
 from sqlalchemy.orm.query import RowReturningQuery
 
 from app.models.categories import Category
+from app.models.habits.habit_log_requests import HabitLogRequest
 from app.models.habits.habit_loggings import HabitLogging, Status
 from app.models.habits.habit_templates import HabitTemplate
 from app.models.habits.user_habits import UserHabit
 from app.models.icons import Icon
-from app.models.rewards import RewardSource
+from app.models.rewards import RewardEvent, RewardSource
 from app.models.units import Unit
 from app.models.users import User
 from app.schemas.common_enums import PublishingType, TargetType
@@ -24,7 +26,7 @@ from app.schemas.habits import (
 )
 from app.schemas.rewards import RewardSummary
 from app.services.rewards import award, revoke
-from app.services.streaks import recompute_streak
+from app.services.streaks import next_period, period_start, recompute_streak
 from app.utils.dates import local_today
 
 MAX_BACKFILL_DAYS = 30
@@ -33,8 +35,8 @@ REWARD_WINDOW_DAYS = 1
 
 def get_user_habit_progress(db: Session, user: User) -> RowReturningQuery:
     today = local_today(user.timezone)
-    week_ago = today - timedelta(days=6)
-    month_ago = today - timedelta(days=29)
+    week_start = period_start(today, TargetType.WEEKLY)
+    month_start = period_start(today, TargetType.MONTHLY)
 
     value_expr = func.coalesce(
         func.sum(
@@ -49,12 +51,15 @@ def get_user_habit_progress(db: Session, user: User) -> RowReturningQuery:
                 (
                     and_(
                         UserHabit.target_type == TargetType.WEEKLY,
-                        HabitLogging.date >= week_ago,
+                        HabitLogging.date >= week_start,
                     ),
                     HabitLogging.value,
                 ),
                 (
-                    UserHabit.target_type == TargetType.MONTHLY,
+                    and_(
+                        UserHabit.target_type == TargetType.MONTHLY,
+                        HabitLogging.date >= month_start,
+                    ),
                     HabitLogging.value,
                 ),
                 else_=None,
@@ -83,7 +88,7 @@ def get_user_habit_progress(db: Session, user: User) -> RowReturningQuery:
             and_(
                 HabitLogging.template_id == UserHabit.template_id,
                 HabitLogging.user_id == UserHabit.user_id,
-                HabitLogging.date >= month_ago,
+                HabitLogging.date >= min(week_start, month_start),
             ),
         )
         .outerjoin(Unit, HabitTemplate.unit_id == Unit.id)
@@ -118,6 +123,12 @@ def build_template_query(db: Session) -> RowReturningQuery:
         .join(Category, HabitTemplate.category_id == Category.id)
         .outerjoin(Icon, HabitTemplate.icon_id == Icon.id)
         .join(Unit, HabitTemplate.unit_id == Unit.id)
+    )
+
+
+def visible_templates(db: Session, user_id: UUID) -> RowReturningQuery:
+    return build_template_query(db).filter(
+        or_(HabitTemplate.is_approved.is_(True), HabitTemplate.creator_id == user_id)
     )
 
 
@@ -157,43 +168,114 @@ def check_habit_access(
     return user_habit
 
 
-def get_user_habit_loggings(
-    db: Session,
-    user_id: UUID,
-    template_id: UUID,
-    start_date: date,
-    end_date: date,
-    mine: bool = False,
-    is_friend: bool = False,
-) -> Query[HabitLogging]:
-    check_habit_access(db, user_id, template_id, mine=mine, is_friend=is_friend)
-
-    return db.query(HabitLogging).filter(
-        HabitLogging.user_id == user_id,
-        HabitLogging.template_id == template_id,
-        HabitLogging.date >= start_date,
-        HabitLogging.date <= end_date,
-    )
-
-
 def resolve_status(value: float, target_value: float) -> Status:
     if target_value and value >= target_value:
         return Status.COMPLETE
     return Status.INCOMPLETE
 
 
+def lock_user_habit(db: Session, user_id: UUID, template_id: UUID) -> UserHabit:
+    user_habit = (
+        db.query(UserHabit)
+        .filter(UserHabit.user_id == user_id, UserHabit.template_id == template_id)
+        .with_for_update()
+        .populate_existing()
+        .first()
+    )
+    if not user_habit:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Habit not found for user")
+    return user_habit
+
+
+def _sync_period(db: Session, user_habit: UserHabit, day: date) -> bool:
+    start = period_start(day, user_habit.target_type)
+    end = next_period(start, user_habit.target_type)
+    logs = (
+        db.query(HabitLogging)
+        .filter(
+            HabitLogging.user_id == user_habit.user_id,
+            HabitLogging.template_id == user_habit.template_id,
+            HabitLogging.date >= start,
+            HabitLogging.date < end,
+        )
+        .with_for_update()
+        .populate_existing()
+        .all()
+    )
+    period_status = resolve_status(sum(log.value for log in logs), user_habit.target_value)
+    for log in logs:
+        log.status = period_status
+    return period_status == Status.COMPLETE
+
+
+def refresh_log_statuses(db: Session, user_habit: UserHabit) -> None:
+    logs = (
+        db.query(HabitLogging)
+        .filter(
+            HabitLogging.user_id == user_habit.user_id,
+            HabitLogging.template_id == user_habit.template_id,
+        )
+        .with_for_update()
+        .populate_existing()
+        .all()
+    )
+    totals: dict[date, float] = defaultdict(float)
+    for log in logs:
+        totals[period_start(log.date, user_habit.target_type)] += log.value
+    for log in logs:
+        log.status = resolve_status(
+            totals[period_start(log.date, user_habit.target_type)], user_habit.target_value
+        )
+
+
+def _reward_ids(user_habit: UserHabit, day: date, log_id: UUID) -> tuple[str, str]:
+    start = period_start(day, user_habit.target_type)
+    streak_id = f"{user_habit.template_id}:{start.isoformat()}"
+    if user_habit.target_type == TargetType.DAILY:
+        return str(log_id), streak_id
+    return f"{user_habit.template_id}:{user_habit.target_type.value}:{start.isoformat()}", streak_id
+
+
+def _revoke_period(
+    db: Session, user: User, user_habit: UserHabit, day: date, log_id: UUID
+) -> None:
+    complete_id, streak_id = _reward_ids(user_habit, day, log_id)
+    revoke(db, user, RewardSource.HABIT_COMPLETE, complete_id)
+    if complete_id != str(log_id):
+        revoke(db, user, RewardSource.HABIT_COMPLETE, str(log_id))
+    revoke(db, user, RewardSource.STREAK_DAY, streak_id)
+
+
+def _existing_request_log(
+    db: Session, user: User, client_request_id: UUID | None
+) -> HabitLogging | None:
+    if client_request_id is None:
+        return None
+    return (
+        db.query(HabitLogging)
+        .join(HabitLogRequest, HabitLogRequest.log_id == HabitLogging.id)
+        .filter(
+            HabitLogRequest.user_id == user.id,
+            HabitLogRequest.client_request_id == client_request_id,
+        )
+        .first()
+    )
+
+
 def _apply_log(
     db: Session, user: User, request: HabitLogPostRequest
 ) -> tuple[HabitLogging, RewardSummary | None]:
-    user_habit = get_user_habit(db, user.id, request.template_id)
-    db.refresh(user_habit, with_for_update=True)
+    user_habit = lock_user_habit(db, user.id, request.template_id)
+    existing = _existing_request_log(db, user, request.client_request_id)
+    if existing:
+        return existing, None
     statement = insert(HabitLogging).values(
         user_id=user.id,
         template_id=request.template_id,
         value=max(request.value, 0),
         date=request.date,
         log_note=request.log_note,
-        status=resolve_status(max(request.value, 0), user_habit.target_value),
+        status=Status.INCOMPLETE,
     )
     if request.mode == LogMode.INCREMENT:
         new_value = func.greatest(HabitLogging.value + request.value, 0)
@@ -207,20 +289,29 @@ def _apply_log(
         },
     ).returning(HabitLogging.id)
     log_id = db.execute(statement).scalar_one()
-    log = db.query(HabitLogging).filter(HabitLogging.id == log_id).with_for_update().one()
-    log.status = resolve_status(log.value, user_habit.target_value)
+    if request.client_request_id:
+        db.execute(
+            insert(HabitLogRequest)
+            .values(
+                user_id=user.id,
+                client_request_id=request.client_request_id,
+                log_id=log_id,
+            )
+            .on_conflict_do_nothing()
+        )
+    complete = _sync_period(db, user_habit, request.date)
+    log = db.get(HabitLogging, log_id)
     today = local_today(user.timezone)
     recompute_streak(db, user_habit, today)
-    streak_source_id = f"{log.template_id}:{log.date.isoformat()}"
     rewards = None
-    if log.status == Status.COMPLETE:
+    if complete:
+        complete_id, streak_id = _reward_ids(user_habit, log.date, log.id)
         if log.date >= today - timedelta(days=REWARD_WINDOW_DAYS):
-            rewards = award(db, user, RewardSource.HABIT_COMPLETE, str(log.id))
+            rewards = award(db, user, RewardSource.HABIT_COMPLETE, complete_id)
         if user_habit.current_streak_count >= 2 and log.date == today:
-            award(db, user, RewardSource.STREAK_DAY, streak_source_id)
+            award(db, user, RewardSource.STREAK_DAY, streak_id)
     else:
-        revoke(db, user, RewardSource.HABIT_COMPLETE, str(log.id))
-        revoke(db, user, RewardSource.STREAK_DAY, streak_source_id)
+        _revoke_period(db, user, user_habit, log.date, log.id)
     return log, rewards
 
 
@@ -261,27 +352,39 @@ def list_habit_logs(
 
 
 def delete_habit_log(db: Session, user: User, log_id: UUID) -> None:
+    template_id = (
+        db.query(HabitLogging.template_id)
+        .filter(HabitLogging.id == log_id, HabitLogging.user_id == user.id)
+        .scalar()
+    )
+    if not template_id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Log not found")
+    user_habit = lock_user_habit(db, user.id, template_id)
     log = (
         db.query(HabitLogging)
         .filter(HabitLogging.id == log_id, HabitLogging.user_id == user.id)
+        .with_for_update()
+        .populate_existing()
         .first()
     )
     if not log:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Log not found")
-    user_habit = get_user_habit(db, user.id, log.template_id)
-    db.refresh(user_habit, with_for_update=True)
-    revoke(db, user, RewardSource.HABIT_COMPLETE, str(log.id))
-    revoke(db, user, RewardSource.STREAK_DAY, f"{log.template_id}:{log.date.isoformat()}")
+    log_date = log.date
     db.delete(log)
     db.flush()
+    if not _sync_period(db, user_habit, log_date):
+        _revoke_period(db, user, user_habit, log_date, log_id)
     recompute_streak(db, user_habit, local_today(user.timezone))
     db.commit()
 
 
 def search_templates(
-    db: Session, category_id: UUID | None = None, search_query: str | None = None
+    db: Session,
+    user_id: UUID,
+    category_id: UUID | None = None,
+    search_query: str | None = None,
 ) -> RowReturningQuery:
-    query = build_template_query(db)
+    query = visible_templates(db, user_id)
 
     if category_id:
         query = query.filter(HabitTemplate.category_id == category_id)
@@ -295,8 +398,8 @@ def search_templates(
     return query.order_by(HabitTemplate.name)
 
 
-def get_template_or_404(db: Session, template_id: UUID):
-    template = build_template_query(db).filter(HabitTemplate.id == template_id).first()
+def get_template_or_404(db: Session, template_id: UUID, user_id: UUID):
+    template = visible_templates(db, user_id).filter(HabitTemplate.id == template_id).first()
     if not template:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Habit template not found")
     return template
@@ -328,11 +431,11 @@ def create_template(
     return template
 
 
-def take_template(db: Session, user_id: UUID, request: TakeHabitRequest) -> str:
+def take_template(db: Session, user_id: UUID, request: TakeHabitRequest) -> None:
     if not db.query(HabitTemplate.id).filter(HabitTemplate.id == request.template_id).first():
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Habit template not found")
 
-    statement = (
+    db.execute(
         insert(UserHabit)
         .values(
             user_id=user_id,
@@ -351,11 +454,16 @@ def take_template(db: Session, user_id: UUID, request: TakeHabitRequest) -> str:
                 "is_active": True,
             },
         )
-        .returning(UserHabit.id)
     )
-    db.execute(statement)
+    user_habit = lock_user_habit(db, user_id, request.template_id)
+    refresh_log_statuses(db, user_habit)
+    timezone = db.query(User.timezone).filter(User.id == user_id).scalar()
+    recompute_streak(db, user_habit, local_today(timezone))
     db.commit()
-    return "ok"
+
+
+def list_units(db: Session) -> list[Unit]:
+    return db.query(Unit).order_by(Unit.name).all()
 
 
 def remove_user_habit(db: Session, user: User, template_id: UUID) -> None:
@@ -379,9 +487,24 @@ def remove_user_habit(db: Session, user: User, template_id: UUID) -> None:
         .with_for_update()
         .all()
     )
+    log_ids = [str(log.id) for log in logs]
+    events = (
+        db.query(RewardEvent.source_type, RewardEvent.source_id)
+        .filter(
+            RewardEvent.user_id == user.id,
+            RewardEvent.source_type.in_(
+                [RewardSource.HABIT_COMPLETE.value, RewardSource.STREAK_DAY.value]
+            ),
+            or_(
+                RewardEvent.source_id.in_(log_ids),
+                RewardEvent.source_id.startswith(f"{template_id}:"),
+            ),
+        )
+        .all()
+    )
+    for source_type, source_id in events:
+        revoke(db, user, RewardSource(source_type), source_id)
     for log in logs:
-        revoke(db, user, RewardSource.HABIT_COMPLETE, str(log.id))
-        revoke(db, user, RewardSource.STREAK_DAY, f"{log.template_id}:{log.date.isoformat()}")
         db.delete(log)
 
     db.delete(user_habit)

@@ -28,7 +28,7 @@ def add_bookmark(
         if not visible:
             raise HTTPException(status.HTTP_404_NOT_FOUND, "Post not found")
     else:
-        get_template_or_404(db, target_id)
+        get_template_or_404(db, target_id, user.id)
 
     db.execute(
         insert(Bookmark)

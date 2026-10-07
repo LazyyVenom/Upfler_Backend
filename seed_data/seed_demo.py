@@ -244,6 +244,9 @@ def _ensure_templates(db: Session, creator: User, units: dict[str, Unit]) -> dic
                     unit_id=units[unit].id,
                 ),
             )
+        if not template.is_approved:
+            template.is_approved = True
+            db.commit()
         result[name] = template
     return result
 

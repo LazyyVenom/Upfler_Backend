@@ -1,4 +1,5 @@
-from fastapi import FastAPI, Request, status
+from fastapi import Depends, FastAPI, Request, status
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi_pagination import add_pagination
@@ -6,6 +7,7 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from app.configs.config import settings
 from app.configs.logger_config import logger
+from app.core.request_guards import json_safe, reject_unsafe_input
 from app.routes.v1 import (
     auth,
     avatars,
@@ -34,6 +36,7 @@ from app.routes.v1.social import follows, posts
 app = FastAPI(
     title="UpFler - API",
     version="0.1.0",
+    dependencies=[Depends(reject_unsafe_input)],
 )
 
 app.add_middleware(
@@ -52,12 +55,29 @@ app.add_middleware(
 )
 
 
+@app.exception_handler(RequestValidationError)
+async def validation_exception_handler(request: Request, exc: RequestValidationError):
+    return JSONResponse(
+        status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+        content={"detail": json_safe(exc.errors())},
+    )
+
+
 @app.exception_handler(Exception)
 async def unhandled_exception_handler(request: Request, exc: Exception):
     logger.exception("Unhandled error on %s %s", request.method, request.url.path)
+    headers = {}
+    origin = request.headers.get("origin")
+    if origin and origin in settings.CORS_ORIGINS:
+        headers = {
+            "Access-Control-Allow-Origin": origin,
+            "Access-Control-Allow-Credentials": "true",
+            "Vary": "Origin",
+        }
     return JSONResponse(
         status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
         content={"detail": "Internal server error"},
+        headers=headers,
     )
 
 

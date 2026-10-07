@@ -22,7 +22,7 @@ def test_weekly_xp_ranking(client):
     b = register(client, "lbb")
     complete_tasks(client, a, 3)
     complete_tasks(client, b, 1)
-    body = board(client, a, category="XP", period="WEEK")
+    body = board(client, a, category="XP", period="WEEK", size=100)
     names = [row["username"] for row in body["items"]]
     assert names.index("lba") < names.index("lbb")
     assert body["me"]["score"] == 90
@@ -65,3 +65,8 @@ def test_deleted_users_excluded(client):
 def test_invalid_category_422(client):
     a = register(client, "lbbad")
     assert client.get("/leaderboards?category=COINS", headers=a).status_code == 422
+
+
+def test_huge_page_is_422(client):
+    viewer = register(client, "lbpage")
+    assert client.get("/leaderboards?page=99999999999999999999", headers=viewer).status_code == 422

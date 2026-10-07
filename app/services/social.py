@@ -44,12 +44,20 @@ def is_users_friends(db: Session, user_id: UUID, other_user_id: UUID) -> bool:
     return users_follow_status(db, user_id, other_user_id)["friends"]
 
 
+def display_name():
+    return func.concat_ws(" ", User.first_name, func.nullif(User.last_name, ""))
+
+
+def visible_user_filters():
+    return (User.account_status == AccountStatus.ACTIVE, User.deleted_at.is_(None))
+
+
 def build_followers_query(db: Session, target_user_id: UUID, current_user_id: UUID):
     follow_back = aliased(Follow)
     return (
         db.query(
             User.username.label("username"),
-            func.concat_ws(" ", User.first_name, func.nullif(User.last_name, "")).label("name"),
+            display_name().label("name"),
             func.coalesce(UserAvatar.svg_data, "").label("avatar_url"),
             exists()
             .where(follow_back.follower_id == current_user_id)
@@ -60,8 +68,9 @@ def build_followers_query(db: Session, target_user_id: UUID, current_user_id: UU
         .select_from(Follow)
         .filter(Follow.following_id == target_user_id)
         .join(User, User.id == Follow.follower_id)
-        .filter(User.account_status == AccountStatus.ACTIVE, User.deleted_at.is_(None))
         .outerjoin(UserAvatar, User.id == UserAvatar.user_id)
+        .filter(*visible_user_filters())
+        .order_by(Follow.created_at.desc(), Follow.id)
     )
 
 
@@ -70,7 +79,7 @@ def build_following_query(db: Session, target_user_id: UUID, current_user_id: UU
     return (
         db.query(
             User.username.label("username"),
-            func.concat_ws(" ", User.first_name, func.nullif(User.last_name, "")).label("name"),
+            display_name().label("name"),
             func.coalesce(UserAvatar.svg_data, "").label("avatar_url"),
             literal(True).label("you_follow"),
             exists()
@@ -81,21 +90,19 @@ def build_following_query(db: Session, target_user_id: UUID, current_user_id: UU
         .select_from(Follow)
         .filter(Follow.follower_id == target_user_id)
         .join(User, User.id == Follow.following_id)
-        .filter(User.account_status == AccountStatus.ACTIVE, User.deleted_at.is_(None))
         .outerjoin(UserAvatar, User.id == UserAvatar.user_id)
+        .filter(*visible_user_filters())
+        .order_by(Follow.created_at.desc(), Follow.id)
     )
 
 
 def build_suggested_users_query(db: Session, current_user_id: UUID):
-    followed_subquery = (
-        db.query(Follow.following_id)
-        .filter(Follow.follower_id == current_user_id)
-    )
+    followed_subquery = db.query(Follow.following_id).filter(Follow.follower_id == current_user_id)
 
     return (
         db.query(
             User.username.label("username"),
-            func.concat_ws(" ", User.first_name, func.nullif(User.last_name, "")).label("name"),
+            display_name().label("name"),
             func.coalesce(UserAvatar.svg_data, "").label("avatar_url"),
             User.bio.label("bio"),
             User.xp_points.label("xp_points"),
@@ -104,17 +111,15 @@ def build_suggested_users_query(db: Session, current_user_id: UUID):
         .outerjoin(UserAvatar, User.id == UserAvatar.user_id)
         .filter(
             User.id != current_user_id,
-            User.account_status == AccountStatus.ACTIVE,
+            *visible_user_filters(),
             ~User.id.in_(followed_subquery),
         )
-        .order_by(User.xp_points.desc(), User.created_at.desc())
+        .order_by(User.xp_points.desc(), User.created_at.desc(), User.id)
     )
 
 
 def follow_user(db: Session, follower: User, username: str) -> None:
-    target = (
-        db.query(User).filter(User.username == username).first()
-    )
+    target = db.query(User).filter(User.username == username).first()
     if not target:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "User Not Found")
 

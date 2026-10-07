@@ -20,7 +20,7 @@ from app.models.rewards import RewardSource
 from app.models.tasks import Task
 from app.models.units import Unit
 from app.models.user_interests import UserInterest
-from app.models.users import User
+from app.models.users import AccountStatus, User
 from app.schemas.social.posts import (
     AuthorInfo,
     FeedListResponse,
@@ -63,7 +63,11 @@ def _reaction_state(
         return counts, mine
     rows = (
         db.query(PostReaction.post_id, PostReaction.reaction_type, func.count())
-        .filter(PostReaction.post_id.in_(post_ids))
+        .join(User, User.id == PostReaction.user_id)
+        .filter(
+            PostReaction.post_id.in_(post_ids),
+            User.account_status == AccountStatus.ACTIVE,
+        )
         .group_by(PostReaction.post_id, PostReaction.reaction_type)
         .all()
     )

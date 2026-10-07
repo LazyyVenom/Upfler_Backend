@@ -15,7 +15,6 @@ from seed_data.categories import seed_categories
 from seed_data.collectible_cards import PET_CARDS, USER_SKIN_CARDS
 from seed_data.levels import seed_levels
 from seed_data.pet_species import PET_SPECIES
-from seed_data.seed_social import seed_social_data
 from seed_data.tracker_units import default_tracker_units
 
 DEFAULT_ICON_NAME = "default"
@@ -179,10 +178,6 @@ def run() -> None:
             categories_added,
             avatar_assets_added,
         )
-        print(
-            f"levels added: {levels_added}, categories added: {categories_added}, avatar assets added: {avatar_assets_added}"
-        )
-        seed_social_data()
     finally:
         db.close()
 
