@@ -3,19 +3,16 @@ from uuid import UUID
 from sqlalchemy import and_, exists, or_
 from sqlalchemy.orm import aliased
 
+from app.models.enums import PublishingType
 from app.models.follows import Follow
 from app.models.posts import Post
-from app.models.users import AccountStatus, User
-from app.schemas.common_enums import PublishingType
+from app.models.users import User
+from app.services.visibility import active_user_clause
 
 
 def active_author_clause():
     author = aliased(User)
-    return exists().where(
-        author.id == Post.user_id,
-        author.deleted_at.is_(None),
-        author.account_status == AccountStatus.ACTIVE,
-    )
+    return exists().where(author.id == Post.user_id, active_user_clause(author))
 
 
 def mutual_follow_clause(viewer_id: UUID):

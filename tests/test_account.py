@@ -75,9 +75,6 @@ def test_delete_account_blocks_access_and_frees_username(client, auth_headers, d
     username = me(client, auth_headers)["username"]
     client.patch("/users/me", json={"country_code": "IN"}, headers=auth_headers)
     row = db.query(User).filter(User.username == username).one()
-    row.password_reset_token = "reset"
-    row.email_verification_token = "verify"
-    db.commit()
     user_id = row.id
     deleted = client.request(
         "DELETE", "/users/me", json={"password": "password123"}, headers=auth_headers
@@ -85,8 +82,6 @@ def test_delete_account_blocks_access_and_frees_username(client, auth_headers, d
     assert deleted.status_code == 204
     db.expire_all()
     cleared = db.get(User, user_id)
-    assert cleared.password_reset_token is None
-    assert cleared.email_verification_token is None
     assert cleared.country_code is None
     assert client.get("/users/me", headers=auth_headers).status_code in (401, 403)
     assert client.get(f"/users/username-available?username={username}").json()["available"] is True

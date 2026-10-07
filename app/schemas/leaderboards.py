@@ -25,7 +25,7 @@ class LeaderboardRow(BaseModel):
     rank: int
     username: str
     name: str
-    avatar_url: str
+    avatar_url: str | None = None
     level: int
     score: int
 

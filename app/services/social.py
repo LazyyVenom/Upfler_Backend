@@ -1,15 +1,16 @@
 from uuid import UUID
 
 from fastapi import HTTPException, status
-from sqlalchemy import and_, exists, func, literal, or_
+from sqlalchemy import and_, exists, func, or_
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session, aliased
 
 from app.models.avatars import UserAvatar
 from app.models.follows import Follow
 from app.models.notifications import NotificationType
-from app.models.users import AccountStatus, User
+from app.models.users import User
 from app.services.notifications import notify
+from app.services.visibility import active_user_clause, is_active_user
 
 
 def users_follow_status(db: Session, user_id: UUID, other_user_id: UUID) -> dict:
@@ -48,50 +49,49 @@ def display_name():
     return func.concat_ws(" ", User.first_name, func.nullif(User.last_name, ""))
 
 
-def visible_user_filters():
-    return (User.account_status == AccountStatus.ACTIVE, User.deleted_at.is_(None))
+def viewer_relationship(viewer_id: UUID):
+    outgoing = aliased(Follow)
+    incoming = aliased(Follow)
+    return (
+        exists()
+        .where(outgoing.follower_id == viewer_id, outgoing.following_id == User.id)
+        .label("you_follow"),
+        exists()
+        .where(incoming.follower_id == User.id, incoming.following_id == viewer_id)
+        .label("follows_you"),
+    )
 
 
 def build_followers_query(db: Session, target_user_id: UUID, current_user_id: UUID):
-    follow_back = aliased(Follow)
     return (
         db.query(
             User.username.label("username"),
             display_name().label("name"),
-            func.coalesce(UserAvatar.svg_data, "").label("avatar_url"),
-            exists()
-            .where(follow_back.follower_id == current_user_id)
-            .where(follow_back.following_id == User.id)
-            .label("you_follow"),
-            literal(True).label("follows_you"),
+            UserAvatar.svg_data.label("avatar_url"),
+            *viewer_relationship(current_user_id),
         )
         .select_from(Follow)
         .filter(Follow.following_id == target_user_id)
         .join(User, User.id == Follow.follower_id)
         .outerjoin(UserAvatar, User.id == UserAvatar.user_id)
-        .filter(*visible_user_filters())
+        .filter(active_user_clause())
         .order_by(Follow.created_at.desc(), Follow.id)
     )
 
 
 def build_following_query(db: Session, target_user_id: UUID, current_user_id: UUID):
-    follow_back = aliased(Follow)
     return (
         db.query(
             User.username.label("username"),
             display_name().label("name"),
-            func.coalesce(UserAvatar.svg_data, "").label("avatar_url"),
-            literal(True).label("you_follow"),
-            exists()
-            .where(follow_back.follower_id == User.id)
-            .where(follow_back.following_id == current_user_id)
-            .label("follows_you"),
+            UserAvatar.svg_data.label("avatar_url"),
+            *viewer_relationship(current_user_id),
         )
         .select_from(Follow)
         .filter(Follow.follower_id == target_user_id)
         .join(User, User.id == Follow.following_id)
         .outerjoin(UserAvatar, User.id == UserAvatar.user_id)
-        .filter(*visible_user_filters())
+        .filter(active_user_clause())
         .order_by(Follow.created_at.desc(), Follow.id)
     )
 
@@ -103,7 +103,7 @@ def build_suggested_users_query(db: Session, current_user_id: UUID):
         db.query(
             User.username.label("username"),
             display_name().label("name"),
-            func.coalesce(UserAvatar.svg_data, "").label("avatar_url"),
+            UserAvatar.svg_data.label("avatar_url"),
             User.bio.label("bio"),
             User.xp_points.label("xp_points"),
         )
@@ -111,7 +111,7 @@ def build_suggested_users_query(db: Session, current_user_id: UUID):
         .outerjoin(UserAvatar, User.id == UserAvatar.user_id)
         .filter(
             User.id != current_user_id,
-            *visible_user_filters(),
+            active_user_clause(),
             ~User.id.in_(followed_subquery),
         )
         .order_by(User.xp_points.desc(), User.created_at.desc(), User.id)
@@ -123,7 +123,7 @@ def follow_user(db: Session, follower: User, username: str) -> None:
     if not target:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "User Not Found")
 
-    if target.account_status != AccountStatus.ACTIVE:
+    if not is_active_user(target):
         raise HTTPException(status.HTTP_410_GONE, "User Inactive")
 
     if follower.id == target.id:

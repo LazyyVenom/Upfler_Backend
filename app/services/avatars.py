@@ -9,13 +9,14 @@ from sqlalchemy.orm import Session
 from app.models.avatars import AssetTier, AvatarAsset, UserAvatar
 from app.models.habits.user_habits import UserHabit
 from app.models.treasure import CollectibleCard, UserCard
-from app.models.users import AccountStatus, AccountType, User
+from app.models.users import AccountType, User
 from app.schemas.avatars import (
     AvatarAssetResponse,
     AvatarManifestResponse,
     AvatarSaveRequest,
     UserAvatarResponse,
 )
+from app.services.visibility import active_user_clause
 from app.services.xp import get_xp_status
 
 
@@ -184,8 +185,7 @@ def get_public_avatar(db: Session, username: str) -> UserAvatar:
         .join(User, User.id == UserAvatar.user_id)
         .filter(
             User.username == username,
-            User.deleted_at.is_(None),
-            User.account_status == AccountStatus.ACTIVE,
+            active_user_clause(),
         )
         .first()
     )

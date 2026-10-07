@@ -11,12 +11,13 @@ from app.models.learnings import Learning
 from app.models.levels import Level
 from app.models.rewards import RewardEvent
 from app.models.tasks import Task
-from app.models.users import AccountStatus, User
+from app.models.users import User
 from app.schemas.leaderboards import (
     LeaderboardCategory,
     LeaderboardPeriod,
     LeaderboardScope,
 )
+from app.services.visibility import active_user_clause
 from app.utils.dates import local_today, resolve_zone
 
 STREAK_FRESHNESS_DAYS = 31
@@ -101,8 +102,7 @@ def get_leaderboard(
         )
         .join(scores, scores.c.user_id == User.id)
         .where(
-            User.account_status == AccountStatus.ACTIVE,
-            User.deleted_at.is_(None),
+            active_user_clause(),
             scores.c.score > 0,
         )
     )
@@ -113,7 +113,7 @@ def get_leaderboard(
 
     total = db.execute(select(func.count()).select_from(ranked)).scalar_one()
     rows = db.execute(
-        select(ranked, func.coalesce(UserAvatar.svg_data, "").label("avatar_url"))
+        select(ranked, UserAvatar.svg_data.label("avatar_url"))
         .outerjoin(UserAvatar, UserAvatar.user_id == ranked.c.user_id)
         .order_by(ranked.c.rank, ranked.c.username)
         .offset((page - 1) * size)

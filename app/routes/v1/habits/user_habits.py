@@ -6,15 +6,13 @@ from sqlalchemy.orm import Session
 from app.core.dependencies import get_current_user
 from app.db.database import get_db
 from app.models.users import User
-from app.schemas.habits import HabitProgress, TakeHabitRequest, UnitResponse
+from app.schemas.habits import HabitProgress, HabitUnitResponse, TakeHabitRequest
 from app.services.habits import (
-    get_user_habit_progress,
+    list_habit_progress,
     list_units,
     remove_user_habit,
     take_template,
 )
-from app.services.streaks import effective_streak
-from app.utils.dates import local_today
 
 router = APIRouter(prefix="/habits", tags=["Habits"])
 
@@ -23,19 +21,10 @@ router = APIRouter(prefix="/habits", tags=["Habits"])
 def get_my_habits(
     db: Session = Depends(get_db), user: User = Depends(get_current_user)
 ):
-    today = local_today(user.timezone)
-    return [
-        {
-            **row._asdict(),
-            "streak": effective_streak(
-                row.streak, row.last_completed_period, today, row.target_type
-            ),
-        }
-        for row in get_user_habit_progress(db, user).all()
-    ]
+    return list_habit_progress(db, user)
 
 
-@router.get("/units", response_model=list[UnitResponse])
+@router.get("/units", response_model=list[HabitUnitResponse])
 def get_habit_units(
     db: Session = Depends(get_db), user: User = Depends(get_current_user)
 ):

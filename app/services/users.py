@@ -9,6 +9,7 @@ from app.models.avatars import UserAvatar
 from app.models.social_profiles import SocialProfile
 from app.models.users import AccountStatus, User
 from app.schemas.users import UserPatch
+from app.services.visibility import active_user_clause
 from app.utils.username import (
     USERNAME_MIN_LENGTH,
     generate_username,
@@ -19,7 +20,7 @@ from app.utils.username import (
 
 def serialize_user(db: Session, user: User) -> dict:
     avatar = user.user_avatar
-    avatar_url = avatar.svg_data if avatar and avatar.svg_data else ""
+    avatar_url = avatar.svg_data if avatar and avatar.svg_data else None
 
     profiles = (
         db.query(SocialProfile)
@@ -52,8 +53,7 @@ def get_user_by_username(db: Session, username: str) -> User:
         db.query(User)
         .filter(
             User.username == username,
-            User.account_status == AccountStatus.ACTIVE,
-            User.deleted_at.is_(None),
+            active_user_clause(),
         )
         .first()
     )
@@ -95,13 +95,10 @@ def search_users(db: Session, query: str | None) -> Query:
             User.username,
             User.first_name,
             User.last_name,
-            func.coalesce(UserAvatar.svg_data, "").label("avatar_url"),
+            UserAvatar.svg_data.label("avatar_url"),
         )
         .outerjoin(UserAvatar, User.id == UserAvatar.user_id)
-        .filter(
-            User.account_status == AccountStatus.ACTIVE,
-            User.deleted_at.is_(None),
-        )
+        .filter(active_user_clause())
     )
 
     if query:

@@ -11,20 +11,26 @@ from app.models.follows import Follow
 from app.models.posts import Post
 from app.models.social_profiles import SocialProfile
 from app.models.users import AccountStatus, User
-from app.schemas.account import SocialProfileItem
+from app.schemas.account import SocialProfileItem, SocialProfileResponse
+
+
+def _lock_user(db: Session, user: User) -> None:
+    db.refresh(user, with_for_update=True)
 
 
 def replace_social_profiles(
     db: Session, user: User, items: list[SocialProfileItem]
-) -> list[SocialProfile]:
-    db.query(User.id).filter(User.id == user.id).with_for_update().first()
+) -> list[SocialProfileResponse]:
+    _lock_user(db, user)
     db.query(SocialProfile).filter(SocialProfile.user_id == user.id).delete()
     rows = [
         SocialProfile(user_id=user.id, platform=item.platform, url=str(item.url)) for item in items
     ]
     db.add_all(rows)
+    db.flush()
+    response = [SocialProfileResponse.model_validate(row) for row in rows]
     db.commit()
-    return rows
+    return response
 
 
 def _require_password(user: User, password: str | None) -> None:
@@ -33,6 +39,7 @@ def _require_password(user: User, password: str | None) -> None:
 
 
 def change_password(db: Session, user: User, current: str | None, new: str) -> None:
+    _lock_user(db, user)
     _require_password(user, current)
     user.password_hash = hash_password(new)
     user.token_version = (user.token_version or 0) + 1
@@ -50,8 +57,6 @@ def delete_account(db: Session, user: User, password: str | None) -> None:
     user.last_name = None
     user.bio = None
     user.password_hash = None
-    user.password_reset_token = None
-    user.email_verification_token = None
     user.country_code = None
     db.query(SocialProfile).filter(SocialProfile.user_id == user.id).delete()
     db.query(Follow).filter(

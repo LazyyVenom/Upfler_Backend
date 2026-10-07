@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.orm.query import RowReturningQuery
 
 from app.models.categories import Category
+from app.models.enums import PublishingType, TargetType
 from app.models.habits.habit_log_requests import HabitLogRequest
 from app.models.habits.habit_loggings import HabitLogging, Status
 from app.models.habits.habit_templates import HabitTemplate
@@ -17,7 +18,6 @@ from app.models.icons import Icon
 from app.models.rewards import RewardEvent, RewardSource
 from app.models.units import Unit
 from app.models.users import User
-from app.schemas.common_enums import PublishingType, TargetType
 from app.schemas.habits import (
     HabitLogPostRequest,
     HabitTemplatePostRequest,
@@ -26,7 +26,7 @@ from app.schemas.habits import (
 )
 from app.schemas.rewards import RewardSummary
 from app.services.rewards import award, revoke
-from app.services.streaks import next_period, period_start, recompute_streak
+from app.services.streaks import effective_streak, next_period, period_start, recompute_streak
 from app.utils.dates import local_today
 
 MAX_BACKFILL_DAYS = 30
@@ -109,6 +109,19 @@ def get_user_habit_progress(db: Session, user: User) -> RowReturningQuery:
     return query
 
 
+def adjust_streaks(items: list[dict], today: date) -> None:
+    for item in items:
+        item["streak"] = effective_streak(
+            item["streak"], item["last_completed_period"], today, item["target_type"]
+        )
+
+
+def list_habit_progress(db: Session, user: User) -> list[dict]:
+    items = [row._asdict() for row in get_user_habit_progress(db, user).all()]
+    adjust_streaks(items, local_today(user.timezone))
+    return items
+
+
 def build_template_query(db: Session) -> RowReturningQuery:
     return (
         db.query(
@@ -132,8 +145,13 @@ def visible_templates(db: Session, user_id: UUID) -> RowReturningQuery:
     )
 
 
-def get_user_habit_templates(db: Session, user_id: UUID) -> RowReturningQuery:
-    return build_template_query(db).filter(HabitTemplate.creator_id == user_id)
+def get_user_habit_templates(
+    db: Session, user_id: UUID, approved_only: bool = False
+) -> RowReturningQuery:
+    query = build_template_query(db).filter(HabitTemplate.creator_id == user_id)
+    if approved_only:
+        query = query.filter(HabitTemplate.is_approved.is_(True))
+    return query.order_by(HabitTemplate.name, HabitTemplate.id)
 
 
 def get_user_habit(db: Session, user_id: UUID, template_id: UUID) -> UserHabit:
@@ -262,7 +280,7 @@ def _existing_request_log(
     )
 
 
-def _apply_log(
+def apply_log(
     db: Session, user: User, request: HabitLogPostRequest
 ) -> tuple[HabitLogging, RewardSummary | None]:
     user_habit = lock_user_habit(db, user.id, request.template_id)
@@ -328,7 +346,7 @@ def log_habit(
             status.HTTP_422_UNPROCESSABLE_CONTENT,
             f"Log date cannot be more than {MAX_BACKFILL_DAYS} days ago",
         )
-    log, rewards = _apply_log(db, user, request)
+    log, rewards = apply_log(db, user, request)
     db.commit()
     db.refresh(log)
     return log, rewards
@@ -432,9 +450,7 @@ def create_template(
 
 
 def take_template(db: Session, user_id: UUID, request: TakeHabitRequest) -> None:
-    if not db.query(HabitTemplate.id).filter(HabitTemplate.id == request.template_id).first():
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Habit template not found")
-
+    get_template_or_404(db, request.template_id, user_id)
     db.execute(
         insert(UserHabit)
         .values(
