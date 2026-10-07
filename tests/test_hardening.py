@@ -138,3 +138,48 @@ def test_focus_session_ending_too_long_ago_is_422(client, auth_headers):
 def test_focus_session_with_inflated_duration_is_422(client, auth_headers):
     body = focus_body(now(), seconds=600, duration=3600)
     assert client.post("/focus/sessions", json=body, headers=auth_headers).status_code == 422
+
+
+def test_pet_xp_revoke_hits_the_pet_that_received_it(client, auth_headers, db):
+    from sqlalchemy import text
+
+    from app.db.seed import seed_collectible_cards, seed_pet_species
+    from app.models.rewards import UserWallet
+    from app.models.users import User
+
+    seed_collectible_cards(db)
+    seed_pet_species(db)
+    first = client.get("/pets/me", headers=auth_headers).json()["pets"][0]
+    user = db.query(User).order_by(User.created_at.desc()).first()
+    db.query(UserWallet).filter(UserWallet.user_id == user.id).update({"treats": 3})
+    db.commit()
+    second = client.post(
+        "/pets", json={"species_id": "kitty", "method": "TREATS"}, headers=auth_headers
+    ).json()
+    task_id = make_task(client, auth_headers)
+    complete_task(client, auth_headers, task_id)
+    client.post(f"/pets/{second['id']}/primary", headers=auth_headers)
+    db.execute(
+        text("UPDATE user_pets SET xp = 40, wisdom_points = 2 WHERE id = :id"),
+        {"id": second["id"]},
+    )
+    db.commit()
+    client.patch(f"/tasks/{task_id}", json={"completed": False}, headers=auth_headers)
+    pets = {p["id"]: p for p in client.get("/pets/me", headers=auth_headers).json()["pets"]}
+    assert (pets[first["id"]]["xp"], pets[first["id"]]["wisdom_points"]) == (0, 0)
+    assert (pets[second["id"]]["xp"], pets[second["id"]]["wisdom_points"]) == (40, 2)
+    assert pets[first["id"]]["level"] == 1
+
+
+def test_negative_pet_xp_drops_levels():
+    from app.models.pets import UserPet
+    from app.services.pets import apply_pet_xp
+
+    pet = UserPet(level=1, xp=90)
+    apply_pet_xp(pet, 25)
+    assert (pet.level, pet.xp) == (2, 15)
+    apply_pet_xp(pet, -25)
+    assert (pet.level, pet.xp) == (1, 90)
+    pet = UserPet(level=3, xp=10)
+    apply_pet_xp(pet, -500)
+    assert (pet.level, pet.xp) == (1, 0)

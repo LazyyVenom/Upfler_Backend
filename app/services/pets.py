@@ -1,5 +1,6 @@
 import random
 from datetime import UTC, datetime, timedelta
+from uuid import UUID
 
 from fastapi import HTTPException, status
 from sqlalchemy.dialects.postgresql import insert
@@ -46,7 +47,11 @@ def pet_level_threshold(level: int) -> int:
 
 def apply_pet_xp(pet: UserPet, amount: int) -> bool:
     if amount < 0:
-        pet.xp = max(pet.xp + amount, 0)
+        total = pet.xp + amount
+        while total < 0 and pet.level > 1:
+            pet.level -= 1
+            total += pet_level_threshold(pet.level)
+        pet.xp = max(total, 0)
         return False
     pet.xp += amount
     leveled_up = False
@@ -103,19 +108,39 @@ def _primary_pet(db: Session, user_id) -> UserPet | None:
     )
 
 
-def apply_reward_to_primary_pet(
-    db: Session, user: User, source: RewardSource, bundle: RewardBundle, sign: int
-) -> None:
-    if not bundle.pet_xp:
-        return
-    pet = _primary_pet(db, user.id)
-    if not pet:
-        return
-    apply_pet_xp(pet, sign * bundle.pet_xp)
+def _apply_reward(pet: UserPet, source: RewardSource, pet_xp: int, sign: int) -> None:
+    apply_pet_xp(pet, sign * pet_xp)
     if source == RewardSource.TASK_COMPLETE:
         pet.wisdom_points = max(pet.wisdom_points + sign, 0)
     elif source in (RewardSource.HABIT_COMPLETE, RewardSource.FOCUS_SESSION):
         pet.spirit_points = max(pet.spirit_points + sign, 0)
+
+
+def apply_reward_to_primary_pet(
+    db: Session, user: User, source: RewardSource, bundle: RewardBundle, sign: int
+) -> UUID | None:
+    if not bundle.pet_xp:
+        return None
+    pet = _primary_pet(db, user.id)
+    if not pet:
+        return None
+    _apply_reward(pet, source, bundle.pet_xp, sign)
+    return pet.id
+
+
+def revoke_pet_reward(
+    db: Session, user: User, source: RewardSource, pet_id: UUID | None, pet_xp: int
+) -> None:
+    if not pet_xp or pet_id is None:
+        return
+    pet = (
+        db.query(UserPet)
+        .filter(UserPet.id == pet_id, UserPet.user_id == user.id)
+        .with_for_update()
+        .first()
+    )
+    if pet:
+        _apply_reward(pet, source, pet_xp, -1)
 
 
 def _unlocked(db: Session, user: User, species: PetSpecies) -> bool:
