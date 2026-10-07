@@ -27,8 +27,23 @@ def test_stats_include_status_per_day(client, auth_headers, habit):
     assert body["target_value"] == 5.0
 
 
-def test_streak_not_truncated_by_month_range(client, auth_headers, habit):
-    for days_ago in range(0, 40):
+def test_streak_not_truncated_by_month_range(client, auth_headers, habit, db):
+    from app.models.habits.habit_loggings import HabitLogging, Status
+    from app.models.users import User
+
+    user = db.query(User).order_by(User.created_at.desc()).first()
+    db.add_all(
+        HabitLogging(
+            user_id=user.id,
+            template_id=habit,
+            value=5.0,
+            date=utc_today() - datetime.timedelta(days=days_ago),
+            status=Status.COMPLETE,
+        )
+        for days_ago in range(31, 40)
+    )
+    db.commit()
+    for days_ago in range(30, -1, -1):
         log(client, auth_headers, habit, 5.0, days_ago)
     today = utc_today()
     body = client.get(

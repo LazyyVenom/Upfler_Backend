@@ -42,6 +42,7 @@ class RewardEvent(Base):
     treats = Column(Integer, nullable=False, default=0, server_default="0")
     pet_xp = Column(Integer, nullable=False, default=0, server_default="0")
     chest_tier = Column(String(16), nullable=True)
+    pet_id = Column(ForeignKey("user_pets.id", ondelete="SET NULL"), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=text("now()"), nullable=False)
 
     __table_args__ = (

@@ -36,7 +36,10 @@ def create_task(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
-    return tasks_service.create_task(db, user.id, request)
+    task, rewards = tasks_service.create_task(db, user, request)
+    response = TaskResponse.model_validate(task, from_attributes=True)
+    response.rewards = rewards
+    return response
 
 
 @router.patch("/{task_id}", response_model=TaskResponse)
