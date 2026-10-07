@@ -16,11 +16,12 @@ from app.schemas.pets import (
     PetsMeResponse,
     PetSpeciesResponse,
 )
+from app.services.avatars import get_unlocked_card_ids
 from app.services.reward_effects import apply_pet_xp, primary_pet
 from app.services.reward_rules import RewardBundle
 from app.services.rewards import award, get_wallet, spend_treats
 from app.services.treasure import has_card_unlock
-from app.utils.dates import local_today
+from app.utils.dates import utc_today
 
 STARTER_SPECIES_ID = "fox"
 STARTER_NICKNAME = "Kitsune"
@@ -38,6 +39,7 @@ INTERACT_TREAT_CHANCE = 0.25
 VISIT_XP = 15
 VISIT_BOND = 5
 MAX_VITALITY = 100
+VITALITY_DECAY_PER_HOUR = 2
 _system_rng = random.SystemRandom()
 
 
@@ -78,14 +80,23 @@ def ensure_starter_pet(db: Session, user: User) -> None:
     db.flush()
 
 
-def _unlocked(db: Session, user: User, species: PetSpecies) -> bool:
-    if species.starter_available:
-        return True
-    return bool(species.unlock_card_id) and has_card_unlock(db, user.id, species.unlock_card_id)
+def current_vitality(pet: UserPet, now: datetime | None = None) -> int:
+    since = pet.last_fed_at or pet.unlocked_at
+    if since is None:
+        return pet.vitality
+    elapsed_hours = int(max(((now or datetime.now(UTC)) - since).total_seconds(), 0) // 3600)
+    return max(pet.vitality - elapsed_hours * VITALITY_DECAY_PER_HOUR, 0)
+
+
+def pet_response(pet: UserPet) -> PetResponse:
+    response = PetResponse.model_validate(pet)
+    response.vitality = current_vitality(pet)
+    return response
 
 
 def list_species(db: Session, user: User) -> list[PetSpeciesResponse]:
     rows = db.query(PetSpecies).order_by(PetSpecies.sort_order, PetSpecies.id).all()
+    unlocked_cards = get_unlocked_card_ids(db, user)
     return [
         PetSpeciesResponse(
             id=row.id,
@@ -95,7 +106,8 @@ def list_species(db: Session, user: User) -> list[PetSpeciesResponse]:
             perk=row.perk,
             starter_available=row.starter_available,
             unlock_card_id=row.unlock_card_id,
-            is_unlocked=_unlocked(db, user, row),
+            is_unlocked=row.starter_available
+            or (bool(row.unlock_card_id) and row.unlock_card_id in unlocked_cards),
         )
         for row in rows
     ]
@@ -108,13 +120,13 @@ def get_me(db: Session, user: User) -> PetsMeResponse:
         db.query(PetDailyVisit.user_id)
         .filter(
             PetDailyVisit.user_id == user.id,
-            PetDailyVisit.visit_date == local_today(user.timezone),
+            PetDailyVisit.visit_date == utc_today(),
         )
         .first()
         is not None
     )
     response = PetsMeResponse(
-        pets=[PetResponse.model_validate(p) for p in _list_pets(db, user.id)],
+        pets=[pet_response(p) for p in _list_pets(db, user.id)],
         treats=treats,
         visited_today=visited,
     )
@@ -122,7 +134,7 @@ def get_me(db: Session, user: User) -> PetsMeResponse:
     return response
 
 
-def adopt(db: Session, user: User, payload: AdoptRequest) -> UserPet:
+def adopt(db: Session, user: User, payload: AdoptRequest) -> PetResponse:
     ensure_starter_pet(db, user)
     species = db.get(PetSpecies, payload.species_id)
     if not species:
@@ -157,13 +169,13 @@ def adopt(db: Session, user: User, payload: AdoptRequest) -> UserPet:
     return _committed(db, pet)
 
 
-def rename(db: Session, user: User, pet_id, nickname: str) -> UserPet:
+def rename(db: Session, user: User, pet_id, nickname: str) -> PetResponse:
     pet = _get_pet(db, user.id, pet_id)
     pet.nickname = nickname
     return _committed(db, pet)
 
 
-def set_primary(db: Session, user: User, pet_id) -> UserPet:
+def set_primary(db: Session, user: User, pet_id) -> PetResponse:
     pets = (
         db.query(UserPet)
         .filter(UserPet.user_id == user.id)
@@ -183,16 +195,16 @@ def set_primary(db: Session, user: User, pet_id) -> UserPet:
     return _committed(db, pet)
 
 
-def _committed(db: Session, pet: UserPet) -> UserPet:
+def _committed(db: Session, pet: UserPet) -> PetResponse:
     db.commit()
     db.refresh(pet)
-    return pet
+    return pet_response(pet)
 
 
 def _action(db: Session, user: User, pet: UserPet, rewarded: bool, leveled_up: bool):
     db.flush()
     response = PetActionResponse(
-        pet=PetResponse.model_validate(pet),
+        pet=pet_response(pet),
         treats=get_wallet(db, user.id).treats,
         rewarded=rewarded,
         leveled_up=leveled_up,
@@ -204,13 +216,15 @@ def _action(db: Session, user: User, pet: UserPet, rewarded: bool, leveled_up: b
 def feed(db: Session, user: User, pet_id) -> PetActionResponse:
     get_wallet(db, user.id)
     pet = _get_pet(db, user.id, pet_id)
-    if pet.vitality >= MAX_VITALITY:
+    now = datetime.now(UTC)
+    vitality = current_vitality(pet, now)
+    if vitality >= MAX_VITALITY:
         raise HTTPException(status.HTTP_409_CONFLICT, "Pet is already full")
     spend_treats(db, user.id, FEED_COST)
     leveled_up = apply_pet_xp(pet, FEED_XP)
-    pet.vitality = min(pet.vitality + FEED_VITALITY, MAX_VITALITY)
+    pet.vitality = min(vitality + FEED_VITALITY, MAX_VITALITY)
     pet.bond_points += FEED_BOND
-    pet.last_fed_at = datetime.now(UTC)
+    pet.last_fed_at = now
     db.flush()
     return _action(db, user, pet, True, leveled_up)
 
@@ -237,7 +251,7 @@ def daily_visit(db: Session, user: User) -> PetActionResponse:
     get_wallet(db, user.id)
     inserted = db.execute(
         insert(PetDailyVisit)
-        .values(user_id=user.id, visit_date=local_today(user.timezone))
+        .values(user_id=user.id, visit_date=utc_today())
         .on_conflict_do_nothing()
         .returning(PetDailyVisit.user_id)
     ).scalar_one_or_none()

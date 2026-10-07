@@ -1,5 +1,5 @@
 from dataclasses import replace
-from datetime import datetime, time
+from datetime import UTC, datetime, time
 
 from fastapi import HTTPException, status
 from sqlalchemy import delete, func, update
@@ -17,7 +17,7 @@ from app.services.reward_rules import (
     RewardBundle,
     level_up_chest_tier,
 )
-from app.utils.dates import local_today, resolve_zone
+from app.utils.dates import utc_today
 
 
 def level_for(db: Session, xp: int) -> int:
@@ -45,8 +45,7 @@ def spend_treats(db: Session, user_id, amount: int) -> None:
 
 
 def _xp_earned_today(db: Session, user: User, source: RewardSource) -> int:
-    zone = resolve_zone(user.timezone)
-    start = datetime.combine(local_today(user.timezone), time.min, tzinfo=zone)
+    start = datetime.combine(utc_today(), time.min, tzinfo=UTC)
     return (
         db.query(func.coalesce(func.sum(RewardEvent.xp), 0))
         .filter(
