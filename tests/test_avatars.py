@@ -1,3 +1,6 @@
+import pytest
+
+
 def test_avatar_manifest_unauthenticated(client):
     response = client.get("/avatars/manifest")
     assert response.status_code == 401
@@ -10,26 +13,22 @@ def test_avatar_manifest_authenticated(client, auth_headers):
     assert "items_by_slot" in data
     slots = data["items_by_slot"]
 
-    # Verify key slots exist
     assert "hairStyle" in slots
     assert "headwear" in slots
     assert "glasses" in slots
     assert "facialHair" in slots
     assert "skinTone" in slots
 
-    # Verify free items are unlocked
     trainer_hair = next((item for item in slots["hairStyle"] if item["slug"] == "trainer"), None)
     assert trainer_hair is not None
     assert trainer_hair["is_unlocked"] is True
 
 
 def test_user_avatar_lifecycle(client, auth_headers):
-    # 1. Initial GET /avatars/me should return empty defaults
     res_get_initial = client.get("/avatars/me", headers=auth_headers)
     assert res_get_initial.status_code == 200
     assert res_get_initial.json()["version"] == 1
 
-    # 2. PUT /avatars/me saves the active loadout + SVG
     payload = {
         "loadout": {
             "hairStyle": "trainer",
@@ -48,25 +47,21 @@ def test_user_avatar_lifecycle(client, auth_headers):
     assert save_data["loadout"]["headwear"] == "none"
     assert save_data["version"] >= 1
 
-    # 3. GET /avatars/me returns the saved loadout
     res_get_updated = client.get("/avatars/me", headers=auth_headers)
     assert res_get_updated.status_code == 200
     assert res_get_updated.json()["loadout"]["hairStyle"] == "trainer"
 
-    # 4. Fetch user details to get username
     res_user = client.get("/users/me", headers=auth_headers)
     assert res_user.status_code == 200
     username = res_user.json()["username"]
     assert res_user.json()["avatar_url"] == payload["svg_data"]
 
-    # 5. Public SVG route returns raw SVG with immutable caching
     res_svg = client.get(f"/avatars/{username}.svg")
     assert res_svg.status_code == 200
     assert res_svg.headers["content-type"].startswith("image/svg+xml")
-    assert "max-age=31536000" in res_svg.headers.get("cache-control", "")
+    assert "must-revalidate" in res_svg.headers.get("cache-control", "")
     assert "<svg" in res_svg.text
 
-    # 6. Profile endpoint for other users returns their pixel avatar
     res_profile = client.get(f"/users/profile/{username}", headers=auth_headers)
     assert res_profile.status_code == 200
     assert res_profile.json()["avatar_url"] == payload["svg_data"]
@@ -82,3 +77,112 @@ def test_saving_locked_item_is_rejected(client, auth_headers, db):
         headers=auth_headers,
     )
     assert response.status_code == 403
+
+
+SAFE_SVG = (
+    "data:image/svg+xml;utf8,"
+    "%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22"
+    "%20style%3D%22image-rendering%3Apixelated%3B%22%3E%3Crect%20width%3D%2232%22%20height%3D%2232%22"
+    "%20fill%3D%22%23234e40%22%2F%3E%3C%2Fsvg%3E"
+)
+
+
+def save(client, headers, loadout=None, svg_data=SAFE_SVG):
+    return client.put(
+        "/avatars/me",
+        json={"loadout": loadout if loadout is not None else {"hairStyle": "trainer"}, "svg_data": svg_data},
+        headers=headers,
+    )
+
+
+def test_url_encoded_svg_is_accepted_and_served_decoded(client, auth_headers):
+    assert save(client, auth_headers).status_code == 200
+    username = client.get("/users/me", headers=auth_headers).json()["username"]
+    res = client.get(f"/avatars/{username}.svg")
+    assert res.status_code == 200
+    assert res.text.startswith("<svg")
+    assert "default-src 'none'" in res.headers["content-security-policy"]
+    assert res.headers["x-content-type-options"] == "nosniff"
+    assert "immutable" not in res.headers["cache-control"]
+    assert res.headers["etag"]
+
+
+@pytest.mark.parametrize(
+    "svg",
+    [
+        "data:image/svg+xml,<svg><script>alert(1)</script></svg>",
+        "data:image/svg+xml,<svg onload='alert(1)'/>",
+        "data:image/svg+xml,<svg><foreignObject><div/></foreignObject></svg>",
+        "data:image/svg+xml,<svg><image href='https://evil.example/x.png'/></svg>",
+        "data:image/svg+xml,<svg><use xlink:href='#a' xmlns:xlink='http://www.w3.org/1999/xlink'/></svg>",
+        "data:image/svg+xml,<svg><rect fill='url(https://evil.example/x)'/></svg>",
+        "data:image/svg+xml,<svg><rect style='background:url(https://evil.example/x)'/></svg>",
+        "data:image/svg+xml,<!DOCTYPE svg [<!ENTITY a 'b'>]><svg>&a;</svg>",
+        "data:image/svg+xml,<html/>",
+        "data:image/svg+xml,<svg>",
+        "data:text/html,<svg/>",
+        "<svg/>",
+        "data:image/svg+xml,%3Csvg%3E%3Cscript%3Ealert(1)%3C%2Fscript%3E%3C%2Fsvg%3E",
+        "data:image/svg+xml,<svg>" + "<rect/>" * 20000 + "</svg>",
+    ],
+)
+def test_unsafe_svg_is_rejected(client, auth_headers, svg):
+    assert save(client, auth_headers, svg_data=svg).status_code == 422
+
+
+@pytest.mark.parametrize(
+    "loadout",
+    [
+        {"glassesColor": ["neonCyan"]},
+        {"glassesColor": {"slug": "neonCyan"}},
+        {"glassesColor": 3},
+        {"headwear": "doesNotExist"},
+    ],
+)
+def test_malformed_or_unknown_loadout_is_rejected(client, auth_headers, loadout):
+    assert save(client, auth_headers, loadout=loadout).status_code == 422
+
+
+def test_locked_color_is_rejected(client, auth_headers):
+    assert save(client, auth_headers, loadout={"glassesColor": "neonCyan"}).status_code == 403
+
+
+def test_inactive_asset_is_rejected(client, auth_headers, db):
+    from app.models.avatars import AvatarAsset
+
+    asset = db.query(AvatarAsset).filter_by(slot="mouth", slug="grin").one()
+    asset.is_active = False
+    db.commit()
+    try:
+        assert save(client, auth_headers, loadout={"mouth": "grin"}).status_code == 422
+    finally:
+        asset.is_active = True
+        db.commit()
+
+
+def test_non_catalog_keys_and_frontend_slugs_are_accepted(client, auth_headers):
+    loadout = {
+        "hairStyle": "trainer",
+        "headwearColor": "charcoal",
+        "facialHair": "stubble",
+        "bgColor": "#234e40",
+        "shirtColor": "navy",
+        "displayMode": "framed",
+    }
+    assert save(client, auth_headers, loadout=loadout).status_code == 200
+
+
+def test_resave_increments_version(client, auth_headers):
+    first = save(client, auth_headers).json()["version"]
+    assert save(client, auth_headers).json()["version"] == first + 1
+
+
+def test_suspended_users_avatar_is_not_served(client, auth_headers, db):
+    from app.models.users import AccountStatus, User
+
+    save(client, auth_headers)
+    username = client.get("/users/me", headers=auth_headers).json()["username"]
+    user = db.query(User).filter_by(username=username).one()
+    user.account_status = AccountStatus.SUSPENDED
+    db.commit()
+    assert client.get(f"/avatars/{username}.svg").status_code == 404
