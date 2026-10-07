@@ -58,10 +58,10 @@ def build_habit_stats(
         .all()
     )
 
-    data: dict[date, int] = {}
+    data: dict[date, float] = {}
     completed_dates: set[date] = set()
     for log_date, log_value, log_status in logs:
-        data[log_date] = int(log_value) if log_value is not None else 0
+        data[log_date] = round(float(log_value), 2) if log_value is not None else 0.0
         if log_status == Status.COMPLETE:
             completed_dates.add(log_date)
 

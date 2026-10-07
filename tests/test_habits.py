@@ -122,3 +122,14 @@ def test_taking_unknown_template_is_404(client, auth_headers):
         headers=auth_headers,
     )
     assert response.status_code == 404
+
+
+def test_stats_keep_fractional_values(client, auth_headers, habit):
+    client.post(
+        "/habits/logs",
+        json={"template_id": habit, "value": 0.4, "date": today()},
+        headers=auth_headers,
+    )
+    response = client.get(f"/habits/me/{habit}/stats", headers=auth_headers)
+    assert response.status_code == 200
+    assert response.json()["data"][today()] == 0.4
