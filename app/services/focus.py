@@ -1,7 +1,6 @@
 import re
 from datetime import date, datetime, time, timedelta
 from uuid import UUID
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import HTTPException, status
 from sqlalchemy import func, select
@@ -17,9 +16,9 @@ from app.models.users import User
 from app.schemas.focus import FocusSessionCreate, FocusSettingsUpdate
 from app.schemas.habits import HabitLogPostRequest, LogMode
 from app.schemas.rewards import RewardSummary
-from app.services.habits import _apply_log, get_user_habit
+from app.services.habits import apply_log, get_user_habit
 from app.services.rewards import award, revoke
-from app.utils.dates import local_today, to_local_date
+from app.utils.dates import local_today, resolve_zone, to_local_date
 
 MINUTE_PATTERN = re.compile(r"^(min|mins|minute|minutes)$", re.IGNORECASE)
 HOUR_PATTERN = re.compile(r"^(h|hr|hrs|hour|hours)$", re.IGNORECASE)
@@ -115,7 +114,7 @@ def create_session(
             value = minutes_to_unit_value(
                 request.duration_seconds / 60, unit.name, unit.abbreviation
             )
-            log, _ = _apply_log(
+            log, _ = apply_log(
                 db,
                 user,
                 HabitLogPostRequest(
@@ -148,7 +147,7 @@ def list_sessions(
     template_id: UUID | None,
     limit: int,
 ) -> list[FocusSession]:
-    zone = _zone(user)
+    zone = resolve_zone(user.timezone)
     query = db.query(FocusSession).filter(FocusSession.user_id == user.id)
     if template_id:
         query = query.filter(FocusSession.template_id == template_id)
@@ -156,7 +155,7 @@ def list_sessions(
         query = query.filter(
             FocusSession.ended_at >= datetime.combine(from_date, time.min, tzinfo=zone)
         )
-    if to_date:
+    if to_date and to_date < date.max:
         query = query.filter(
             FocusSession.ended_at
             < datetime.combine(to_date + timedelta(days=1), time.min, tzinfo=zone)
@@ -177,7 +176,7 @@ def delete_session(db: Session, user: User, session_id: UUID, revert_log: bool) 
     if revert_log and session.habit_log_id and session.logged_value:
         log = db.get(HabitLogging, session.habit_log_id)
         if log:
-            _apply_log(
+            apply_log(
                 db,
                 user,
                 HabitLogPostRequest(
@@ -192,15 +191,8 @@ def delete_session(db: Session, user: User, session_id: UUID, revert_log: bool) 
     db.commit()
 
 
-def _zone(user: User) -> ZoneInfo:
-    try:
-        return ZoneInfo(user.timezone or "UTC")
-    except (ZoneInfoNotFoundError, ValueError):
-        return ZoneInfo("UTC")
-
-
 def focus_stats(db: Session, user: User, from_date: date | None, to_date: date | None) -> dict:
-    zone = _zone(user)
+    zone = resolve_zone(user.timezone)
     local_day = func.date(func.timezone(zone.key, FocusSession.ended_at))
     filters = [FocusSession.user_id == user.id, FocusSession.mode == FocusMode.FOCUS.value]
     if from_date:

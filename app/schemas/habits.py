@@ -4,11 +4,11 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.models.enums import PublishingType, TargetType
 from app.models.habits.habit_loggings import Status
 from app.models.habits.habit_templates import HabitType
-from app.schemas.common_enums import PublishingType, TargetType
+from app.schemas.numbers import HabitAmount, HabitTarget
 from app.schemas.rewards import RewardSummary
-from app.schemas.trackers import FiniteFloat
 
 
 class HabitTemplateResponse(BaseModel):
@@ -21,10 +21,6 @@ class HabitTemplateResponse(BaseModel):
     habit_type: HabitType
     unit_name: str
     unit_abbreviation: str | None = None
-
-
-class DetailedHabitTemplateResponse(HabitTemplateResponse):
-    pass
 
 
 class HabitTemplatePostRequest(BaseModel):
@@ -63,8 +59,10 @@ class HabitProgress(BaseModel):
 
 
 class TakeHabitRequest(BaseModel):
+    model_config = ConfigDict(allow_inf_nan=False)
+
     template_id: UUID
-    target_value: float = Field(gt=0)
+    target_value: HabitTarget
     target_type: TargetType = TargetType.DAILY
     publishing_type: PublishingType = PublishingType.PUBLIC
 
@@ -94,12 +92,12 @@ class HabitLogPostRequest(HabitLogBase):
     model_config = ConfigDict(allow_inf_nan=False)
 
     template_id: UUID
-    value: FiniteFloat
+    value: HabitAmount
     mode: LogMode = LogMode.SET
     client_request_id: UUID | None = None
 
 
-class UnitResponse(BaseModel):
+class HabitUnitResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: UUID

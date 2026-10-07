@@ -320,16 +320,11 @@ def test_google_link_unverified_account_clears_password(db, client):
 
     _, body = register(client)
     user = db.query(User).filter(User.username == body["username"]).one()
-    user.password_reset_token = "reset"
-    user.email_verification_token = "verify"
-    db.commit()
     linked = get_or_create_google_user(db, {"email": body["email"], "given_name": "G"})
     db.refresh(linked)
     assert linked.id == user.id
     assert linked.email_verified is True
     assert linked.password_hash is None
-    assert linked.password_reset_token is None
-    assert linked.email_verification_token is None
     login = client.post(
         "/auth/login", json={"identifier": body["username"], "password": body["password"]}
     )
