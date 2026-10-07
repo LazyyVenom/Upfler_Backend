@@ -15,12 +15,14 @@ from app.schemas.account import (
     SocialProfilesRequest,
     UsernameAvailability,
 )
+from app.schemas.auth import Token
 from app.schemas.users import UserPatch, UserResponse, UserSearch
 from app.services.account import (
     change_password,
     delete_account,
     replace_social_profiles,
 )
+from app.services.auth import issue_tokens
 from app.services.users import (
     search_users,
     serialize_user,
@@ -72,14 +74,14 @@ def put_social_profiles(
     return replace_social_profiles(db, user, request)
 
 
-@router.post("/me/password", status_code=status.HTTP_204_NO_CONTENT)
+@router.post("/me/password", response_model=Token)
 def update_password(
     request: PasswordChange,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
     change_password(db, user, request.current_password, request.new_password)
-    return Response(status_code=status.HTTP_204_NO_CONTENT)
+    return issue_tokens(user)
 
 
 @router.delete("/me", status_code=status.HTTP_204_NO_CONTENT)
