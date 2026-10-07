@@ -1,7 +1,7 @@
 from uuid import UUID
 
 from fastapi import HTTPException, status
-from sqlalchemy import func
+from sqlalchemy import func, or_
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -13,7 +13,7 @@ from app.models.notifications import (
     NotificationPreferences,
     NotificationType,
 )
-from app.models.users import User
+from app.models.users import AccountStatus, User
 from app.schemas.notifications import NotificationActor, NotificationResponse
 
 
@@ -58,8 +58,14 @@ def notify(
     if actor_id is not None and actor_id == user_id:
         return
     category = CATEGORY_BY_TYPE[type]
-    if category == NotificationCategory.SOCIAL and not get_preferences(db, user_id).social_alerts:
-        return
+    if category == NotificationCategory.SOCIAL:
+        social_alerts = (
+            db.query(NotificationPreferences.social_alerts)
+            .filter(NotificationPreferences.user_id == user_id)
+            .scalar()
+        )
+        if social_alerts is False:
+            return
     key = _entity_key(entity_id)
 
     if actor_id is None:
@@ -116,6 +122,13 @@ def retract(
     ).delete(synchronize_session=False)
 
 
+def _actor_visible():
+    return or_(
+        Notification.actor_id.is_(None),
+        (User.account_status == AccountStatus.ACTIVE) & User.deleted_at.is_(None),
+    )
+
+
 def build_notifications_query(
     db: Session, user_id: UUID, category: NotificationCategory | None, unread_only: bool
 ):
@@ -123,7 +136,7 @@ def build_notifications_query(
         db.query(Notification, User, UserAvatar.svg_data)
         .outerjoin(User, User.id == Notification.actor_id)
         .outerjoin(UserAvatar, UserAvatar.user_id == Notification.actor_id)
-        .filter(Notification.user_id == user_id)
+        .filter(Notification.user_id == user_id, _actor_visible())
     )
     if category:
         query = query.filter(Notification.category == category.value)
@@ -155,7 +168,12 @@ def to_response(row) -> NotificationResponse:
 def unread_count(db: Session, user_id: UUID) -> int:
     return (
         db.query(func.count(Notification.id))
-        .filter(Notification.user_id == user_id, Notification.read_at.is_(None))
+        .outerjoin(User, User.id == Notification.actor_id)
+        .filter(
+            Notification.user_id == user_id,
+            Notification.read_at.is_(None),
+            _actor_visible(),
+        )
         .scalar()
     )
 

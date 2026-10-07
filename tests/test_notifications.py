@@ -70,3 +70,18 @@ def test_level_up_notifies(client, auth_headers, db):
         client.patch(f"/tasks/{task['id']}", json={"completed": True}, headers=auth_headers)
     types = [n["type"] for n in client.get("/notifications", headers=auth_headers).json()["items"]]
     assert "LEVEL_UP" in types
+
+
+def test_inactive_actor_notifications_hidden(client, db):
+    from app.models.users import AccountStatus, User
+
+    alice, _ = register(client, "xalice")
+    bob, bob_name = register(client, "xbob")
+    client.put(f"/users/me/following/{bob_name}", headers=alice)
+    assert client.get("/notifications/unread-count", headers=bob).json()["count"] == 1
+    db.query(User).filter(User.username == "xalice").update(
+        {User.account_status: AccountStatus.SUSPENDED}
+    )
+    db.commit()
+    assert client.get("/notifications", headers=bob).json()["items"] == []
+    assert client.get("/notifications/unread-count", headers=bob).json()["count"] == 0
