@@ -133,8 +133,8 @@ def test_unsafe_svg_is_rejected(client, auth_headers, svg):
 @pytest.mark.parametrize(
     "loadout",
     [
-        {"glassesColor": ["neonCyan"]},
-        {"glassesColor": {"slug": "neonCyan"}},
+        {"glassesColor": ["neon"]},
+        {"glassesColor": {"slug": "neon"}},
         {"glassesColor": 3},
         {"headwear": "doesNotExist"},
     ],
@@ -144,7 +144,7 @@ def test_malformed_or_unknown_loadout_is_rejected(client, auth_headers, loadout)
 
 
 def test_locked_color_is_rejected(client, auth_headers):
-    assert save(client, auth_headers, loadout={"glassesColor": "neonCyan"}).status_code == 403
+    assert save(client, auth_headers, loadout={"glassesColor": "neon"}).status_code == 403
 
 
 def test_inactive_asset_is_rejected(client, auth_headers, db):
@@ -163,7 +163,8 @@ def test_inactive_asset_is_rejected(client, auth_headers, db):
 def test_non_catalog_keys_and_frontend_slugs_are_accepted(client, auth_headers):
     loadout = {
         "hairStyle": "trainer",
-        "headwearColor": "charcoal",
+        "headwearColor": "black",
+        "glassesColor": "silver",
         "facialHair": "stubble",
         "bgColor": "#234e40",
         "shirtColor": "navy",
