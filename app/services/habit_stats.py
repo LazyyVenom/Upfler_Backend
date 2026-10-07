@@ -7,9 +7,21 @@ from sqlalchemy.orm import Session
 
 from app.models.habits.habit_loggings import HabitLogging, Status
 from app.models.habits.habit_templates import HabitTemplate
-from app.schemas.analysis.habit_stats import HabitStatsResponse
+from app.models.habits.user_habits import UserHabit
+from app.models.units import Unit
+from app.models.users import User
+from app.schemas.analysis.habit_stats import (
+    DayStat,
+    HabitOverviewResponse,
+    HabitStatsResponse,
+    OverviewDailySummary,
+    OverviewDay,
+    OverviewHabit,
+    OverviewToday,
+)
 from app.services.habits import check_habit_access
-from app.utils.dates import local_today
+from app.services.streaks import effective_streak
+from app.utils.dates import local_today, to_local_date
 
 
 def resolve_date_range(
@@ -19,11 +31,11 @@ def resolve_date_range(
     if year and month:
         start_date = date(year, month, 1)
         last_day = calendar.monthrange(year, month)[1]
-        end_date = date(year, month, last_day)
+        end_date = min(date(year, month, last_day), today)
     elif month:
         start_date = date(today.year, month, 1)
         last_day = calendar.monthrange(today.year, month)[1]
-        end_date = date(today.year, month, last_day)
+        end_date = min(date(today.year, month, last_day), today)
     elif year:
         start_date = date(year, 1, 1)
         end_date = min(date(year, 12, 31), today)
@@ -49,7 +61,15 @@ def build_habit_stats(
     if not habit_exists:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Habit not found")
 
-    check_habit_access(db, user_id, habit_id, mine=mine, is_friend=is_friend)
+    user_habit = check_habit_access(
+        db, user_id, habit_id, mine=mine, is_friend=is_friend
+    )
+    unit_abbreviation = (
+        db.query(Unit.abbreviation)
+        .join(HabitTemplate, HabitTemplate.unit_id == Unit.id)
+        .filter(HabitTemplate.id == habit_id)
+        .scalar()
+    )
 
     logs: list[tuple[date, float, Status]] = (
         db.query(HabitLogging.date, HabitLogging.value, HabitLogging.status)
@@ -63,27 +83,131 @@ def build_habit_stats(
     )
 
     data: dict[date, float] = {}
+    days: dict[date, DayStat] = {}
     completed_dates: set[date] = set()
     for log_date, log_value, log_status in logs:
-        data[log_date] = round(float(log_value), 2) if log_value is not None else 0.0
+        value = round(float(log_value), 2) if log_value is not None else 0.0
+        data[log_date] = value
+        days[log_date] = DayStat(value=value, status=log_status.value)
         if log_status == Status.COMPLETE:
             completed_dates.add(log_date)
 
     total_count = len(completed_dates)
 
-    streak = 0
-    check = local_today(tz_name)
-    if check not in completed_dates:
-        check -= timedelta(days=1)
-    while check >= start_date and check in completed_dates:
-        streak += 1
-        check -= timedelta(days=1)
+    today = local_today(tz_name)
+    streak = effective_streak(
+        user_habit.current_streak_count,
+        user_habit.last_completed_period,
+        today,
+        user_habit.target_type,
+    )
+
+    first_day = start_date
+    if user_habit.created_at:
+        first_day = max(start_date, to_local_date(user_habit.created_at, tz_name))
+    elapsed_days = max((end_date - first_day).days + 1, 1)
+    completion_rate = min(total_count / elapsed_days, 1.0)
 
     return HabitStatsResponse(
         habit_id=habit_id,
         start_date=start_date,
         end_date=end_date,
         data=data,
+        days=days,
         total_count=total_count,
         streak=streak,
+        longest_streak=user_habit.longest_streak_count or 0,
+        completion_rate=round(completion_rate, 4),
+        target_value=user_habit.target_value,
+        target_type=user_habit.target_type,
+        unit_abbreviation=unit_abbreviation,
+    )
+
+
+def build_overview(db: Session, user: User, days: int) -> HabitOverviewResponse:
+    today = local_today(user.timezone)
+    start_date = today - timedelta(days=days - 1)
+    dates = [start_date + timedelta(days=offset) for offset in range(days)]
+
+    rows = (
+        db.query(UserHabit, HabitTemplate.name, Unit.abbreviation)
+        .join(HabitTemplate, HabitTemplate.id == UserHabit.template_id)
+        .join(Unit, Unit.id == HabitTemplate.unit_id)
+        .filter(UserHabit.user_id == user.id, UserHabit.is_active.is_(True))
+        .order_by(UserHabit.created_at, HabitTemplate.name)
+        .all()
+    )
+
+    logs_by_template: dict[UUID, dict[date, tuple[float, Status]]] = {}
+    if rows:
+        logs = (
+            db.query(
+                HabitLogging.template_id,
+                HabitLogging.date,
+                HabitLogging.value,
+                HabitLogging.status,
+            )
+            .filter(
+                HabitLogging.user_id == user.id,
+                HabitLogging.template_id.in_([row[0].template_id for row in rows]),
+                HabitLogging.date >= start_date,
+                HabitLogging.date <= today,
+            )
+            .all()
+        )
+        for template_id, log_date, value, log_status in logs:
+            logs_by_template.setdefault(template_id, {})[log_date] = (
+                round(float(value), 2) if value is not None else 0.0,
+                log_status,
+            )
+
+    habits: list[OverviewHabit] = []
+    completed_per_day: dict[date, int] = dict.fromkeys(dates, 0)
+    for user_habit, name, abbreviation in rows:
+        template_logs = logs_by_template.get(user_habit.template_id, {})
+        cells: list[OverviewDay] = []
+        for day in dates:
+            value, log_status = template_logs.get(day, (0.0, Status.INCOMPLETE))
+            if log_status == Status.COMPLETE:
+                completed_per_day[day] += 1
+            cells.append(OverviewDay(date=day, value=value, status=log_status.value))
+        habits.append(
+            OverviewHabit(
+                template_id=user_habit.template_id,
+                name=name,
+                unit_abbreviation=abbreviation,
+                target_value=user_habit.target_value,
+                target_type=user_habit.target_type,
+                streak=effective_streak(
+                    user_habit.current_streak_count,
+                    user_habit.last_completed_period,
+                    today,
+                    user_habit.target_type,
+                ),
+                longest_streak=user_habit.longest_streak_count or 0,
+                days=cells,
+            )
+        )
+
+    total = len(habits)
+    daily_summary = [
+        OverviewDailySummary(
+            date=day,
+            completed_count=completed_per_day[day],
+            total_habits=total,
+            percentage=round(100 * completed_per_day[day] / total) if total else 0,
+        )
+        for day in dates
+    ]
+    completed_today = completed_per_day[today]
+    return HabitOverviewResponse(
+        start_date=start_date,
+        end_date=today,
+        habits=habits,
+        daily_summary=daily_summary,
+        today=OverviewToday(
+            completed=completed_today,
+            total=total,
+            rate=completed_today / total if total else 0.0,
+        ),
     )

@@ -6,12 +6,25 @@ from sqlalchemy.orm import Session
 from app.core.dependencies import get_current_user, get_optional_current_user
 from app.db.database import get_db
 from app.models.users import User
-from app.schemas.analysis.habit_stats import HabitStatsResponse
-from app.services.habit_stats import build_habit_stats, resolve_date_range
+from app.schemas.analysis.habit_stats import HabitOverviewResponse, HabitStatsResponse
+from app.services.habit_stats import (
+    build_habit_stats,
+    build_overview,
+    resolve_date_range,
+)
 from app.services.social import is_users_friends
 from app.services.users import get_user_by_username
 
 router = APIRouter(prefix="/habits", tags=["Habits Analysis Stats"])
+
+
+@router.get("/me/stats/overview", response_model=HabitOverviewResponse)
+def get_habits_overview(
+    days: int = Query(10, ge=1, le=31),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    return build_overview(db, user, days)
 
 
 @router.get("/me/{habit_id}/stats", response_model=HabitStatsResponse)
