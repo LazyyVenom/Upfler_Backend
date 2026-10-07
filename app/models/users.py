@@ -50,6 +50,8 @@ class User(Base):
     password_reset_token = Column(Text)
     xp_points = Column(Integer, default=0)
     timezone = Column(Text, nullable=False, server_default="UTC", default="UTC")
+    accent_color = Column(String(16), nullable=True)
+    theme = Column(String(8), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=text("now()"))
     updated_at = Column(
         DateTime(timezone=True), server_default=text("now()"), onupdate=func.now()
