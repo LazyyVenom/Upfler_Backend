@@ -205,7 +205,9 @@ def test_follow_lists_hide_suspended_and_trim_names(client, db):
     user = db.query(User).filter(User.username == suspended_body["username"]).one()
     user.account_status = AccountStatus.SUSPENDED
     db.commit()
-    items = client.get("/users/me/followers", headers=headers_for(target)).json()["items"]
+    items = client.get(
+        f"/users/{target_body['username']}/followers", headers=headers_for(target)
+    ).json()["items"]
     assert [i["username"] for i in items] == [follower_body["username"]]
     assert items[0]["name"] == "Test"
 
@@ -252,14 +254,11 @@ def test_profile_shows_public_goals_beyond_private_ones(client, db, monkeypatch)
 
 
 def test_huge_page_is_422(client):
-    a, _ = register(client)
-    response = client.get(
-        "/users/me/followers", params={"page": "99999999999999999999"}, headers=headers_for(a)
-    )
+    a, a_body = register(client)
+    url = f"/users/{a_body['username']}/followers"
+    response = client.get(url, params={"page": "99999999999999999999"}, headers=headers_for(a))
     assert response.status_code == 422
-    superscript = client.get(
-        "/users/me/followers", params={"page": "\u00b2"}, headers=headers_for(a)
-    )
+    superscript = client.get(url, params={"page": "\u00b2"}, headers=headers_for(a))
     assert superscript.status_code == 422
 
 

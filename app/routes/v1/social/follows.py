@@ -31,13 +31,6 @@ def get_suggested_users(
     return paginate(build_suggested_users_query(db, user.id))
 
 
-@router.get("/me/followers", response_model=Page[ShortFollowersResponse])
-def get_my_followers(
-    db: Session = Depends(get_db), user: User = Depends(get_current_user)
-):
-    return paginate(build_followers_query(db, user.id, user.id))
-
-
 @router.get("/{username}/followers", response_model=Page[ShortFollowersResponse])
 def get_followers_by_username(
     username: str = Path(...),
@@ -46,13 +39,6 @@ def get_followers_by_username(
 ):
     target = get_user_by_username(db, username)
     return paginate(build_followers_query(db, target.id, user.id))
-
-
-@router.get("/me/following", response_model=Page[ShortFollowingResponse])
-def get_my_following(
-    db: Session = Depends(get_db), user: User = Depends(get_current_user)
-):
-    return paginate(build_following_query(db, user.id, user.id))
 
 
 @router.get("/{username}/following", response_model=Page[ShortFollowingResponse])

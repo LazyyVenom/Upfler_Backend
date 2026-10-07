@@ -360,6 +360,64 @@ def test_follow_lists_hide_suspended_users_and_trim_names(client, db):
     follow(client, me, suspended_name)
     set_status(db, suspended_name, "SUSPENDED")
 
-    followers = client.get("/users/me/followers", headers=me).json()["items"]
+    followers = client.get(f"/users/{name}/followers", headers=me).json()["items"]
     assert [item["name"] for item in followers] == ["Post"]
-    assert client.get("/users/me/following", headers=me).json()["items"] == []
+    assert client.get(f"/users/{name}/following", headers=me).json()["items"] == []
+
+
+def user_posts(client, username, headers=None, **params):
+    response = client.get(f"/social/users/{username}/posts", params=params, headers=headers or {})
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def test_user_posts_visibility_per_viewer(client):
+    author_name, author = register(client)
+    friend_name, friend = register(client)
+    _, stranger = register(client)
+    follow(client, author, friend_name)
+    follow(client, friend, author_name)
+    public_id = make_post(client, author, "PUBLIC")
+    friends_id = make_post(client, author, "FRIENDS")
+    private_id = make_post(client, author, "PRIVATE")
+    other_id = make_post(client, stranger, "PUBLIC")
+
+    def ids(headers=None):
+        return {item["id"] for item in user_posts(client, author_name, headers)["items"]}
+
+    assert ids() == {public_id}
+    assert ids(stranger) == {public_id}
+    assert ids(friend) == {public_id, friends_id}
+    assert ids(author) == {public_id, friends_id, private_id}
+    assert other_id not in ids(author)
+
+
+def test_user_posts_exclude_pagination_and_shape(client):
+    name, headers = register(client)
+    created = [make_post(client, headers, "PUBLIC") for _ in range(4)]
+
+    page = user_posts(client, name, headers, size=2, page=1)
+    assert page["total"] == 4
+    assert [item["id"] for item in page["items"]] == created[::-1][:2]
+    item = page["items"][0]
+    assert {"reactions", "user_reactions", "is_bookmarked", "author", "attachments"} <= set(item)
+    assert item["author"]["username"] == name
+
+    second = user_posts(client, name, headers, size=2, page=2)
+    assert [i["id"] for i in second["items"]] == created[::-1][2:]
+
+    excluded = user_posts(client, name, exclude_post_id=created[3])
+    assert excluded["total"] == 3
+    assert created[3] not in {i["id"] for i in excluded["items"]}
+
+
+def test_user_posts_hides_deleted_posts_and_404s_for_missing_users(client, db):
+    name, headers = register(client)
+    keep = make_post(client, headers)
+    gone = make_post(client, headers)
+    assert client.delete(f"/social/posts/{gone}", headers=headers).status_code == 204
+    assert [i["id"] for i in user_posts(client, name)["items"]] == [keep]
+
+    assert client.get("/social/users/nobody-here/posts").status_code == 404
+    set_status(db, name, "DELETED")
+    assert client.get(f"/social/users/{name}/posts").status_code == 404
