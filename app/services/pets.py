@@ -202,7 +202,16 @@ def rename(db: Session, user: User, pet_id, nickname: str) -> UserPet:
 
 
 def set_primary(db: Session, user: User, pet_id) -> UserPet:
-    pet = _get_pet(db, user.id, pet_id)
+    pets = (
+        db.query(UserPet)
+        .filter(UserPet.user_id == user.id)
+        .order_by(UserPet.id)
+        .with_for_update()
+        .all()
+    )
+    pet = next((p for p in pets if p.id == pet_id), None)
+    if not pet:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Pet not found")
     db.query(UserPet).filter(UserPet.user_id == user.id).update(
         {"is_primary": False}, synchronize_session=False
     )
@@ -223,6 +232,7 @@ def _action(db: Session, user: User, pet: UserPet, rewarded: bool, leveled_up: b
 
 
 def feed(db: Session, user: User, pet_id) -> PetActionResponse:
+    get_wallet(db, user.id)
     pet = _get_pet(db, user.id, pet_id)
     if pet.vitality >= MAX_VITALITY:
         raise HTTPException(status.HTTP_409_CONFLICT, "Pet is already full")
@@ -238,6 +248,7 @@ def feed(db: Session, user: User, pet_id) -> PetActionResponse:
 def interact(
     db: Session, user: User, pet_id, rng: random.Random = _system_rng
 ) -> PetActionResponse:
+    get_wallet(db, user.id)
     pet = _get_pet(db, user.id, pet_id)
     now = datetime.now(UTC)
     if pet.last_interacted_at and now - pet.last_interacted_at < INTERACT_COOLDOWN:
@@ -253,6 +264,7 @@ def interact(
 
 def daily_visit(db: Session, user: User) -> PetActionResponse:
     ensure_starter_pet(db, user)
+    get_wallet(db, user.id)
     inserted = db.execute(
         insert(PetDailyVisit)
         .values(user_id=user.id, visit_date=local_today(user.timezone))

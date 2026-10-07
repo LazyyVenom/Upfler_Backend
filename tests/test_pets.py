@@ -166,3 +166,37 @@ def test_apply_pet_xp_multi_level_and_negative():
     assert (pet.level, pet.xp) == (3, 10)
     assert apply_pet_xp(pet, -500) is False
     assert (pet.level, pet.xp) == (3, 0)
+
+
+def test_other_users_pet_is_404(client, auth_headers, species):
+    import uuid
+
+    pet_id = me(client, auth_headers)["pets"][0]["id"]
+    suffix = uuid.uuid4().hex[:8]
+    registered = client.post(
+        "/auth/register",
+        json={
+            "email": f"{suffix}@example.com",
+            "username": f"u{suffix}",
+            "first_name": "Other",
+            "last_name": "User",
+            "password": "password123",
+        },
+    )
+    other = {"Authorization": f"Bearer {registered.json()['access_token']}"}
+    assert client.patch(f"/pets/{pet_id}", json={"nickname": "x"}, headers=other).status_code == 404
+    assert client.post(f"/pets/{pet_id}/primary", headers=other).status_code == 404
+    assert client.post(f"/pets/{pet_id}/feed", headers=other).status_code == 404
+    assert client.post(f"/pets/{pet_id}/interact", headers=other).status_code == 404
+
+
+def test_set_primary_back_and_forth(client, auth_headers, species, db):
+    first_id = me(client, auth_headers)["pets"][0]["id"]
+    give_treats(db, 3)
+    second_id = client.post(
+        "/pets", json={"species_id": "kitty", "method": "TREATS"}, headers=auth_headers
+    ).json()["id"]
+    for target in (second_id, first_id, second_id):
+        assert client.post(f"/pets/{target}/primary", headers=auth_headers).status_code == 200
+        pets = me(client, auth_headers)["pets"]
+        assert [p["id"] for p in pets if p["is_primary"]] == [target]
