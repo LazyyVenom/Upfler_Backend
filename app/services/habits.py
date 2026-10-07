@@ -246,18 +246,12 @@ def refresh_log_statuses(db: Session, user_habit: UserHabit) -> None:
         )
 
 
-def _period_reward_ids(
-    template_id: UUID, target_type: TargetType, day: date, log_id: UUID
-) -> tuple[str, str]:
-    start = period_start(day, target_type)
-    streak_id = f"{template_id}:{start.isoformat()}"
-    if target_type == TargetType.DAILY:
-        return str(log_id), streak_id
-    return f"{template_id}:{target_type.value}:{start.isoformat()}", streak_id
-
-
 def _reward_ids(user_habit: UserHabit, day: date, log_id: UUID) -> tuple[str, str]:
-    return _period_reward_ids(user_habit.template_id, user_habit.target_type, day, log_id)
+    start = period_start(day, user_habit.target_type)
+    streak_id = f"{user_habit.template_id}:{start.isoformat()}"
+    if user_habit.target_type == TargetType.DAILY:
+        return str(log_id), streak_id
+    return f"{user_habit.template_id}:{user_habit.target_type.value}:{start.isoformat()}", streak_id
 
 
 def _revoke_period(
