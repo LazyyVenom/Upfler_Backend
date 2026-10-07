@@ -4,6 +4,7 @@ from .categories import Category
 from .focus import FocusKind, FocusMode, FocusSession, UserFocusSettings
 from .follows import Follow
 from .goals import Goal
+from .habits.habit_log_requests import HabitLogRequest
 from .habits.habit_loggings import HabitLogging
 from .habits.habit_templates import HabitTemplate
 from .habits.user_habits import UserHabit
@@ -48,6 +49,7 @@ __all__ = [
     "FocusSession",
     "Follow",
     "Goal",
+    "HabitLogRequest",
     "HabitLogging",
     "HabitTemplate",
     "Icon",

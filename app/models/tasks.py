@@ -10,7 +10,7 @@ class Task(Base):
     id = Column(Uuid, primary_key=True, server_default=text("gen_random_uuid()"), index=True)
     user_id = Column(Uuid, ForeignKey("users.id"), nullable=False, index=True)
     title = Column(Text, nullable=False)
-    completed = Column(Boolean, default=False)
+    completed = Column(Boolean, default=False, server_default=text("false"), nullable=False)
     publishing_type = Column(Enum(PublishingType), default=PublishingType.PRIVATE)
     end_time = Column(DateTime(timezone=True))
     completed_at = Column(DateTime(timezone=True), nullable=True, index=True)
