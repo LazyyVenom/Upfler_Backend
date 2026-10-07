@@ -11,6 +11,7 @@ from .levels import Level
 from .posts import AttachmentType, Post, PostAttachment, PostReaction, ReactionType
 from .social_profiles import SocialProfile
 from .tasks import Task
+from .trackers import ProgressTracker, ProgressTrackerEntry, TrackerUnit
 from .units import Unit
 from .user_interests import UserInterest
 from .users import User
@@ -30,10 +31,13 @@ __all__ = [
     "Level",
     "Post",
     "PostAttachment",
+    "ProgressTracker",
+    "ProgressTrackerEntry",
     "PostReaction",
     "ReactionType",
     "SocialProfile",
     "Task",
+    "TrackerUnit",
     "Unit",
     "User",
     "UserAvatar",
