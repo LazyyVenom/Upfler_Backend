@@ -37,7 +37,7 @@ def take_habit_template(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
-    take_template(db, user.id, request)
+    take_template(db, user, request)
     return {"status": "ok"}
 
 

@@ -220,7 +220,7 @@ def test_owner_sees_own_private_habit_processed_stats(client, auth_headers, habi
     username = client.get("/users/me", headers=auth_headers).json()["username"]
     url = f"/habits/users/{username}/{habit}/stats/processed"
     assert client.get(url, headers=auth_headers).status_code == 200
-    assert client.get(url, headers=register(client)).status_code == 403
+    assert client.get(url, headers=register(client)).status_code == 404
 
 
 def focus_body(template_id, end, seconds=1500):
@@ -347,3 +347,39 @@ def test_parallel_avatar_saves_upsert_and_count_versions(client, auth_headers):
         )
     assert codes == [200] * 8
     assert client.get("/avatars/me", headers=auth_headers).json()["version"] == 8
+
+
+def test_switching_target_type_does_not_re_award_same_logs(
+    client, auth_headers, habit, fixed_today
+):
+    log(client, auth_headers, habit, 5, fixed_today)
+    assert xp(client, auth_headers) == 50
+    for target_type in ("WEEKLY", "MONTHLY", "DAILY", "WEEKLY"):
+        retarget(client, auth_headers, habit, 5, target_type)
+        assert xp(client, auth_headers) == 50
+        log(client, auth_headers, habit, 1, fixed_today, mode="INCREMENT")
+        assert xp(client, auth_headers) == 50
+    events = client.get("/rewards/me", headers=auth_headers).json()
+    assert [e["source_type"] for e in events].count("HABIT_COMPLETE") == 1
+
+
+def test_retarget_revokes_and_restores_window_reward(client, auth_headers, habit, fixed_today):
+    log(client, auth_headers, habit, 5, fixed_today)
+    assert xp(client, auth_headers) == 50
+    retarget(client, auth_headers, habit, 10, "DAILY")
+    assert xp(client, auth_headers) == 0
+    retarget(client, auth_headers, habit, 5, "DAILY")
+    assert xp(client, auth_headers) == 50
+
+
+def test_private_habit_stats_look_missing_to_others(client, auth_headers, habit):
+    client.post(
+        "/habits",
+        json={"template_id": habit, "target_value": 5, "publishing_type": "PRIVATE"},
+        headers=auth_headers,
+    )
+    username = client.get("/users/me", headers=auth_headers).json()["username"]
+    hidden = client.get(f"/habits/users/{username}/{habit}/stats/processed")
+    missing = client.get(f"/habits/users/{username}/{uuid.uuid4()}/stats/processed")
+    assert hidden.status_code == missing.status_code == 404
+    assert hidden.json() == missing.json()

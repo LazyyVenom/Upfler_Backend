@@ -300,7 +300,7 @@ def _take_and_log_habits(db, user, templates, units, specs, rng, days):
         template = templates[name]
         take_template(
             db,
-            user.id,
+            user,
             TakeHabitRequest(
                 template_id=template.id,
                 target_value=target,

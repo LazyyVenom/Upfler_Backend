@@ -172,18 +172,18 @@ def check_habit_access(
     mine: bool = False,
     is_friend: bool = False,
 ) -> UserHabit:
-    user_habit = get_user_habit(db, user_id, template_id)
-
-    if mine:
+    user_habit = (
+        db.query(UserHabit)
+        .filter(UserHabit.user_id == user_id, UserHabit.template_id == template_id)
+        .first()
+    )
+    if user_habit and (
+        mine
+        or user_habit.publishing_type == PublishingType.PUBLIC
+        or (user_habit.publishing_type == PublishingType.FRIENDS and is_friend)
+    ):
         return user_habit
-
-    if user_habit.publishing_type == PublishingType.PRIVATE:
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "This habit is private")
-
-    if user_habit.publishing_type == PublishingType.FRIENDS and not is_friend:
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "This habit is friends-only")
-
-    return user_habit
+    raise HTTPException(status.HTTP_404_NOT_FOUND, "Habit not found")
 
 
 def resolve_status(value: float, target_value: float) -> Status:
@@ -246,12 +246,18 @@ def refresh_log_statuses(db: Session, user_habit: UserHabit) -> None:
         )
 
 
-def _reward_ids(user_habit: UserHabit, day: date, log_id: UUID) -> tuple[str, str]:
-    start = period_start(day, user_habit.target_type)
-    streak_id = f"{user_habit.template_id}:{start.isoformat()}"
-    if user_habit.target_type == TargetType.DAILY:
+def _period_reward_ids(
+    template_id: UUID, target_type: TargetType, day: date, log_id: UUID
+) -> tuple[str, str]:
+    start = period_start(day, target_type)
+    streak_id = f"{template_id}:{start.isoformat()}"
+    if target_type == TargetType.DAILY:
         return str(log_id), streak_id
-    return f"{user_habit.template_id}:{user_habit.target_type.value}:{start.isoformat()}", streak_id
+    return f"{template_id}:{target_type.value}:{start.isoformat()}", streak_id
+
+
+def _reward_ids(user_habit: UserHabit, day: date, log_id: UUID) -> tuple[str, str]:
+    return _period_reward_ids(user_habit.template_id, user_habit.target_type, day, log_id)
 
 
 def _revoke_period(
@@ -449,12 +455,59 @@ def create_template(
     return template
 
 
-def take_template(db: Session, user_id: UUID, request: TakeHabitRequest) -> None:
-    get_template_or_404(db, request.template_id, user_id)
+def _window_logs(db: Session, user_id: UUID, template_id: UUID, today: date) -> list[HabitLogging]:
+    return (
+        db.query(HabitLogging)
+        .filter(
+            HabitLogging.user_id == user_id,
+            HabitLogging.template_id == template_id,
+            HabitLogging.date >= today - timedelta(days=REWARD_WINDOW_DAYS),
+            HabitLogging.date <= today,
+        )
+        .order_by(HabitLogging.date)
+        .all()
+    )
+
+
+def _revoke_window_rewards(
+    db: Session, user: User, user_habit: UserHabit, logs: list[HabitLogging]
+) -> None:
+    for log in logs:
+        complete_id, streak_id = _reward_ids(user_habit, log.date, log.id)
+        revoke(db, user, RewardSource.HABIT_COMPLETE, complete_id)
+        revoke(db, user, RewardSource.STREAK_DAY, streak_id)
+
+
+def _award_window_rewards(
+    db: Session, user: User, user_habit: UserHabit, logs: list[HabitLogging], today: date
+) -> None:
+    for log in logs:
+        if log.status != Status.COMPLETE:
+            continue
+        complete_id, streak_id = _reward_ids(user_habit, log.date, log.id)
+        award(db, user, RewardSource.HABIT_COMPLETE, complete_id)
+        if user_habit.current_streak_count >= 2 and log.date == today:
+            award(db, user, RewardSource.STREAK_DAY, streak_id)
+
+
+def take_template(db: Session, user: User, request: TakeHabitRequest) -> None:
+    get_template_or_404(db, request.template_id, user.id)
+    today = local_today(user.timezone)
+    previous = (
+        db.query(UserHabit)
+        .filter(UserHabit.user_id == user.id, UserHabit.template_id == request.template_id)
+        .with_for_update()
+        .populate_existing()
+        .first()
+    )
+    if previous:
+        _revoke_window_rewards(
+            db, user, previous, _window_logs(db, user.id, request.template_id, today)
+        )
     db.execute(
         insert(UserHabit)
         .values(
-            user_id=user_id,
+            user_id=user.id,
             template_id=request.template_id,
             publishing_type=request.publishing_type,
             target_value=request.target_value,
@@ -471,10 +524,13 @@ def take_template(db: Session, user_id: UUID, request: TakeHabitRequest) -> None
             },
         )
     )
-    user_habit = lock_user_habit(db, user_id, request.template_id)
+    user_habit = lock_user_habit(db, user.id, request.template_id)
     refresh_log_statuses(db, user_habit)
-    timezone = db.query(User.timezone).filter(User.id == user_id).scalar()
-    recompute_streak(db, user_habit, local_today(timezone))
+    recompute_streak(db, user_habit, today)
+    if previous:
+        _award_window_rewards(
+            db, user, user_habit, _window_logs(db, user.id, request.template_id, today), today
+        )
     db.commit()
 
 
