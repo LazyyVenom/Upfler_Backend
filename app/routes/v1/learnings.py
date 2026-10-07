@@ -35,8 +35,10 @@ def create_learning(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
-    learning = learnings_service.create_learning(db, user, request)
-    return LearningResponse.model_validate(learning)
+    learning, rewards = learnings_service.create_learning(db, user, request)
+    response = LearningResponse.model_validate(learning)
+    response.rewards = rewards
+    return response
 
 
 @router.patch("/{learning_id}", response_model=LearningResponse)

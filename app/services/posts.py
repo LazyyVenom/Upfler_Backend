@@ -5,6 +5,7 @@ from sqlalchemy import and_, or_
 from sqlalchemy.orm import Session, joinedload
 
 from app.models.follows import Follow
+from app.models.habits.habit_loggings import HabitLogging
 from app.models.learnings import Learning
 from app.models.notifications import NotificationType
 from app.models.posts import AttachmentType, Post, PostAttachment, PostReaction, ReactionType
@@ -116,6 +117,22 @@ def create_post(db: Session, current_user: User, data: PostCreate) -> PostRespon
     db.flush()  # to get post.id
 
     for att_data in data.attachments:
+        if att_data.attachment_type == AttachmentType.HABIT_LOG:
+            owned = (
+                att_data.habit_log_id is not None
+                and db.query(HabitLogging.id)
+                .filter(
+                    HabitLogging.id == att_data.habit_log_id,
+                    HabitLogging.user_id == current_user.id,
+                )
+                .first()
+                is not None
+            )
+            if not owned:
+                raise HTTPException(
+                    status.HTTP_422_UNPROCESSABLE_CONTENT, "Invalid habit_log_id"
+                )
+
         learning_id = att_data.learning_id
         # If user created a new learning on the fly
         if att_data.attachment_type == AttachmentType.LEARNING and att_data.new_learning:

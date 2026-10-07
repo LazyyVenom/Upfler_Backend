@@ -7,10 +7,13 @@ from app.models.learnings import Learning
 from app.models.rewards import RewardSource
 from app.models.users import User
 from app.schemas.learnings import LearningCreate, LearningUpdate
+from app.schemas.rewards import RewardSummary
 from app.services.rewards import award, revoke
 
 
-def create_learning(db: Session, user: User, data: LearningCreate) -> Learning:
+def create_learning(
+    db: Session, user: User, data: LearningCreate
+) -> tuple[Learning, RewardSummary | None]:
     learning = Learning(
         user_id=user.id,
         title=data.title,
@@ -19,10 +22,10 @@ def create_learning(db: Session, user: User, data: LearningCreate) -> Learning:
     )
     db.add(learning)
     db.flush()
-    award(db, user, RewardSource.LEARNING_CREATE, str(learning.id))
+    rewards = award(db, user, RewardSource.LEARNING_CREATE, str(learning.id))
     db.commit()
     db.refresh(learning)
-    return learning
+    return learning, rewards
 
 
 def get_user_learnings(db: Session, user_id: UUID) -> list[Learning]:
