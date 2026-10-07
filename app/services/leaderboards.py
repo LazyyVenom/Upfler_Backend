@@ -1,10 +1,11 @@
 from bisect import bisect_right
 from datetime import date, datetime, time, timedelta
 
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.models.avatars import UserAvatar
+from app.models.enums import PublishingType, TargetType
 from app.models.follows import Follow
 from app.models.habits.user_habits import UserHabit
 from app.models.learnings import Learning
@@ -17,10 +18,9 @@ from app.schemas.leaderboards import (
     LeaderboardPeriod,
     LeaderboardScope,
 )
+from app.services.streaks import period_start, previous_period
 from app.services.visibility import active_user_clause
 from app.utils.dates import local_today, resolve_zone
-
-STREAK_FRESHNESS_DAYS = 31
 
 
 def _period_start(period: LeaderboardPeriod, today: date) -> date | None:
@@ -64,12 +64,22 @@ def _score_query(category: LeaderboardCategory, period: LeaderboardPeriod, user:
             query = query.where(Learning.created_at >= start)
         return query.group_by(Learning.user_id)
 
+    fresh = or_(
+        *(
+            and_(
+                UserHabit.target_type == target_type,
+                UserHabit.last_completed_period
+                >= previous_period(period_start(today, target_type), target_type),
+            )
+            for target_type in TargetType
+        )
+    )
     return (
         select(
             UserHabit.user_id.label("user_id"),
             func.max(UserHabit.current_streak_count).label("score"),
         )
-        .where(UserHabit.last_completed_period >= today - timedelta(days=STREAK_FRESHNESS_DAYS))
+        .where(UserHabit.publishing_type == PublishingType.PUBLIC, fresh)
         .group_by(UserHabit.user_id)
     )
 

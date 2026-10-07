@@ -38,7 +38,7 @@ def is_user_premium(user: User) -> bool:
 
 def get_best_streak(db: Session, user: User) -> int:
     return (
-        db.query(func.max(UserHabit.current_streak_count))
+        db.query(func.max(UserHabit.longest_streak_count))
         .filter(UserHabit.user_id == user.id)
         .scalar()
         or 0

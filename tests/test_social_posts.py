@@ -421,3 +421,32 @@ def test_user_posts_hides_deleted_posts_and_404s_for_missing_users(client, db):
     assert client.get("/social/users/nobody-here/posts").status_code == 404
     set_status(db, name, "DELETED")
     assert client.get(f"/social/users/{name}/posts").status_code == 404
+
+
+def test_habit_log_snapshot_uses_effective_streak(client, auth_headers, habit, db):
+    import datetime
+
+    from app.models.habits.user_habits import UserHabit
+
+    log = client.post(
+        "/habits/logs",
+        json={"template_id": habit, "value": 2.0, "mode": "SET", "date": utc_today().isoformat()},
+        headers=auth_headers,
+    ).json()
+    db.query(UserHabit).filter(UserHabit.template_id == habit).update(
+        {
+            "current_streak_count": 12,
+            "last_completed_period": utc_today() - datetime.timedelta(days=10),
+        }
+    )
+    db.commit()
+    response = client.post(
+        "/social/posts",
+        json={
+            "content": "x",
+            "attachments": [{"attachment_type": "HABIT_LOG", "habit_log_id": log["id"]}],
+        },
+        headers=auth_headers,
+    )
+    assert response.status_code == 201, response.text
+    assert response.json()["attachments"][0]["snapshot_data"]["streak_days"] == 0

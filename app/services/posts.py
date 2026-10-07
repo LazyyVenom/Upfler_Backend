@@ -36,7 +36,9 @@ from app.services.bookmarks import get_bookmarked_post_ids
 from app.services.notifications import notify, retract, retract_entity
 from app.services.post_visibility import visible_post_clause
 from app.services.rewards import award
+from app.services.streaks import effective_streak
 from app.services.visibility import active_user_clause
+from app.utils.dates import local_today
 
 FeedFilter = Literal["all", "interests", "following", "my_logs"]
 
@@ -160,13 +162,15 @@ def _owned_or_422(db: Session, model, row_id: UUID, user_id: UUID, label: str):
     return row
 
 
-def _habit_log_snapshot(db: Session, log: HabitLogging) -> dict:
+def _habit_log_snapshot(db: Session, user: User, log: HabitLogging) -> dict:
     row = (
         db.query(
             HabitTemplate.name,
             Unit.abbreviation,
             UserHabit.target_value,
             UserHabit.current_streak_count,
+            UserHabit.last_completed_period,
+            UserHabit.target_type,
         )
         .select_from(HabitTemplate)
         .outerjoin(Unit, Unit.id == HabitTemplate.unit_id)
@@ -177,13 +181,21 @@ def _habit_log_snapshot(db: Session, log: HabitLogging) -> dict:
         .filter(HabitTemplate.id == log.template_id)
         .first()
     )
+    streak = None
+    if row and row.current_streak_count is not None:
+        streak = effective_streak(
+            row.current_streak_count,
+            row.last_completed_period,
+            local_today(user.timezone),
+            row.target_type,
+        )
     return {
         "habit_id": str(log.template_id),
         "habit_name": row.name if row else None,
         "logged_value": log.value,
         "target_value": row.target_value if row else None,
         "unit": row.abbreviation if row else None,
-        "streak_days": row.current_streak_count if row else None,
+        "streak_days": streak,
         "date": log.date.isoformat(),
     }
 
@@ -195,7 +207,7 @@ def _build_attachment(
     if data.attachment_type == AttachmentType.HABIT_LOG:
         log = _owned_or_422(db, HabitLogging, data.habit_log_id, user.id, "habit_log_id")
         attachment.habit_log_id = log.id
-        attachment.snapshot_data = _habit_log_snapshot(db, log)
+        attachment.snapshot_data = _habit_log_snapshot(db, user, log)
     elif data.attachment_type == AttachmentType.LEARNING:
         if data.new_learning:
             learning = Learning(

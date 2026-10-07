@@ -190,3 +190,16 @@ def test_suspended_users_avatar_is_not_served(client, auth_headers, db):
     user.account_status = AccountStatus.SUSPENDED
     db.commit()
     assert client.get(f"/avatars/{username}.svg").status_code == 404
+
+
+def test_best_streak_uses_longest_streak(client, auth_headers, habit, db):
+    from app.models.habits.user_habits import UserHabit
+    from app.models.users import User
+    from app.services.avatars import get_best_streak
+
+    db.query(UserHabit).filter(UserHabit.template_id == habit).update(
+        {"current_streak_count": 0, "longest_streak_count": 9}
+    )
+    db.commit()
+    user_id = db.query(UserHabit.user_id).filter(UserHabit.template_id == habit).scalar()
+    assert get_best_streak(db, db.get(User, user_id)) == 9
