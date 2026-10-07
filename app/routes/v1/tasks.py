@@ -9,7 +9,12 @@ from sqlalchemy.orm import Session
 from app.core.dependencies import get_current_user
 from app.db.database import get_db
 from app.models.users import User
-from app.schemas.tasks import TaskCreationRequest, TaskResponse, TaskUpdateRequest
+from app.schemas.tasks import (
+    TaskCreationRequest,
+    TaskResponse,
+    TaskStatsResponse,
+    TaskUpdateRequest,
+)
 from app.services import tasks as tasks_service
 
 router = APIRouter(prefix="/tasks", tags=["Tasks"])
@@ -28,6 +33,14 @@ def get_self_tasks(
             db, user.id, start_time, end_time, uncompleted_only
         )
     )
+
+
+@router.get("/me/stats", response_model=TaskStatsResponse)
+def get_self_task_stats(
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    return tasks_service.get_task_stats(db, user.id)
 
 
 @router.post("", response_model=TaskResponse, status_code=status.HTTP_201_CREATED)
