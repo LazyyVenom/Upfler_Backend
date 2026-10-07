@@ -1,0 +1,207 @@
+from uuid import UUID
+
+from fastapi import HTTPException, status
+from sqlalchemy import func, or_
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.orm import Session
+
+from app.models.avatars import UserAvatar
+from app.models.notifications import (
+    CATEGORY_BY_TYPE,
+    Notification,
+    NotificationCategory,
+    NotificationPreferences,
+    NotificationType,
+)
+from app.models.users import AccountStatus, User
+from app.schemas.notifications import NotificationActor, NotificationResponse
+
+
+def get_preferences(db: Session, user_id: UUID) -> NotificationPreferences:
+    db.execute(
+        insert(NotificationPreferences)
+        .values(user_id=user_id)
+        .on_conflict_do_nothing(index_elements=["user_id"])
+    )
+    return (
+        db.query(NotificationPreferences)
+        .filter(NotificationPreferences.user_id == user_id)
+        .one()
+    )
+
+
+def update_preferences(
+    db: Session, user_id: UUID, social_alerts: bool | None, streak_reminders: bool | None
+) -> NotificationPreferences:
+    prefs = get_preferences(db, user_id)
+    if social_alerts is not None:
+        prefs.social_alerts = social_alerts
+    if streak_reminders is not None:
+        prefs.streak_reminders = streak_reminders
+    db.commit()
+    db.refresh(prefs)
+    return prefs
+
+
+def _entity_key(entity_id) -> str:
+    return "" if entity_id is None else str(entity_id)
+
+
+def notify(
+    db: Session,
+    user_id: UUID,
+    type: NotificationType,
+    actor_id: UUID | None = None,
+    entity_id=None,
+    payload: dict | None = None,
+) -> None:
+    if actor_id is not None and actor_id == user_id:
+        return
+    category = CATEGORY_BY_TYPE[type]
+    if category == NotificationCategory.SOCIAL:
+        social_alerts = (
+            db.query(NotificationPreferences.social_alerts)
+            .filter(NotificationPreferences.user_id == user_id)
+            .scalar()
+        )
+        if social_alerts is False:
+            return
+    key = _entity_key(entity_id)
+
+    if actor_id is None:
+        existing = (
+            db.query(Notification)
+            .filter(
+                Notification.user_id == user_id,
+                Notification.actor_id.is_(None),
+                Notification.type == type.value,
+                Notification.entity_key == key,
+            )
+            .first()
+        )
+        if existing:
+            existing.payload = payload
+            existing.read_at = None
+            existing.created_at = func.now()
+        else:
+            db.add(
+                Notification(
+                    user_id=user_id,
+                    type=type.value,
+                    category=category.value,
+                    entity_key=key,
+                    payload=payload,
+                )
+            )
+        return
+
+    statement = insert(Notification).values(
+        user_id=user_id,
+        actor_id=actor_id,
+        type=type.value,
+        category=category.value,
+        entity_key=key,
+        payload=payload,
+    )
+    db.execute(
+        statement.on_conflict_do_update(
+            constraint="notification_dedupe_uc",
+            set_={"payload": statement.excluded.payload, "read_at": None, "created_at": func.now()},
+        )
+    )
+
+
+def retract(
+    db: Session, user_id: UUID, type: NotificationType, actor_id: UUID, entity_id=None
+) -> None:
+    db.query(Notification).filter(
+        Notification.user_id == user_id,
+        Notification.actor_id == actor_id,
+        Notification.type == type.value,
+        Notification.entity_key == _entity_key(entity_id),
+    ).delete(synchronize_session=False)
+
+
+def _actor_visible():
+    return or_(
+        Notification.actor_id.is_(None),
+        (User.account_status == AccountStatus.ACTIVE) & User.deleted_at.is_(None),
+    )
+
+
+def build_notifications_query(
+    db: Session, user_id: UUID, category: NotificationCategory | None, unread_only: bool
+):
+    query = (
+        db.query(Notification, User, UserAvatar.svg_data)
+        .outerjoin(User, User.id == Notification.actor_id)
+        .outerjoin(UserAvatar, UserAvatar.user_id == Notification.actor_id)
+        .filter(Notification.user_id == user_id, _actor_visible())
+    )
+    if category:
+        query = query.filter(Notification.category == category.value)
+    if unread_only:
+        query = query.filter(Notification.read_at.is_(None))
+    return query.order_by(Notification.created_at.desc(), Notification.id)
+
+
+def to_response(row) -> NotificationResponse:
+    notification, actor, avatar = row
+    return NotificationResponse(
+        id=notification.id,
+        type=notification.type,
+        category=notification.category,
+        entity_id=notification.entity_key or None,
+        payload=notification.payload,
+        read=notification.read_at is not None,
+        created_at=notification.created_at,
+        actor=NotificationActor(
+            username=actor.username,
+            name=" ".join(p for p in (actor.first_name, actor.last_name) if p),
+            avatar_url=avatar or "",
+        )
+        if actor
+        else None,
+    )
+
+
+def unread_count(db: Session, user_id: UUID) -> int:
+    return (
+        db.query(func.count(Notification.id))
+        .outerjoin(User, User.id == Notification.actor_id)
+        .filter(
+            Notification.user_id == user_id,
+            Notification.read_at.is_(None),
+            _actor_visible(),
+        )
+        .scalar()
+    )
+
+
+def _owned(db: Session, user_id: UUID, notification_id: UUID) -> Notification:
+    notification = (
+        db.query(Notification)
+        .filter(Notification.id == notification_id, Notification.user_id == user_id)
+        .first()
+    )
+    if not notification:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Notification not found")
+    return notification
+
+
+def set_read(db: Session, user_id: UUID, notification_id: UUID, read: bool) -> None:
+    notification = _owned(db, user_id, notification_id)
+    notification.read_at = func.now() if read else None
+    db.commit()
+
+
+def mark_all_read(db: Session, user_id: UUID) -> None:
+    db.query(Notification).filter(
+        Notification.user_id == user_id, Notification.read_at.is_(None)
+    ).update({Notification.read_at: func.now()}, synchronize_session=False)
+    db.commit()
+
+
+def delete_notification(db: Session, user_id: UUID, notification_id: UUID) -> None:
+    db.delete(_owned(db, user_id, notification_id))
+    db.commit()

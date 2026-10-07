@@ -8,6 +8,7 @@ from app.models.categories import Category
 from app.models.icons import Icon
 from app.models.levels import Level
 from app.models.pets import PetSpecies
+from app.models.trackers import TrackerUnit
 from app.models.treasure import CollectibleCard
 from seed_data.avatar_assets import seed_avatar_assets
 from seed_data.categories import seed_categories
@@ -15,6 +16,7 @@ from seed_data.collectible_cards import PET_CARDS, USER_SKIN_CARDS
 from seed_data.levels import seed_levels
 from seed_data.pet_species import PET_SPECIES
 from seed_data.seed_social import seed_social_data
+from seed_data.tracker_units import default_tracker_units
 
 DEFAULT_ICON_NAME = "default"
 DEFAULT_ICON_URL = "https://placehold.co/64x64.png"
@@ -144,6 +146,23 @@ def seed_pet_species(db: Session) -> int:
     return added
 
 
+def seed_tracker_units(db: Session) -> int:
+    existing = {
+        row.label
+        for row in db.query(TrackerUnit.label).filter(TrackerUnit.is_system.is_(True)).all()
+    }
+    added = 0
+
+    for item in default_tracker_units:
+        if item["label"] in existing:
+            continue
+        db.add(TrackerUnit(is_system=True, user_id=None, **item))
+        added += 1
+
+    db.commit()
+    return added
+
+
 def run() -> None:
     db = SessionLocal()
     try:
@@ -153,6 +172,7 @@ def run() -> None:
         avatar_assets_added = seed_avatar_assets_table(db)
         seed_collectible_cards(db)
         seed_pet_species(db)
+        seed_tracker_units(db)
         logger.info(
             "Seed complete: %s levels, %s categories, %s avatar assets added",
             levels_added,

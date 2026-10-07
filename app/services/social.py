@@ -7,7 +7,9 @@ from sqlalchemy.orm import Session, aliased
 
 from app.models.avatars import UserAvatar
 from app.models.follows import Follow
+from app.models.notifications import NotificationType
 from app.models.users import AccountStatus, User
+from app.services.notifications import notify
 
 
 def users_follow_status(db: Session, user_id: UUID, other_user_id: UUID) -> dict:
@@ -125,7 +127,9 @@ def follow_user(db: Session, follower: User, username: str) -> None:
         .values(follower_id=follower.id, following_id=target.id)
         .on_conflict_do_nothing(constraint="following_follower_uc")
     )
-    db.execute(statement)
+    inserted = db.execute(statement.returning(Follow.follower_id)).first()
+    if inserted:
+        notify(db, target.id, NotificationType.FOLLOW, actor_id=follower.id)
     db.commit()
 
 

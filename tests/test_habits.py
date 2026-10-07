@@ -91,6 +91,10 @@ def test_streak_counts_when_today_not_logged(client, auth_headers, habit, db):
             )
         )
     db.commit()
+    from app.services.streaks import recompute_streak
+
+    recompute_streak(db, user_habit, datetime.datetime.now(datetime.UTC).date())
+    db.commit()
 
     response = client.get(f"/habits/me/{habit}/stats", headers=auth_headers)
     assert response.status_code == 200

@@ -1,7 +1,7 @@
 """treasure cards chests
 
 Revision ID: a1c0e5f00103
-Revises: a1c0e5f00102
+Revises: a1c0e5f00104
 Create Date: 2026-10-08 14:00:00.000000
 
 """
@@ -14,7 +14,7 @@ from sqlalchemy.dialects import postgresql
 from alembic import op
 
 revision: str = "a1c0e5f00103"
-down_revision: str | Sequence[str] | None = "a1c0e5f00102"
+down_revision: str | Sequence[str] | None = "a1c0e5f00104"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
