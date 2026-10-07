@@ -1,4 +1,5 @@
 from typing import Annotated, Literal
+from uuid import UUID
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, HttpUrl
 
@@ -13,6 +14,7 @@ class SocialProfileItem(BaseModel):
 class SocialProfileResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
+    id: UUID
     platform: str
     url: str
 

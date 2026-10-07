@@ -63,9 +63,9 @@ def test_me_has_password_and_social_profiles(client, auth_headers):
         headers=auth_headers,
     )
     body = client.get("/users/me", headers=auth_headers).json()
-    assert body["social_profiles"] == [
-        {"platform": "GITHUB", "url": "https://github.com/a"}
-    ]
+    [profile] = body["social_profiles"]
+    assert profile["id"]
+    assert (profile["platform"], profile["url"]) == ("GITHUB", "https://github.com/a")
 
 
 def test_patch_me_returns_new_fields(client, auth_headers):

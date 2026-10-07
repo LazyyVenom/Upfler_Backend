@@ -39,7 +39,7 @@ def serialize_user(db: Session, user: User) -> dict:
         "timezone": user.timezone,
         "has_password": user.password_hash is not None,
         "social_profiles": [
-            {"platform": row.platform, "url": row.url} for row in profiles
+            {"id": row.id, "platform": row.platform, "url": row.url} for row in profiles
         ],
     }
 
