@@ -1,6 +1,14 @@
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from typing import Literal
+from zoneinfo import ZoneInfo
+
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 from app.utils.username import UsernameStr
+
+AccentId = Literal[
+    "zinc", "indigo", "violet", "blue", "cyan", "emerald", "amber", "rose"
+]
+ThemeMode = Literal["light", "dark", "system"]
 
 
 class UserResponse(BaseModel):
@@ -14,6 +22,9 @@ class UserResponse(BaseModel):
     avatar_url: str | None = None
     country_code: str | None = None
     xp_points: int
+    accent_color: str | None = None
+    theme: str | None = None
+    timezone: str = "UTC"
 
 
 class UserPatch(BaseModel):
@@ -23,6 +34,20 @@ class UserPatch(BaseModel):
     last_name: str | None = Field(default=None, max_length=50)
     bio: str | None = Field(default=None, max_length=500)
     country_code: str | None = Field(default=None, min_length=2, max_length=2)
+    accent_color: AccentId | None = None
+    theme: ThemeMode | None = None
+    timezone: str | None = None
+
+    @field_validator("timezone")
+    @classmethod
+    def validate_timezone(cls, value):
+        if value is None:
+            return value
+        try:
+            ZoneInfo(value)
+        except (KeyError, ValueError, OSError):
+            raise ValueError("Unknown timezone") from None
+        return value
 
 
 class UserSearch(BaseModel):

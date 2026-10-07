@@ -1,5 +1,4 @@
 import secrets
-from uuid import UUID
 
 from fastapi import HTTPException, status
 from sqlalchemy import func
@@ -27,6 +26,9 @@ def serialize_user(db: Session, user: User) -> dict:
         "avatar_url": avatar_url,
         "country_code": user.country_code,
         "xp_points": user.xp_points,
+        "accent_color": user.accent_color,
+        "theme": user.theme,
+        "timezone": user.timezone,
     }
 
 
