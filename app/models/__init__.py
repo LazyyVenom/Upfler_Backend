@@ -1,6 +1,7 @@
 from .avatars import AssetSlot, AssetTier, AvatarAsset, UserAvatar
 from .bookmarks import Bookmark, BookmarkTarget
 from .categories import Category
+from .focus import FocusKind, FocusMode, FocusSession, UserFocusSettings
 from .follows import Follow
 from .goals import Goal
 from .habits.habit_loggings import HabitLogging
@@ -27,6 +28,9 @@ __all__ = [
     "Bookmark",
     "BookmarkTarget",
     "Category",
+    "FocusKind",
+    "FocusMode",
+    "FocusSession",
     "Follow",
     "Goal",
     "HabitLogging",
@@ -51,6 +55,7 @@ __all__ = [
     "Unit",
     "User",
     "UserAvatar",
+    "UserFocusSettings",
     "UserHabit",
     "UserInterest",
     "UserWallet",
