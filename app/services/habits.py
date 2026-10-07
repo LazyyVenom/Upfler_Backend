@@ -344,10 +344,11 @@ def take_template(db: Session, user_id: UUID, request: TakeHabitRequest) -> str:
     return "ok"
 
 
-def remove_user_habit(db: Session, user_id: UUID, template_id: UUID) -> None:
+def remove_user_habit(db: Session, user: User, template_id: UUID) -> None:
     user_habit = (
         db.query(UserHabit)
-        .filter(UserHabit.user_id == user_id, UserHabit.template_id == template_id)
+        .filter(UserHabit.user_id == user.id, UserHabit.template_id == template_id)
+        .with_for_update()
         .first()
     )
     if not user_habit:
@@ -355,11 +356,19 @@ def remove_user_habit(db: Session, user_id: UUID, template_id: UUID) -> None:
             status.HTTP_404_NOT_FOUND, "Habit not found in your active routine"
         )
 
-    # Clean up associated loggings for this user and template
-    db.query(HabitLogging).filter(
-        HabitLogging.user_id == user_id,
-        HabitLogging.template_id == template_id,
-    ).delete()
+    logs = (
+        db.query(HabitLogging)
+        .filter(
+            HabitLogging.user_id == user.id,
+            HabitLogging.template_id == template_id,
+        )
+        .with_for_update()
+        .all()
+    )
+    for log in logs:
+        revoke(db, user, RewardSource.HABIT_COMPLETE, str(log.id))
+        revoke(db, user, RewardSource.STREAK_DAY, f"{log.template_id}:{log.date.isoformat()}")
+        db.delete(log)
 
     db.delete(user_habit)
     db.commit()
