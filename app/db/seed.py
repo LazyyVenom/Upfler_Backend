@@ -7,11 +7,13 @@ from app.models.avatars import AvatarAsset
 from app.models.categories import Category
 from app.models.icons import Icon
 from app.models.levels import Level
+from app.models.pets import PetSpecies
 from app.models.treasure import CollectibleCard
 from seed_data.avatar_assets import seed_avatar_assets
 from seed_data.categories import seed_categories
 from seed_data.collectible_cards import PET_CARDS, USER_SKIN_CARDS
 from seed_data.levels import seed_levels
+from seed_data.pet_species import PET_SPECIES
 from seed_data.seed_social import seed_social_data
 
 DEFAULT_ICON_NAME = "default"
@@ -117,6 +119,31 @@ def seed_collectible_cards(db: Session) -> int:
     return added
 
 
+def seed_pet_species(db: Session) -> int:
+    existing = {row.id for row in db.query(PetSpecies.id).all()}
+    added = 0
+
+    for species in PET_SPECIES:
+        if species.id in existing:
+            continue
+        db.add(
+            PetSpecies(
+                id=species.id,
+                name=species.name,
+                title=species.title,
+                description=species.description,
+                perk=species.perk,
+                starter_available=species.starter_available,
+                unlock_card_id=species.unlock_card_id,
+                sort_order=species.sort_order,
+            )
+        )
+        added += 1
+
+    db.commit()
+    return added
+
+
 def run() -> None:
     db = SessionLocal()
     try:
@@ -125,6 +152,7 @@ def run() -> None:
         categories_added = seed_categories_table(db, icon)
         avatar_assets_added = seed_avatar_assets_table(db)
         seed_collectible_cards(db)
+        seed_pet_species(db)
         logger.info(
             "Seed complete: %s levels, %s categories, %s avatar assets added",
             levels_added,

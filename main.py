@@ -13,6 +13,7 @@ from app.routes.v1 import (
     goals,
     google_auth,
     learnings,
+    pets,
     rewards,
     tasks,
     treasure,
@@ -74,6 +75,7 @@ app.include_router(learnings.router)
 app.include_router(habits_stats.router)
 app.include_router(habit_logs.router)
 app.include_router(treasure.router)
+app.include_router(pets.router)
 
 add_pagination(app)
 

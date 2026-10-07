@@ -1,0 +1,168 @@
+import pytest
+from sqlalchemy import text
+
+
+@pytest.fixture()
+def species(db):
+    from app.db.seed import seed_collectible_cards, seed_pet_species
+
+    seed_collectible_cards(db)
+    seed_pet_species(db)
+
+
+def me(client, headers):
+    return client.get("/pets/me", headers=headers).json()
+
+
+def give_treats(db, amount):
+    from app.models.rewards import UserWallet
+    from app.models.users import User
+    from app.services.rewards import get_wallet
+
+    user = db.query(User).order_by(User.created_at.desc()).first()
+    get_wallet(db, user.id)
+    db.query(UserWallet).filter(UserWallet.user_id == user.id).update({"treats": amount})
+    db.commit()
+
+
+def test_new_user_gets_starter_pet_once(client, auth_headers, species):
+    first = me(client, auth_headers)
+    second = me(client, auth_headers)
+    assert len(first["pets"]) == 1
+    assert first["pets"][0]["is_primary"] is True
+    assert first["pets"][0]["species_id"] == "fox"
+    assert len(second["pets"]) == 1
+
+
+def test_feed_consumes_treat_and_levels(client, auth_headers, species, db):
+    pet_id = me(client, auth_headers)["pets"][0]["id"]
+    give_treats(db, 3)
+    client.patch(f"/pets/{pet_id}", json={"nickname": "K"}, headers=auth_headers)
+    db.execute(text("UPDATE user_pets SET vitality = 10"))
+    db.commit()
+    fed = client.post(f"/pets/{pet_id}/feed", headers=auth_headers)
+    assert fed.status_code == 200
+    assert fed.json()["treats"] == 2
+    assert fed.json()["pet"]["xp"] == 50
+
+
+def test_feed_without_treats_is_409_and_no_change(client, auth_headers, species, db):
+    pet = me(client, auth_headers)["pets"][0]
+    give_treats(db, 0)
+    db.execute(text("UPDATE user_pets SET vitality = 10"))
+    db.commit()
+    assert client.post(f"/pets/{pet['id']}/feed", headers=auth_headers).status_code == 409
+    assert me(client, auth_headers)["pets"][0]["xp"] == pet["xp"]
+
+
+def test_feed_at_full_vitality_is_409(client, auth_headers, species, db):
+    pet_id = me(client, auth_headers)["pets"][0]["id"]
+    give_treats(db, 3)
+    db.execute(text("UPDATE user_pets SET vitality = 100"))
+    db.commit()
+    assert client.post(f"/pets/{pet_id}/feed", headers=auth_headers).status_code == 409
+    assert me(client, auth_headers)["treats"] == 3
+
+
+def test_adopt_with_treats_and_duplicate_is_409(client, auth_headers, species, db):
+    me(client, auth_headers)
+    give_treats(db, 10)
+    adopted = client.post(
+        "/pets", json={"species_id": "kitty", "method": "TREATS"}, headers=auth_headers
+    )
+    assert adopted.status_code == 201
+    assert me(client, auth_headers)["treats"] == 7
+    dup = client.post("/pets", json={"species_id": "kitty", "method": "TREATS"}, headers=auth_headers)
+    assert dup.status_code == 409
+
+
+def test_adopt_without_treats_is_409(client, auth_headers, species, db):
+    me(client, auth_headers)
+    give_treats(db, 2)
+    response = client.post(
+        "/pets", json={"species_id": "kitty", "method": "TREATS"}, headers=auth_headers
+    )
+    assert response.status_code == 409
+    assert len(me(client, auth_headers)["pets"]) == 1
+
+
+def test_card_adoption_requires_unlock(client, auth_headers, species, db):
+    me(client, auth_headers)
+    response = client.post(
+        "/pets", json={"species_id": "dragon", "method": "CARDS"}, headers=auth_headers
+    )
+    assert response.status_code == 403
+
+
+def test_card_gated_species_cannot_be_bought_with_treats(client, auth_headers, species, db):
+    me(client, auth_headers)
+    give_treats(db, 10)
+    response = client.post(
+        "/pets", json={"species_id": "owl", "method": "TREATS"}, headers=auth_headers
+    )
+    assert response.status_code == 403
+    assert me(client, auth_headers)["treats"] == 10
+
+
+def test_card_adoption_with_unlock(client, auth_headers, species, db):
+    from app.models.treasure import UserCard
+    from app.models.users import User
+
+    me(client, auth_headers)
+    user = db.query(User).order_by(User.created_at.desc()).first()
+    db.add(UserCard(user_id=user.id, card_id="pet_owl", count=4))
+    db.commit()
+    response = client.post(
+        "/pets", json={"species_id": "owl", "method": "CARDS"}, headers=auth_headers
+    )
+    assert response.status_code == 201
+    unlocked = {s["id"]: s["is_unlocked"] for s in client.get("/pets/species", headers=auth_headers).json()}
+    assert unlocked["owl"] is True
+    assert unlocked["dragon"] is False
+    assert unlocked["fox"] is True
+
+
+def test_task_completion_feeds_primary_pet(client, auth_headers, species):
+    me(client, auth_headers)
+    task = client.post("/tasks", json={"title": "t"}, headers=auth_headers).json()
+    client.patch(f"/tasks/{task['id']}", json={"completed": True}, headers=auth_headers)
+    pet = me(client, auth_headers)["pets"][0]
+    assert pet["xp"] == 15
+    assert pet["wisdom_points"] == 1
+
+
+def test_daily_visit_once(client, auth_headers, species):
+    me(client, auth_headers)
+    assert client.post("/pets/daily-visit", headers=auth_headers).json()["rewarded"] is True
+    assert client.post("/pets/daily-visit", headers=auth_headers).json()["rewarded"] is False
+    assert me(client, auth_headers)["visited_today"] is True
+
+
+def test_interact_cooldown(client, auth_headers, species):
+    pet_id = me(client, auth_headers)["pets"][0]["id"]
+    assert client.post(f"/pets/{pet_id}/interact", headers=auth_headers).json()["rewarded"] is True
+    assert client.post(f"/pets/{pet_id}/interact", headers=auth_headers).json()["rewarded"] is False
+
+
+def test_set_primary_keeps_single_primary(client, auth_headers, species, db):
+    me(client, auth_headers)
+    give_treats(db, 3)
+    new_id = client.post(
+        "/pets", json={"species_id": "kitty", "method": "TREATS"}, headers=auth_headers
+    ).json()["id"]
+    client.post(f"/pets/{new_id}/primary", headers=auth_headers)
+    pets = me(client, auth_headers)["pets"]
+    assert [p["id"] for p in pets if p["is_primary"]] == [new_id]
+
+
+def test_apply_pet_xp_multi_level_and_negative():
+    from app.models.pets import UserPet
+    from app.services.pets import apply_pet_xp, pet_level_threshold
+
+    assert pet_level_threshold(1) == 100
+    assert pet_level_threshold(3) == 220
+    pet = UserPet(level=1, xp=0)
+    assert apply_pet_xp(pet, 270) is True
+    assert (pet.level, pet.xp) == (3, 10)
+    assert apply_pet_xp(pet, -500) is False
+    assert (pet.level, pet.xp) == (3, 0)

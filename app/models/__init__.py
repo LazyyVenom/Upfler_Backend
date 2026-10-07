@@ -8,6 +8,7 @@ from .habits.user_habits import UserHabit
 from .icons import Icon
 from .learnings import Learning
 from .levels import Level
+from .pets import PetDailyVisit, PetSpecies, UserPet
 from .posts import AttachmentType, Post, PostAttachment, PostReaction, ReactionType
 from .rewards import RewardEvent, RewardSource, UserWallet
 from .social_profiles import SocialProfile
@@ -43,6 +44,8 @@ __all__ = [
     "Icon",
     "Learning",
     "Level",
+    "PetDailyVisit",
+    "PetSpecies",
     "Post",
     "PostAttachment",
     "PostReaction",
@@ -58,5 +61,6 @@ __all__ = [
     "UserChest",
     "UserHabit",
     "UserInterest",
+    "UserPet",
     "UserWallet",
 ]
