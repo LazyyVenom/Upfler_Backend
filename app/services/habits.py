@@ -179,7 +179,7 @@ def resolve_status(value: float, target_value: float) -> Status:
     return Status.INCOMPLETE
 
 
-def log_habit(
+def _apply_log(
     db: Session, user: User, request: HabitLogPostRequest
 ) -> tuple[HabitLogging, RewardSummary | None]:
     user_habit = get_user_habit(db, user.id, request.template_id)
@@ -217,6 +217,13 @@ def log_habit(
     else:
         revoke(db, user, RewardSource.HABIT_COMPLETE, str(log.id))
         revoke(db, user, RewardSource.STREAK_DAY, streak_source_id)
+    return log, rewards
+
+
+def log_habit(
+    db: Session, user: User, request: HabitLogPostRequest
+) -> tuple[HabitLogging, RewardSummary | None]:
+    log, rewards = _apply_log(db, user, request)
     db.commit()
     db.refresh(log)
     return log, rewards

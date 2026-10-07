@@ -125,3 +125,40 @@ def habit(client, auth_headers, habit_fixtures):
     )
     assert taken.status_code == 201, taken.text
     return template_id
+
+
+@pytest.fixture()
+def minutes_habit(client, auth_headers, habit_fixtures, db):
+    from app.models.units import Unit
+
+    unit = Unit(name="Minutes", max_value=600, min_value=0, step_size=1, abbreviation="min")
+    db.add(unit)
+    db.commit()
+    db.refresh(unit)
+
+    response = client.post(
+        "/habits/templates",
+        json={
+            "category_id": str(habit_fixtures["category"].id),
+            "name": "Study",
+            "icon_id": str(habit_fixtures["icon"].id),
+            "habit_type": "POSITIVE",
+            "unit_id": str(unit.id),
+        },
+        headers=auth_headers,
+    )
+    assert response.status_code == 201, response.text
+    template_id = response.json()["id"]
+
+    taken = client.post(
+        "/habits",
+        json={
+            "template_id": template_id,
+            "target_value": 60.0,
+            "target_type": "DAILY",
+            "publishing_type": "PUBLIC",
+        },
+        headers=auth_headers,
+    )
+    assert taken.status_code == 201, taken.text
+    return template_id
