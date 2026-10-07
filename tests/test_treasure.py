@@ -80,5 +80,22 @@ def test_card_ids_match_avatar_assets(db, cards):
     skins = db.query(CollectibleCard).filter(CollectibleCard.category == "SKIN").all()
     assert skins and all(":" in card.id for card in skins)
     pets = {c.id for c in db.query(CollectibleCard).filter(CollectibleCard.category == "PET")}
-    assert pets == {f"pet_{s}" for s in ("fox", "kitty", "shiba", "owl", "dragon")}
+    assert pets == {"pet_owl", "pet_dragon"}
     assert "aura:sparkles" in assets and "aura:sparkles" in {c.id for c in skins}
+
+
+def test_first_chest_open_grants_starter_pack(client, auth_headers, cards):
+    assert client.post("/treasure/chests/WOODEN/open", headers=auth_headers).status_code == 200
+    assert client.get("/treasure/me", headers=auth_headers).json()["chest_counts"]["WOODEN"] == 2
+
+
+def test_daily_claim_before_treasure_me_keeps_starter_pack(client, auth_headers, cards):
+    assert client.post("/treasure/daily-claim", headers=auth_headers).status_code == 200
+    counts = client.get("/treasure/me", headers=auth_headers).json()["chest_counts"]
+    assert sum(counts.values()) == 7
+
+
+def test_starter_species_cards_do_not_drop(client, auth_headers, cards):
+    catalog = client.get("/treasure/catalog", headers=auth_headers).json()
+    pet_ids = {card["id"] for card in catalog["cards"] if card["category"] == "PET"}
+    assert pet_ids == {"pet_dragon", "pet_owl"}

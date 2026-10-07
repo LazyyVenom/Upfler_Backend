@@ -65,3 +65,8 @@ def test_deleted_users_excluded(client):
 def test_invalid_category_422(client):
     a = register(client, "lbbad")
     assert client.get("/leaderboards?category=COINS", headers=a).status_code == 422
+
+
+def test_huge_page_is_422(client):
+    viewer = register(client, "lbpage")
+    assert client.get("/leaderboards?page=99999999999999999999", headers=viewer).status_code == 422

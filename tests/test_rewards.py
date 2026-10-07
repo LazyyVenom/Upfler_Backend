@@ -164,3 +164,16 @@ def test_null_xp_points_is_treated_as_zero(client, auth_headers, db):
     response = client.patch(f"/tasks/{task_id}", json={"completed": True}, headers=auth_headers)
     assert response.status_code == 200
     assert xp(client, auth_headers) == 30
+
+
+def test_partially_capped_award_scales_treats_and_pet_xp(client, auth_headers, db):
+    from app.models.rewards import RewardSource
+    from app.models.users import User
+    from app.services.reward_rules import RewardBundle
+    from app.services.rewards import award
+
+    user = db.query(User).order_by(User.created_at.desc()).first()
+    award(db, user, RewardSource.TASK_COMPLETE, "seed", RewardBundle(xp=290))
+    summary = award(db, user, RewardSource.TASK_COMPLETE, "partial")
+    db.commit()
+    assert (summary.xp, summary.treats, summary.pet_xp) == (10, 0, 5)

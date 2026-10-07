@@ -26,9 +26,6 @@ class RewardSource(enum.StrEnum):
     FOCUS_SESSION = "FOCUS_SESSION"
     LEVEL_UP = "LEVEL_UP"
     STARTER_PACK = "STARTER_PACK"
-    DAILY_CHEST = "DAILY_CHEST"
-    PET_INTERACT = "PET_INTERACT"
-    ADMIN_GRANT = "ADMIN_GRANT"
 
 
 class RewardEvent(Base):
@@ -48,6 +45,7 @@ class RewardEvent(Base):
     __table_args__ = (
         UniqueConstraint("user_id", "source_type", "source_id", name="reward_event_source_uc"),
         Index("ix_reward_events_user_created", "user_id", "created_at"),
+        Index("ix_reward_events_pet_id", "pet_id"),
     )
 
 
