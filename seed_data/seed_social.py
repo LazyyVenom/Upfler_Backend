@@ -3,6 +3,7 @@ from datetime import UTC, datetime, timedelta
 
 from sqlalchemy.orm import Session
 
+from app.configs.logger_config import logger
 from app.core.security import hash_password
 from app.db.database import SessionLocal
 from app.models.avatars import UserAvatar
@@ -16,107 +17,106 @@ from app.models.user_interests import UserInterest
 from app.models.users import AccountStatus, AccountType, User
 from app.schemas.common_enums import PublishingType
 
+SOCIAL_USERS = [
+    {
+        "username": "sarah_codes",
+        "email": "sarah@upfler.dev",
+        "first_name": "Sarah",
+        "last_name": "Chen",
+        "bio": "Full-stack engineer building daily habits. Obsessed with clean system architecture & deep focus.",
+        "country_code": "US",
+        "xp_points": 1780,
+    },
+    {
+        "username": "alex_dev",
+        "email": "alex@upfler.dev",
+        "first_name": "Alex",
+        "last_name": "Rivera",
+        "bio": "Systems architect & productivity nerd. Writing PostgreSQL queries and shipping daily.",
+        "country_code": "CA",
+        "xp_points": 2450,
+    },
+    {
+        "username": "elena_fit",
+        "email": "elena@upfler.dev",
+        "first_name": "Elena",
+        "last_name": "Rostova",
+        "bio": "Fitness athlete & continuous learner. Consistency in the gym and in the IDE.",
+        "country_code": "DE",
+        "xp_points": 1420,
+    },
+    {
+        "username": "marcus_w",
+        "email": "marcus@upfler.dev",
+        "first_name": "Marcus",
+        "last_name": "Wright",
+        "bio": "Lead backend developer & avid reader. Reading 50 books a year.",
+        "country_code": "GB",
+        "xp_points": 1950,
+    },
+    {
+        "username": "maya_lin",
+        "email": "maya@upfler.dev",
+        "first_name": "Maya",
+        "last_name": "Lin",
+        "bio": "Product designer & mindfulness practitioner. Habit stacking and morning routines.",
+        "country_code": "SG",
+        "xp_points": 1640,
+    },
+    {
+        "username": "david_kim",
+        "email": "david@upfler.dev",
+        "first_name": "David",
+        "last_name": "Kim",
+        "bio": "AI researcher & deep work enthusiast. Minimizing context switches, maximizing breakthroughs.",
+        "country_code": "KR",
+        "xp_points": 2100,
+    },
+    {
+        "username": "chloe_b",
+        "email": "chloe@upfler.dev",
+        "first_name": "Chloe",
+        "last_name": "Bennett",
+        "bio": "Frontend craftsman & design technologist. Polishing micro-interactions and animations.",
+        "country_code": "AU",
+        "xp_points": 1520,
+    },
+    {
+        "username": "arjun_v",
+        "email": "arjun@upfler.dev",
+        "first_name": "Arjun",
+        "last_name": "Verma",
+        "bio": "DevOps lead & habit hacker. Automating infrastructure and morning cold plunges.",
+        "country_code": "IN",
+        "xp_points": 1890,
+    },
+    {
+        "username": "sophia_m",
+        "email": "sophia@upfler.dev",
+        "first_name": "Sophia",
+        "last_name": "Martinez",
+        "bio": "Growth engineer & non-fiction enthusiast. Building high-leverage growth experiments.",
+        "country_code": "ES",
+        "xp_points": 1340,
+    },
+    {
+        "username": "kenji_s",
+        "email": "kenji@upfler.dev",
+        "first_name": "Kenji",
+        "last_name": "Sato",
+        "bio": "Mobile engineer & marathon runner. 5AM daily runs and pixel-perfect native apps.",
+        "country_code": "JP",
+        "xp_points": 2250,
+    },
+]
+SOCIAL_USERNAMES = [item["username"] for item in SOCIAL_USERS]
+
 
 def seed_social_data():
     db: Session = SessionLocal()
     try:
-        # 1. 10 Rich Community Seed Users
-        users_config = [
-            {
-                "username": "sarah_codes",
-                "email": "sarah@upfler.dev",
-                "first_name": "Sarah",
-                "last_name": "Chen",
-                "bio": "Full-stack engineer building daily habits. Obsessed with clean system architecture & deep focus.",
-                "country_code": "US",
-                "xp_points": 1780,
-            },
-            {
-                "username": "alex_dev",
-                "email": "alex@upfler.dev",
-                "first_name": "Alex",
-                "last_name": "Rivera",
-                "bio": "Systems architect & productivity nerd. Writing PostgreSQL queries and shipping daily.",
-                "country_code": "CA",
-                "xp_points": 2450,
-            },
-            {
-                "username": "elena_fit",
-                "email": "elena@upfler.dev",
-                "first_name": "Elena",
-                "last_name": "Rostova",
-                "bio": "Fitness athlete & continuous learner. Consistency in the gym and in the IDE.",
-                "country_code": "DE",
-                "xp_points": 1420,
-            },
-            {
-                "username": "marcus_w",
-                "email": "marcus@upfler.dev",
-                "first_name": "Marcus",
-                "last_name": "Wright",
-                "bio": "Lead backend developer & avid reader. Reading 50 books a year.",
-                "country_code": "GB",
-                "xp_points": 1950,
-            },
-            {
-                "username": "maya_lin",
-                "email": "maya@upfler.dev",
-                "first_name": "Maya",
-                "last_name": "Lin",
-                "bio": "Product designer & mindfulness practitioner. Habit stacking and morning routines.",
-                "country_code": "SG",
-                "xp_points": 1640,
-            },
-            {
-                "username": "david_kim",
-                "email": "david@upfler.dev",
-                "first_name": "David",
-                "last_name": "Kim",
-                "bio": "AI researcher & deep work enthusiast. Minimizing context switches, maximizing breakthroughs.",
-                "country_code": "KR",
-                "xp_points": 2100,
-            },
-            {
-                "username": "chloe_b",
-                "email": "chloe@upfler.dev",
-                "first_name": "Chloe",
-                "last_name": "Bennett",
-                "bio": "Frontend craftsman & design technologist. Polishing micro-interactions and animations.",
-                "country_code": "AU",
-                "xp_points": 1520,
-            },
-            {
-                "username": "arjun_v",
-                "email": "arjun@upfler.dev",
-                "first_name": "Arjun",
-                "last_name": "Verma",
-                "bio": "DevOps lead & habit hacker. Automating infrastructure and morning cold plunges.",
-                "country_code": "IN",
-                "xp_points": 1890,
-            },
-            {
-                "username": "sophia_m",
-                "email": "sophia@upfler.dev",
-                "first_name": "Sophia",
-                "last_name": "Martinez",
-                "bio": "Growth engineer & non-fiction enthusiast. Building high-leverage growth experiments.",
-                "country_code": "ES",
-                "xp_points": 1340,
-            },
-            {
-                "username": "kenji_s",
-                "email": "kenji@upfler.dev",
-                "first_name": "Kenji",
-                "last_name": "Sato",
-                "bio": "Mobile engineer & marathon runner. 5AM daily runs and pixel-perfect native apps.",
-                "country_code": "JP",
-                "xp_points": 2250,
-            },
-        ]
-
-        # Insert or update seed users
         user_records = {}
-        for u in users_config:
+        for u in SOCIAL_USERS:
             user = db.query(User).filter(User.username == u["username"]).first()
             if not user:
                 user = User(
@@ -136,7 +136,6 @@ def seed_social_data():
                 db.add(user)
                 db.flush()
 
-            # Ensure user has standard UserAvatar record
             user_av = db.query(UserAvatar).filter(UserAvatar.user_id == user.id).first()
             if not user_av:
                 user_av = UserAvatar(
@@ -149,7 +148,6 @@ def seed_social_data():
 
             user_records[u["username"]] = user
 
-        # 3. Follow connections among all seeded users
         all_user_objs = list(user_records.values())
         for u1 in all_user_objs:
             for u2 in all_user_objs:
@@ -162,17 +160,6 @@ def seed_social_data():
                     if not existing_follow:
                         db.add(Follow(follower_id=u1.id, following_id=u2.id))
 
-        # Also connect mutually with all other existing users in the database
-        all_existing_users = db.query(User).all()
-        for ex_user in all_existing_users:
-            if ex_user.username not in user_records:
-                for seed_u in all_user_objs:
-                    if not db.query(Follow).filter(Follow.follower_id == ex_user.id, Follow.following_id == seed_u.id).first():
-                        db.add(Follow(follower_id=ex_user.id, following_id=seed_u.id))
-                    if not db.query(Follow).filter(Follow.follower_id == seed_u.id, Follow.following_id == ex_user.id).first():
-                        db.add(Follow(follower_id=seed_u.id, following_id=ex_user.id))
-
-        # 4. User Interests
         categories = db.query(Category).all()
         if categories:
             for u in all_user_objs:
@@ -180,7 +167,6 @@ def seed_social_data():
                     if not db.query(UserInterest).filter(UserInterest.user_id == u.id, UserInterest.category_id == cat.id).first():
                         db.add(UserInterest(user_id=u.id, category_id=cat.id))
 
-        # 5. Seed Learnings
         learnings_data = [
             {
                 "user": user_records["alex_dev"],
@@ -243,7 +229,6 @@ def seed_social_data():
             else:
                 learning_objs.append(existing_l)
 
-        # 6. Seed Goals & Tasks
         goals_data = [
             {"user": user_records["sarah_codes"], "title": "Launch UpFler MVP to Beta Users"},
             {"user": user_records["elena_fit"], "title": "Complete 30-Day Mobility & Strength Challenge"},
@@ -287,7 +272,6 @@ def seed_social_data():
                 db.flush()
             task_objs.append(t)
 
-        # 7. Seed Posts with Markdown & Relational Attachments
         now = datetime.now(UTC)
         posts_data = [
             {
@@ -536,7 +520,6 @@ def seed_social_data():
                     )
                     db.add(attachment)
 
-                # Add reactions from distinct other users (1 reaction per user)
                 available_reactors = [u for u in all_user_objs if u.id != p_data["user"].id]
                 for r_idx, r_type in enumerate(p_data["reactions"]):
                     if r_idx < len(available_reactors):
@@ -552,10 +535,14 @@ def seed_social_data():
                 post_count += 1
 
         db.commit()
-        print(f"Successfully seeded {len(user_records)} users, {len(learning_objs)} learnings, and {post_count} rich posts with attachments!")
-    except Exception as e:
+        logger.info(
+            "Social seed complete: %s users, %s learnings, %s posts added",
+            len(user_records),
+            len(learning_objs),
+            post_count,
+        )
+    except Exception:
         db.rollback()
-        print(f"Error seeding social data: {e}")
         raise
     finally:
         db.close()

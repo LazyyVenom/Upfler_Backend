@@ -11,7 +11,7 @@ from app.schemas.leaderboards import (
 )
 from app.services.focus import focus_stats
 from app.services.leaderboards import get_leaderboard
-from seed_data.seed_demo import DEMO_USERNAME, run_demo
+from seed_data.seed_demo import DEMO_USERNAME, TEMPLATES, run_demo
 
 
 def test_run_demo_is_idempotent_and_consistent(db):
@@ -60,3 +60,14 @@ def test_run_demo_is_idempotent_and_consistent(db):
     assert board["me"]["rank"] >= 1
 
     assert focus_stats(db, demo, None, None)["total_seconds"] > 0
+
+
+def test_fresh_user_sees_seeded_templates(db, client, auth_headers):
+    seed_base()
+    run_demo(db)
+    for name, _, _ in TEMPLATES:
+        response = client.get(
+            "/habits/templates", params={"search_query": name}, headers=auth_headers
+        )
+        assert response.status_code == 200
+        assert name in [row["name"] for row in response.json()["items"]]
