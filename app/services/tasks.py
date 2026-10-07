@@ -9,7 +9,7 @@ from app.models.rewards import RewardSource
 from app.models.tasks import Task
 from app.models.users import User
 from app.schemas.rewards import RewardSummary
-from app.schemas.tasks import TaskCreationRequest, TaskUpdateRequest
+from app.schemas.tasks import TaskCreationRequest, TaskStatsResponse, TaskUpdateRequest
 from app.services.rewards import award, revoke
 from app.utils.dates import default_end_time, default_start_time
 
@@ -100,3 +100,11 @@ def delete_task(db: Session, user: User, task_id: UUID) -> None:
     revoke(db, user, RewardSource.TASK_COMPLETE, str(task.id))
     db.delete(task)
     db.commit()
+
+
+def get_task_stats(db: Session, user_id: UUID) -> TaskStatsResponse:
+    completed_total, open_total = db.query(
+        func.count(Task.id).filter(Task.completed.is_(True)),
+        func.count(Task.id).filter(Task.completed.is_(False)),
+    ).filter(Task.user_id == user_id).one()
+    return TaskStatsResponse(completed_total=completed_total, open_total=open_total)

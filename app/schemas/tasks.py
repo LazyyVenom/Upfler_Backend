@@ -39,3 +39,8 @@ class TaskUpdateRequest(BaseModel):
     end_time: datetime | None = None
     publishing_type: PublishingType | None = None
     completed: bool | None = None
+
+
+class TaskStatsResponse(BaseModel):
+    completed_total: int
+    open_total: int
