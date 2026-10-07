@@ -8,6 +8,7 @@ from .habits.user_habits import UserHabit
 from .icons import Icon
 from .learnings import Learning
 from .levels import Level
+from .notifications import Notification, NotificationPreferences, NotificationType
 from .posts import AttachmentType, Post, PostAttachment, PostReaction, ReactionType
 from .rewards import RewardEvent, RewardSource, UserWallet
 from .social_profiles import SocialProfile
@@ -29,6 +30,9 @@ __all__ = [
     "Icon",
     "Learning",
     "Level",
+    "Notification",
+    "NotificationPreferences",
+    "NotificationType",
     "Post",
     "PostAttachment",
     "PostReaction",

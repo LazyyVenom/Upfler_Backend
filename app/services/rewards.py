@@ -68,7 +68,17 @@ def apply_side_effects(
     sign: int,
     source_id: str | None = None,
 ) -> None:
-    return None
+    if sign > 0 and source == RewardSource.LEVEL_UP:
+        from app.models.notifications import NotificationType
+        from app.services.notifications import notify
+
+        notify(
+            db,
+            user.id,
+            NotificationType.LEVEL_UP,
+            entity_id=source_id,
+            payload={"level": int(source_id)},
+        )
 
 
 def award(
