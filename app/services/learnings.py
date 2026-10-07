@@ -4,8 +4,10 @@ from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.models.learnings import Learning
+from app.models.rewards import RewardSource
 from app.models.users import User
 from app.schemas.learnings import LearningCreate, LearningUpdate
+from app.services.rewards import award, revoke
 
 
 def create_learning(db: Session, user: User, data: LearningCreate) -> Learning:
@@ -16,6 +18,8 @@ def create_learning(db: Session, user: User, data: LearningCreate) -> Learning:
         category=data.category,
     )
     db.add(learning)
+    db.flush()
+    award(db, user, RewardSource.LEARNING_CREATE, str(learning.id))
     db.commit()
     db.refresh(learning)
     return learning
@@ -70,5 +74,6 @@ def delete_learning(db: Session, user: User, learning_id: UUID) -> None:
     if not learning:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Learning not found")
 
+    revoke(db, user, RewardSource.LEARNING_CREATE, str(learning.id))
     db.delete(learning)
     db.commit()

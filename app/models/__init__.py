@@ -10,6 +10,7 @@ from .icons import Icon
 from .learnings import Learning
 from .levels import Level
 from .posts import AttachmentType, Post, PostAttachment, PostReaction, ReactionType
+from .rewards import RewardEvent, RewardSource, UserWallet
 from .social_profiles import SocialProfile
 from .tasks import Task
 from .trackers import ProgressTracker, ProgressTrackerEntry, TrackerUnit
@@ -38,6 +39,8 @@ __all__ = [
     "ProgressTrackerEntry",
     "PostReaction",
     "ReactionType",
+    "RewardEvent",
+    "RewardSource",
     "SocialProfile",
     "Task",
     "TrackerUnit",
@@ -46,4 +49,5 @@ __all__ = [
     "UserAvatar",
     "UserHabit",
     "UserInterest",
+    "UserWallet",
 ]

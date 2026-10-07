@@ -12,6 +12,7 @@ from app.models.habits.habit_loggings import HabitLogging, Status
 from app.models.habits.habit_templates import HabitTemplate
 from app.models.habits.user_habits import UserHabit
 from app.models.icons import Icon
+from app.models.rewards import RewardSource
 from app.models.units import Unit
 from app.models.users import User
 from app.schemas.common_enums import PublishingType, TargetType
@@ -21,6 +22,8 @@ from app.schemas.habits import (
     LogMode,
     TakeHabitRequest,
 )
+from app.schemas.rewards import RewardSummary
+from app.services.rewards import award, revoke
 from app.services.streaks import recompute_streak
 from app.utils.dates import local_today
 
@@ -176,7 +179,9 @@ def resolve_status(value: float, target_value: float) -> Status:
     return Status.INCOMPLETE
 
 
-def log_habit(db: Session, user: User, request: HabitLogPostRequest) -> HabitLogging:
+def log_habit(
+    db: Session, user: User, request: HabitLogPostRequest
+) -> tuple[HabitLogging, RewardSummary | None]:
     user_habit = get_user_habit(db, user.id, request.template_id)
     db.refresh(user_habit, with_for_update=True)
     statement = insert(HabitLogging).values(
@@ -201,10 +206,20 @@ def log_habit(db: Session, user: User, request: HabitLogPostRequest) -> HabitLog
     log_id = db.execute(statement).scalar_one()
     log = db.query(HabitLogging).filter(HabitLogging.id == log_id).with_for_update().one()
     log.status = resolve_status(log.value, user_habit.target_value)
-    recompute_streak(db, user_habit, local_today(user.timezone))
+    today = local_today(user.timezone)
+    recompute_streak(db, user_habit, today)
+    streak_source_id = f"{log.template_id}:{log.date.isoformat()}"
+    rewards = None
+    if log.status == Status.COMPLETE:
+        rewards = award(db, user, RewardSource.HABIT_COMPLETE, str(log.id))
+        if user_habit.current_streak_count >= 2 and log.date == today:
+            award(db, user, RewardSource.STREAK_DAY, streak_source_id)
+    else:
+        revoke(db, user, RewardSource.HABIT_COMPLETE, str(log.id))
+        revoke(db, user, RewardSource.STREAK_DAY, streak_source_id)
     db.commit()
     db.refresh(log)
-    return log
+    return log, rewards
 
 
 def list_habit_logs(
@@ -234,6 +249,8 @@ def delete_habit_log(db: Session, user: User, log_id: UUID) -> None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Log not found")
     user_habit = get_user_habit(db, user.id, log.template_id)
     db.refresh(user_habit, with_for_update=True)
+    revoke(db, user, RewardSource.HABIT_COMPLETE, str(log.id))
+    revoke(db, user, RewardSource.STREAK_DAY, f"{log.template_id}:{log.date.isoformat()}")
     db.delete(log)
     db.flush()
     recompute_streak(db, user_habit, local_today(user.timezone))

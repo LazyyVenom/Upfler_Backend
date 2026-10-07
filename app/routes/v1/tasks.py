@@ -9,9 +9,8 @@ from sqlalchemy.orm import Session
 from app.core.dependencies import get_current_user
 from app.db.database import get_db
 from app.models.users import User
-from app.schemas.tasks import CompleteTaskRequest, TaskCreationRequest, TaskResponse
+from app.schemas.tasks import TaskCreationRequest, TaskResponse, TaskUpdateRequest
 from app.services import tasks as tasks_service
-from app.utils.dates import default_end_time, default_start_time
 
 router = APIRouter(prefix="/tasks", tags=["Tasks"])
 
@@ -19,8 +18,8 @@ router = APIRouter(prefix="/tasks", tags=["Tasks"])
 @router.get("/me", response_model=Page[TaskResponse])
 def get_self_tasks(
     uncompleted_only: bool = Query(False),
-    start_time: datetime = Query(default_factory=default_start_time),
-    end_time: datetime = Query(default_factory=default_end_time),
+    start_time: datetime | None = Query(None),
+    end_time: datetime | None = Query(None),
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
@@ -41,13 +40,16 @@ def create_task(
 
 
 @router.patch("/{task_id}", response_model=TaskResponse)
-def mark_complete(
-    request: CompleteTaskRequest,
+def update_task(
+    request: TaskUpdateRequest,
     task_id: UUID = Path(...),
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
-    return tasks_service.set_task_completion(db, user.id, task_id, request.completed)
+    task, rewards = tasks_service.update_task(db, user, task_id, request)
+    response = TaskResponse.model_validate(task, from_attributes=True)
+    response.rewards = rewards
+    return response
 
 
 @router.delete("/{task_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -56,4 +58,4 @@ def delete_task(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
-    tasks_service.delete_task(db, user.id, task_id)
+    tasks_service.delete_task(db, user, task_id)
