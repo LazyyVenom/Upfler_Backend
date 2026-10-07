@@ -65,6 +65,7 @@ def get_public_user_habit_stats(
         target_user.id,
         start_date,
         end_date,
+        mine=bool(user and user.id == target_user.id),
         is_friend=is_friend,
         tz_name=target_user.timezone,
     )

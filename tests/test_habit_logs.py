@@ -96,7 +96,9 @@ def test_profile_streak_is_zero_when_lapsed(client, auth_headers, habit, db):
     log(client, auth_headers, habit, 5.0)
     user_habit = db.query(UserHabit).filter(UserHabit.template_id == habit).one()
     user_habit.current_streak_count = 3
-    user_habit.last_completed_period = datetime.datetime.now(datetime.UTC).date() - datetime.timedelta(days=10)
+    user_habit.last_completed_period = (
+        datetime.datetime.now(datetime.UTC).date() - datetime.timedelta(days=10)
+    )
     db.commit()
     profile = client.get(f"/users/profile/{me['username']}", headers=auth_headers).json()
     streaks = [row["streak"] for row in profile["user_progress"]["PUBLIC"]]

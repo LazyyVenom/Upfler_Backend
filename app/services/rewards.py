@@ -100,7 +100,7 @@ def apply_side_effects(
 
 def lock_user(db: Session, user: User) -> None:
     db.flush()
-    db.refresh(user, with_for_update=True)
+    db.refresh(user, with_for_update={"key_share": True})
 
 
 def award(

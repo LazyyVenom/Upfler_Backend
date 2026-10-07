@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.schemas.common_enums import PublishingType
 
@@ -13,13 +13,15 @@ class GoalBase(BaseModel):
     publishing_type: PublishingType
 
 
+class GoalCreationRequest(GoalBase):
+    title: str = Field(min_length=1, max_length=200)
+    description: str | None = Field(default=None, max_length=2000)
+    quote: str | None = Field(default=None, max_length=500)
+
+
 class GoalShortResponse(BaseModel):
     id: uuid.UUID
     title: str
-
-
-class GoalCreationRequest(GoalBase):
-    pass
 
 
 class GoalResponse(GoalBase):

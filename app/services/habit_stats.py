@@ -19,8 +19,9 @@ from app.schemas.analysis.habit_stats import (
     OverviewHabit,
     OverviewToday,
 )
+from app.schemas.common_enums import TargetType
 from app.services.habits import check_habit_access
-from app.services.streaks import effective_streak
+from app.services.streaks import effective_streak, next_period, period_start
 from app.utils.dates import local_today, to_local_date
 
 
@@ -42,6 +43,10 @@ def resolve_date_range(
     else:
         end_date = today
         start_date = today - timedelta(days=364)
+    if start_date > today:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, "Requested period is in the future"
+        )
     return start_date, end_date
 
 
@@ -92,7 +97,8 @@ def build_habit_stats(
         if log_status == Status.COMPLETE:
             completed_dates.add(log_date)
 
-    total_count = len(completed_dates)
+    target_type = user_habit.target_type or TargetType.DAILY
+    total_count = len({period_start(day, target_type) for day in completed_dates})
 
     today = local_today(tz_name)
     streak = effective_streak(
@@ -105,8 +111,12 @@ def build_habit_stats(
     first_day = start_date
     if user_habit.created_at:
         first_day = max(start_date, to_local_date(user_habit.created_at, tz_name))
-    elapsed_days = max((end_date - first_day).days + 1, 1)
-    completion_rate = min(total_count / elapsed_days, 1.0)
+    elapsed_periods = 0
+    cursor = period_start(first_day, target_type)
+    while cursor <= end_date:
+        elapsed_periods += 1
+        cursor = next_period(cursor, target_type)
+    completion_rate = min(total_count / max(elapsed_periods, 1), 1.0)
 
     return HabitStatsResponse(
         habit_id=habit_id,
@@ -139,6 +149,7 @@ def build_overview(db: Session, user: User, days: int) -> HabitOverviewResponse:
     )
 
     logs_by_template: dict[UUID, dict[date, tuple[float, Status]]] = {}
+    completed_periods: dict[UUID, set[date]] = {}
     if rows:
         logs = (
             db.query(
@@ -150,12 +161,23 @@ def build_overview(db: Session, user: User, days: int) -> HabitOverviewResponse:
             .filter(
                 HabitLogging.user_id == user.id,
                 HabitLogging.template_id.in_([row[0].template_id for row in rows]),
-                HabitLogging.date >= start_date,
+                HabitLogging.date
+                >= min(
+                    period_start(start_date, TargetType.WEEKLY),
+                    period_start(start_date, TargetType.MONTHLY),
+                ),
                 HabitLogging.date <= today,
             )
             .all()
         )
+        target_types = {row[0].template_id: row[0].target_type for row in rows}
         for template_id, log_date, value, log_status in logs:
+            if log_status == Status.COMPLETE:
+                completed_periods.setdefault(template_id, set()).add(
+                    period_start(log_date, target_types[template_id])
+                )
+            if log_date < start_date:
+                continue
             logs_by_template.setdefault(template_id, {})[log_date] = (
                 round(float(value), 2) if value is not None else 0.0,
                 log_status,
@@ -165,10 +187,11 @@ def build_overview(db: Session, user: User, days: int) -> HabitOverviewResponse:
     completed_per_day: dict[date, int] = dict.fromkeys(dates, 0)
     for user_habit, name, abbreviation in rows:
         template_logs = logs_by_template.get(user_habit.template_id, {})
+        habit_periods = completed_periods.get(user_habit.template_id, set())
         cells: list[OverviewDay] = []
         for day in dates:
             value, log_status = template_logs.get(day, (0.0, Status.INCOMPLETE))
-            if log_status == Status.COMPLETE:
+            if period_start(day, user_habit.target_type) in habit_periods:
                 completed_per_day[day] += 1
             cells.append(OverviewDay(date=day, value=value, status=log_status.value))
         habits.append(

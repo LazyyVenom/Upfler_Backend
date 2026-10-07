@@ -2,6 +2,7 @@ from typing import Any, Dict, List
 from collections import defaultdict
 from fastapi import HTTPException, status
 from sqlalchemy import func, tuple_
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from app.models.avatars import AssetTier, AvatarAsset, UserAvatar
@@ -143,31 +144,26 @@ def save_user_avatar(
                         detail=f"Locked item: {slot}/{value}",
                     )
 
-    user_avatar = (
-        db.query(UserAvatar).filter(UserAvatar.user_id == user.id).first()
+    statement = insert(UserAvatar).values(
+        user_id=user.id,
+        loadout=payload.loadout,
+        svg_data=payload.svg_data,
+        version=1,
     )
-
-    if not user_avatar:
-        user_avatar = UserAvatar(
-            user_id=user.id,
-            loadout=payload.loadout,
-            svg_data=payload.svg_data,
-            version=1,
-        )
-        db.add(user_avatar)
-    else:
-        user_avatar.loadout = payload.loadout
-        user_avatar.svg_data = payload.svg_data
-        user_avatar.version += 1
-
+    loadout, svg_data, version = db.execute(
+        statement.on_conflict_do_update(
+            index_elements=[UserAvatar.user_id],
+            set_={
+                "loadout": statement.excluded.loadout,
+                "svg_data": statement.excluded.svg_data,
+                "version": UserAvatar.version + 1,
+                "updated_at": func.now(),
+            },
+        ).returning(UserAvatar.loadout, UserAvatar.svg_data, UserAvatar.version)
+    ).one()
     db.commit()
-    db.refresh(user_avatar)
 
-    return UserAvatarResponse(
-        loadout=user_avatar.loadout,
-        svg_data=user_avatar.svg_data,
-        version=user_avatar.version,
-    )
+    return UserAvatarResponse(loadout=loadout, svg_data=svg_data, version=version)
 
 
 def get_avatar_svg_by_username(db: Session, username: str) -> str:

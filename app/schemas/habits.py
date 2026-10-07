@@ -8,6 +8,7 @@ from app.models.habits.habit_loggings import Status
 from app.models.habits.habit_templates import HabitType
 from app.schemas.common_enums import PublishingType, TargetType
 from app.schemas.rewards import RewardSummary
+from app.schemas.trackers import FiniteFloat
 
 
 class HabitTemplateResponse(BaseModel):
@@ -90,9 +91,23 @@ class LogMode(enum.StrEnum):
 
 
 class HabitLogPostRequest(HabitLogBase):
+    model_config = ConfigDict(allow_inf_nan=False)
+
     template_id: UUID
-    value: float
+    value: FiniteFloat
     mode: LogMode = LogMode.SET
+    client_request_id: UUID | None = None
+
+
+class UnitResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    name: str
+    abbreviation: str | None = None
+    min_value: float
+    max_value: float
+    step_size: float | None = None
 
 
 class HabitLogListItem(BaseModel):
