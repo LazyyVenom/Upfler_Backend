@@ -62,7 +62,7 @@ def test_change_password(client, auth_headers):
         json={"current_password": "password123", "new_password": "newpassword1"},
         headers=auth_headers,
     )
-    assert ok.status_code == 204
+    assert ok.status_code == 200
     login = client.post(
         "/auth/login", json={"identifier": me_body["username"], "password": "newpassword1"}
     )
