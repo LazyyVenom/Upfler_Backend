@@ -35,7 +35,7 @@ class UserPatch(BaseModel):
     first_name: str | None = Field(default=None, min_length=1, max_length=50)
     last_name: str | None = Field(default=None, max_length=50)
     bio: str | None = Field(default=None, max_length=500)
-    country_code: str | None = Field(default=None, min_length=2, max_length=2)
+    country_code: str | None = Field(default=None, pattern=r"^[A-Z]{2}$")
     accent_color: AccentId | None = None
     theme: ThemeMode | None = None
     timezone: str | None = None

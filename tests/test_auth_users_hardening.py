@@ -297,3 +297,59 @@ def test_500_carries_cors_headers(app):
 def test_bearer_scheme_in_openapi(client):
     schemes = client.get("/openapi.json").json()["components"]["securitySchemes"]
     assert any(s.get("scheme") == "bearer" for s in schemes.values())
+
+
+def test_google_link_unverified_account_clears_password(db, client):
+    from app.models.users import User
+    from app.services.auth import get_or_create_google_user
+
+    _, body = register(client)
+    user = db.query(User).filter(User.username == body["username"]).one()
+    user.password_reset_token = "reset"
+    user.email_verification_token = "verify"
+    db.commit()
+    linked = get_or_create_google_user(db, {"email": body["email"], "given_name": "G"})
+    db.refresh(linked)
+    assert linked.id == user.id
+    assert linked.email_verified is True
+    assert linked.password_hash is None
+    assert linked.password_reset_token is None
+    assert linked.email_verification_token is None
+    login = client.post(
+        "/auth/login", json={"identifier": body["username"], "password": body["password"]}
+    )
+    assert login.status_code == 401
+
+
+def test_google_link_verified_account_keeps_password(db, client):
+    from app.models.users import User
+    from app.services.auth import get_or_create_google_user
+
+    _, body = register(client)
+    user = db.query(User).filter(User.username == body["username"]).one()
+    user.email_verified = True
+    db.commit()
+    linked = get_or_create_google_user(db, {"email": body["email"], "given_name": "G"})
+    db.refresh(linked)
+    assert linked.password_hash is not None
+    login = client.post(
+        "/auth/login", json={"identifier": body["username"], "password": body["password"]}
+    )
+    assert login.status_code == 200
+
+
+@pytest.mark.parametrize("code", ["12", "zz", "in", "I1", "IND"])
+def test_invalid_country_code_is_422(client, code):
+    a, _ = register(client)
+    response = client.patch("/users/me", json={"country_code": code}, headers=headers_for(a))
+    assert response.status_code == 422
+
+
+def test_valid_country_code_and_null(client):
+    a, _ = register(client)
+    ok = client.patch("/users/me", json={"country_code": "IN"}, headers=headers_for(a))
+    assert ok.status_code == 200
+    assert ok.json()["country_code"] == "IN"
+    cleared = client.patch("/users/me", json={"country_code": None}, headers=headers_for(a))
+    assert cleared.status_code == 200
+    assert cleared.json()["country_code"] is None

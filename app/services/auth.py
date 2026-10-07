@@ -109,7 +109,11 @@ def get_or_create_google_user(db: Session, user_info: dict) -> User:
         if user.account_status != AccountStatus.ACTIVE:
             raise INACTIVE_ACCOUNT
         if not user.email_verified:
+            user.password_hash = None
+            user.password_reset_token = None
+            user.email_verification_token = None
             user.email_verified = True
+            user.token_version = (user.token_version or 0) + 1
             db.commit()
         return user
 
