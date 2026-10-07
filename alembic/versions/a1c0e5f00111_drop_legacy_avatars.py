@@ -19,9 +19,12 @@ depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
-    op.drop_constraint("users_avatar_id_fkey", "users", type_="foreignkey")
-    op.drop_column("users", "avatar_id")
-    op.drop_table("avatars")
+    inspector = sa.inspect(op.get_bind())
+    for fk in inspector.get_foreign_keys("users"):
+        if "avatar_id" in fk["constrained_columns"] and fk.get("name"):
+            op.drop_constraint(fk["name"], "users", type_="foreignkey")
+    op.execute("ALTER TABLE users DROP COLUMN IF EXISTS avatar_id")
+    op.execute("DROP TABLE IF EXISTS avatars")
 
 
 def downgrade() -> None:
