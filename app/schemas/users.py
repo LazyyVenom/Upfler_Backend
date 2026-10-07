@@ -42,7 +42,7 @@ class UserPatch(BaseModel):
     @classmethod
     def validate_timezone(cls, value):
         if value is None:
-            return value
+            raise ValueError("Timezone cannot be null")
         try:
             ZoneInfo(value)
         except (KeyError, ValueError, OSError):

@@ -48,6 +48,9 @@ def delete_account(db: Session, user: User, password: str | None) -> None:
     user.last_name = None
     user.bio = None
     user.password_hash = None
+    user.password_reset_token = None
+    user.email_verification_token = None
+    user.country_code = None
     db.query(SocialProfile).filter(SocialProfile.user_id == user.id).delete()
     db.query(Follow).filter(
         or_(Follow.follower_id == user.id, Follow.following_id == user.id)
