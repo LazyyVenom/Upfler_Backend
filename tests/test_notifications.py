@@ -85,3 +85,46 @@ def test_inactive_actor_notifications_hidden(client, db):
     db.commit()
     assert client.get("/notifications", headers=bob).json()["items"] == []
     assert client.get("/notifications/unread-count", headers=bob).json()["count"] == 0
+
+
+def make_post(client, headers):
+    return client.post(
+        "/social/posts", json={"content": "x", "publishing_type": "PUBLIC"}, headers=headers
+    ).json()["id"]
+
+
+def test_parallel_identical_reactions_never_500(client):
+    from concurrent.futures import ThreadPoolExecutor
+
+    bob, _ = register(client, "rcbob")
+    post_id = make_post(client, bob)
+    reactors = [register(client, f"rcalice{index}")[0] for index in range(4)]
+
+    def react(headers):
+        return client.post(
+            f"/social/posts/{post_id}/react", json={"reaction_type": "FIRE"}, headers=headers
+        ).status_code
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        codes = list(pool.map(react, [headers for headers in reactors for _ in range(2)]))
+    assert set(codes) == {200}
+
+
+def test_deleted_users_reactions_are_not_counted(client):
+    alice, _ = register(client, "dalice")
+    bob, _ = register(client, "dbob")
+    post_id = make_post(client, bob)
+    client.post(f"/social/posts/{post_id}/react", json={"reaction_type": "FIRE"}, headers=alice)
+    client.request("DELETE", "/users/me", json={"password": "password123"}, headers=alice)
+    post = client.get(f"/social/posts/{post_id}", headers=bob).json()
+    assert post["reactions"]["fire"] == 0
+
+
+def test_deleting_post_removes_its_reaction_notifications(client):
+    alice, _ = register(client, "dpalice")
+    bob, _ = register(client, "dpbob")
+    post_id = make_post(client, bob)
+    client.post(f"/social/posts/{post_id}/react", json={"reaction_type": "FIRE"}, headers=alice)
+    assert client.get("/notifications/unread-count", headers=bob).json()["count"] == 1
+    assert client.delete(f"/social/posts/{post_id}", headers=bob).status_code == 204
+    assert client.get("/notifications/unread-count", headers=bob).json()["count"] == 0

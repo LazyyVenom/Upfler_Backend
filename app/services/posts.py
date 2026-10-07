@@ -7,10 +7,10 @@ from sqlalchemy.orm import Session, joinedload
 from app.models.follows import Follow
 from app.models.habits.habit_loggings import HabitLogging
 from app.models.learnings import Learning
-from app.models.notifications import NotificationType
+from app.models.notifications import Notification, NotificationType
 from app.models.posts import AttachmentType, Post, PostAttachment, PostReaction, ReactionType
 from app.models.user_interests import UserInterest
-from app.models.users import User
+from app.models.users import AccountStatus, User
 from app.schemas.common_enums import PublishingType
 from app.schemas.social.posts import (
     AuthorInfo,
@@ -70,7 +70,12 @@ def _build_post_response(
     reactions_counts = {ReactionType.FIRE: 0, ReactionType.CLAP: 0, ReactionType.ROCKET: 0, ReactionType.INSPIRED: 0}
     user_reacts = {ReactionType.FIRE: False, ReactionType.CLAP: False, ReactionType.ROCKET: False, ReactionType.INSPIRED: False}
 
-    reactions = db.query(PostReaction).filter(PostReaction.post_id == post.id).all()
+    reactions = (
+        db.query(PostReaction)
+        .join(User, User.id == PostReaction.user_id)
+        .filter(PostReaction.post_id == post.id, User.account_status == AccountStatus.ACTIVE)
+        .all()
+    )
     for r in reactions:
         reactions_counts[r.reaction_type] = reactions_counts.get(r.reaction_type, 0) + 1
         if current_user_id and r.user_id == current_user_id:
@@ -283,6 +288,10 @@ def delete_post(db: Session, post_id: UUID, current_user: User) -> None:
     if post.user_id != current_user.id:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Cannot delete someone else's post")
 
+    db.query(Notification).filter(
+        Notification.type == NotificationType.REACTION.value,
+        Notification.entity_key == str(post.id),
+    ).delete(synchronize_session=False)
     db.delete(post)
     db.commit()
 
@@ -306,6 +315,7 @@ def toggle_reaction(
     post = (
         db.query(Post)
         .filter(Post.id == post_id, Post.deleted_at.is_(None))
+        .with_for_update()
         .first()
     )
     if not post:
