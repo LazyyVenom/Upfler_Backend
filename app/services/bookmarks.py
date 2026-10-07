@@ -11,7 +11,7 @@ from app.models.categories import Category
 from app.models.follows import Follow
 from app.models.habits.habit_templates import HabitTemplate
 from app.models.posts import Post
-from app.models.users import User
+from app.models.users import AccountStatus, User
 from app.schemas.bookmarks import BookmarkAuthor, BookmarkItem
 from app.schemas.common_enums import PublishingType
 from app.services.habits import get_template_or_404
@@ -28,8 +28,15 @@ def _visible_post_clause(viewer_id: UUID):
             backward.follower_id == Post.user_id, backward.following_id == viewer_id
         ),
     )
+    author = aliased(User)
+    active_author = exists().where(
+        author.id == Post.user_id,
+        author.deleted_at.is_(None),
+        author.account_status == AccountStatus.ACTIVE,
+    )
     return and_(
         Post.deleted_at.is_(None),
+        active_author,
         or_(
             Post.user_id == viewer_id,
             Post.publishing_type == PublishingType.PUBLIC,
@@ -164,7 +171,9 @@ def to_bookmark_items(rows) -> list[BookmarkItem]:
                         username=row.author_username,
                         name=full_name,
                         avatar_url=row.author_avatar or None,
-                    ),
+                    )
+                    if row.author_username
+                    else None,
                 )
             )
         else:

@@ -54,3 +54,23 @@ def test_bookmark_template(client, auth_headers, habit):
 def test_unknown_target_404(client, auth_headers):
     missing = "00000000-0000-0000-0000-000000000000"
     assert client.put(f"/bookmarks/POST/{missing}", headers=auth_headers).status_code == 404
+
+
+def test_deleted_author_post_hidden_and_not_bookmarkable(client, auth_headers, db):
+    from datetime import UTC, datetime
+
+    from app.models.users import AccountStatus, User
+
+    other = register(client, "bmgone")
+    saved_id = post(client, other)
+    unsaved_id = post(client, other)
+    client.put(f"/bookmarks/POST/{saved_id}", headers=auth_headers)
+    assert client.get("/bookmarks", headers=auth_headers).json()["total"] == 1
+
+    user = db.query(User).filter(User.username == "bmgone").one()
+    user.account_status = AccountStatus.DELETED
+    user.deleted_at = datetime.now(UTC)
+    db.commit()
+
+    assert client.get("/bookmarks", headers=auth_headers).json()["total"] == 0
+    assert client.put(f"/bookmarks/POST/{unsaved_id}", headers=auth_headers).status_code == 404
