@@ -1,9 +1,11 @@
 from typing import Any, Dict, List
 from collections import defaultdict
 from fastapi import HTTPException, status
+from sqlalchemy import func, tuple_
 from sqlalchemy.orm import Session
 
 from app.models.avatars import AssetTier, AvatarAsset, UserAvatar
+from app.models.habits.user_habits import UserHabit
 from app.models.users import AccountType, User
 from app.schemas.avatars import (
     AvatarAssetResponse,
@@ -11,6 +13,7 @@ from app.schemas.avatars import (
     AvatarSaveRequest,
     UserAvatarResponse,
 )
+from app.services.treasure import has_card_unlock
 from app.services.xp import get_xp_status
 
 
@@ -27,8 +30,22 @@ def is_user_premium(user: User) -> bool:
     return getattr(user, "is_premium", False)
 
 
+def get_best_streak(db: Session, user: User) -> int:
+    return (
+        db.query(func.max(UserHabit.current_streak_count))
+        .filter(UserHabit.user_id == user.id)
+        .scalar()
+        or 0
+    )
+
+
 def evaluate_asset_unlocked(
-    asset: AvatarAsset, user: User, user_level: int, is_premium: bool
+    db: Session,
+    asset: AvatarAsset,
+    user: User,
+    user_level: int,
+    is_premium: bool,
+    best_streak: int = 0,
 ) -> bool:
     """Evaluates whether an asset is unlocked for a given user at runtime."""
     tier = asset.tier
@@ -39,8 +56,9 @@ def evaluate_asset_unlocked(
     if tier == AssetTier.LEVEL.value:
         return user_level >= asset.required_value
     if tier == AssetTier.STREAK.value:
-        # Defaults to true if required_value is 0 or checks progression
-        return user_level >= (asset.required_value // 2) or asset.required_value == 0
+        return best_streak >= asset.required_value
+    if tier == AssetTier.CARD.value:
+        return has_card_unlock(db, user.id, f"{asset.slot}:{asset.slug}")
     return False
 
 
@@ -57,12 +75,13 @@ def get_avatar_manifest(db: Session, user: User) -> AvatarManifestResponse:
 
     user_level = get_user_level(db, user)
     premium_status = is_user_premium(user)
+    best_streak = get_best_streak(db, user)
 
     items_by_slot: Dict[str, List[AvatarAssetResponse]] = defaultdict(list)
 
     for asset in assets:
         is_unlocked = evaluate_asset_unlocked(
-            asset, user, user_level, premium_status
+            db, asset, user, user_level, premium_status, best_streak
         )
         item_response = AvatarAssetResponse(
             slug=asset.slug,
@@ -99,6 +118,31 @@ def save_user_avatar(
     """
     Validates that equipped items are unlocked, then saves the loadout and pre-rendered SVG.
     """
+    equipped = [
+        (slot, value)
+        for slot, value in (payload.loadout or {}).items()
+        if isinstance(value, str)
+    ]
+    if equipped:
+        known = {
+            (asset.slot, asset.slug): asset
+            for asset in db.query(AvatarAsset).filter(
+                tuple_(AvatarAsset.slot, AvatarAsset.slug).in_(equipped)
+            )
+        }
+        if known:
+            user_level = get_user_level(db, user)
+            premium_status = is_user_premium(user)
+            best_streak = get_best_streak(db, user)
+            for (slot, value), asset in known.items():
+                if not evaluate_asset_unlocked(
+                    db, asset, user, user_level, premium_status, best_streak
+                ):
+                    raise HTTPException(
+                        status_code=status.HTTP_403_FORBIDDEN,
+                        detail=f"Locked item: {slot}/{value}",
+                    )
+
     user_avatar = (
         db.query(UserAvatar).filter(UserAvatar.user_id == user.id).first()
     )

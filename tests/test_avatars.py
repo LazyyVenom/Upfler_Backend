@@ -32,26 +32,26 @@ def test_user_avatar_lifecycle(client, auth_headers):
     # 2. PUT /avatars/me saves the active loadout + SVG
     payload = {
         "loadout": {
-            "hairStyle": "spiky",
-            "headwear": "trainerCap",
-            "glasses": "pixelShades",
-            "facialHair": "lightBeard",
+            "hairStyle": "trainer",
+            "headwear": "none",
+            "glasses": "none",
+            "facialHair": "none",
             "skinTone": "peach",
-            "hairColor": "silver",
+            "hairColor": "brown",
         },
         "svg_data": "data:image/svg+xml;utf8,<svg viewBox='0 0 32 32'><rect width='32' height='32' fill='#234e40'/></svg>",
     }
     res_save = client.put("/avatars/me", json=payload, headers=auth_headers)
     assert res_save.status_code == 200
     save_data = res_save.json()
-    assert save_data["loadout"]["hairStyle"] == "spiky"
-    assert save_data["loadout"]["headwear"] == "trainerCap"
+    assert save_data["loadout"]["hairStyle"] == "trainer"
+    assert save_data["loadout"]["headwear"] == "none"
     assert save_data["version"] >= 1
 
     # 3. GET /avatars/me returns the saved loadout
     res_get_updated = client.get("/avatars/me", headers=auth_headers)
     assert res_get_updated.status_code == 200
-    assert res_get_updated.json()["loadout"]["hairStyle"] == "spiky"
+    assert res_get_updated.json()["loadout"]["hairStyle"] == "trainer"
 
     # 4. Fetch user details to get username
     res_user = client.get("/users/me", headers=auth_headers)
@@ -70,3 +70,15 @@ def test_user_avatar_lifecycle(client, auth_headers):
     res_profile = client.get(f"/users/profile/{username}", headers=auth_headers)
     assert res_profile.status_code == 200
     assert res_profile.json()["avatar_url"] == payload["svg_data"]
+
+
+def test_saving_locked_item_is_rejected(client, auth_headers, db):
+    from app.db.seed import seed_avatar_assets_table
+
+    seed_avatar_assets_table(db)
+    response = client.put(
+        "/avatars/me",
+        json={"loadout": {"skinTone": "deepBronze"}, "svg_data": "data:image/svg+xml,<svg/>"},
+        headers=auth_headers,
+    )
+    assert response.status_code == 403

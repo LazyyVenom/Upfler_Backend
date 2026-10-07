@@ -42,6 +42,7 @@ class AssetTier(str, enum.Enum):
     STREAK = "STREAK"
     LEVEL = "LEVEL"
     ACHIEVEMENT = "ACHIEVEMENT"
+    CARD = "CARD"
 
 
 class AvatarAsset(Base):
