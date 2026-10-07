@@ -27,6 +27,9 @@ from app.services.rewards import award, revoke
 from app.services.streaks import recompute_streak
 from app.utils.dates import local_today
 
+MAX_BACKFILL_DAYS = 30
+REWARD_WINDOW_DAYS = 1
+
 
 def get_user_habit_progress(db: Session, user: User) -> RowReturningQuery:
     today = local_today(user.timezone)
@@ -211,7 +214,8 @@ def _apply_log(
     streak_source_id = f"{log.template_id}:{log.date.isoformat()}"
     rewards = None
     if log.status == Status.COMPLETE:
-        rewards = award(db, user, RewardSource.HABIT_COMPLETE, str(log.id))
+        if log.date >= today - timedelta(days=REWARD_WINDOW_DAYS):
+            rewards = award(db, user, RewardSource.HABIT_COMPLETE, str(log.id))
         if user_habit.current_streak_count >= 2 and log.date == today:
             award(db, user, RewardSource.STREAK_DAY, streak_source_id)
     else:
@@ -223,6 +227,16 @@ def _apply_log(
 def log_habit(
     db: Session, user: User, request: HabitLogPostRequest
 ) -> tuple[HabitLogging, RewardSummary | None]:
+    today = local_today(user.timezone)
+    if request.date > today:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, "Log date cannot be in the future"
+        )
+    if request.date < today - timedelta(days=MAX_BACKFILL_DAYS):
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            f"Log date cannot be more than {MAX_BACKFILL_DAYS} days ago",
+        )
     log, rewards = _apply_log(db, user, request)
     db.commit()
     db.refresh(log)
