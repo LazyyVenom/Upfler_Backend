@@ -183,3 +183,59 @@ def test_negative_pet_xp_drops_levels():
     pet = UserPet(level=3, xp=10)
     apply_pet_xp(pet, -500)
     assert (pet.level, pet.xp) == (1, 0)
+
+
+def post_raw(client, method, url, headers, body):
+    return client.request(
+        method, url, content=body, headers={**headers, "Content-Type": "application/json"}
+    )
+
+
+def test_tracker_floats_reject_inf_and_nan(client, auth_headers):
+    created = post_raw(
+        client, "POST", "/progress-trackers", auth_headers,
+        '{"title": "Fund", "target_value": Infinity}',
+    )
+    assert created.status_code == 422
+    tracker = client.post(
+        "/progress-trackers", json={"title": "Fund", "target_value": 100}, headers=auth_headers
+    ).json()
+    base = f"/progress-trackers/{tracker['id']}"
+    assert post_raw(client, "POST", f"{base}/entries", auth_headers, '{"amount": NaN}').status_code == 422
+    assert post_raw(client, "PUT", f"{base}/value", auth_headers, '{"value": NaN}').status_code == 422
+    assert post_raw(client, "PATCH", base, auth_headers, '{"step": Infinity}').status_code == 422
+    assert client.get("/progress-trackers", headers=auth_headers).json()[0]["current_value"] == 0
+
+
+def test_patch_me_rejects_null_first_name_and_username(client, auth_headers):
+    for field in ("first_name", "username"):
+        response = client.patch("/users/me", json={field: None}, headers=auth_headers)
+        assert response.status_code == 422, field
+    me = client.get("/users/me", headers=auth_headers)
+    assert me.status_code == 200
+    assert me.json()["username"]
+
+
+def test_get_me_survives_null_username(client, auth_headers, db):
+    from app.models.users import User
+
+    user = db.query(User).order_by(User.created_at.desc()).first()
+    user.username = None
+    db.commit()
+    response = client.get("/users/me", headers=auth_headers)
+    assert response.status_code == 200
+    assert response.json()["username"] is None
+
+
+def test_creating_completed_task_sets_completed_at_and_awards(client, auth_headers):
+    response = client.post(
+        "/tasks", json={"title": "done", "completed": True}, headers=auth_headers
+    )
+    assert response.status_code == 201
+    body = response.json()
+    assert body["completed_at"] is not None
+    assert body["rewards"]["xp"] == 30
+    assert xp(client, auth_headers) == 30
+    open_task = client.post("/tasks", json={"title": "open"}, headers=auth_headers).json()
+    assert open_task["completed_at"] is None
+    assert open_task["rewards"] is None

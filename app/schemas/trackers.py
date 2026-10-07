@@ -1,25 +1,39 @@
+import math
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
+
+
+def _mark_non_finite(value):
+    if isinstance(value, float) and not math.isfinite(value):
+        return "non-finite"
+    return value
+
+
+FiniteFloat = Annotated[float, BeforeValidator(_mark_non_finite)]
 
 
 class TrackerCreate(BaseModel):
+    model_config = ConfigDict(allow_inf_nan=False)
+
     title: str = Field(min_length=1, max_length=120)
-    target_value: float = Field(gt=0)
+    target_value: FiniteFloat = Field(gt=0)
     unit_label: str | None = Field(default=None, max_length=16)
     unit_position: Literal["prefix", "suffix"] = "suffix"
-    step: float = Field(default=1, gt=0)
+    step: FiniteFloat = Field(default=1, gt=0)
     color_theme: str | None = Field(default=None, max_length=24)
 
 
 class TrackerUpdate(BaseModel):
+    model_config = ConfigDict(allow_inf_nan=False)
+
     title: str | None = Field(default=None, min_length=1, max_length=120)
-    target_value: float | None = Field(default=None, gt=0)
+    target_value: FiniteFloat | None = Field(default=None, gt=0)
     unit_label: str | None = Field(default=None, max_length=16)
     unit_position: Literal["prefix", "suffix"] | None = None
-    step: float | None = Field(default=None, gt=0)
+    step: FiniteFloat | None = Field(default=None, gt=0)
     color_theme: str | None = Field(default=None, max_length=24)
 
 
@@ -38,12 +52,16 @@ class TrackerResponse(BaseModel):
 
 
 class EntryCreate(BaseModel):
-    amount: float
+    model_config = ConfigDict(allow_inf_nan=False)
+
+    amount: FiniteFloat
     note: str | None = None
 
 
 class SetValueRequest(BaseModel):
-    value: float
+    model_config = ConfigDict(allow_inf_nan=False)
+
+    value: FiniteFloat
     note: str | None = None
 
 

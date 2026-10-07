@@ -37,18 +37,26 @@ def get_user_tasks(
     return tasks.order_by(Task.created_at)
 
 
-def create_task(db: Session, user_id: UUID, request: TaskCreationRequest) -> Task:
+def create_task(
+    db: Session, user: User, request: TaskCreationRequest
+) -> tuple[Task, RewardSummary | None]:
     task = Task(
-        user_id=user_id,
+        user_id=user.id,
         title=request.title,
-        completed=request.completed,
+        completed=bool(request.completed),
         publishing_type=request.publishing_type,
         end_time=request.end_time,
     )
+    rewards = None
+    if task.completed:
+        task.completed_at = func.now()
     db.add(task)
+    db.flush()
+    if task.completed:
+        rewards = award(db, user, RewardSource.TASK_COMPLETE, str(task.id))
     db.commit()
     db.refresh(task)
-    return task
+    return task, rewards
 
 
 def get_owned_task(db: Session, user_id: UUID, task_id: UUID) -> Task:
