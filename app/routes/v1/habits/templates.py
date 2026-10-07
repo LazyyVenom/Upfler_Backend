@@ -31,7 +31,7 @@ def list_habit_templates(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
-    return paginate(search_templates(db, category_id, search_query))
+    return paginate(search_templates(db, user.id, category_id, search_query))
 
 
 @router.post(
@@ -58,4 +58,4 @@ def get_habit_template(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
-    return get_template_or_404(db, template_id)
+    return get_template_or_404(db, template_id, user.id)

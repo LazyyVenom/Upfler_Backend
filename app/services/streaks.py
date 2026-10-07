@@ -45,12 +45,12 @@ def longest_run(completed: set[date], target_type: TargetType) -> int:
         cursor = start
         while cursor in completed:
             length += 1
-            cursor = _next_period(cursor, target_type)
+            cursor = next_period(cursor, target_type)
         best = max(best, length)
     return best
 
 
-def _next_period(start: date, target_type: TargetType) -> date:
+def next_period(start: date, target_type: TargetType) -> date:
     if target_type == TargetType.WEEKLY:
         return start + timedelta(days=7)
     if target_type == TargetType.MONTHLY:
