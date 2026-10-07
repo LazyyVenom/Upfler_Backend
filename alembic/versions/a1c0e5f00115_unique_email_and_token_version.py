@@ -1,7 +1,7 @@
 """unique_email_and_token_version
 
 Revision ID: a1c0e5f00115
-Revises: a1c0e5f00110
+Revises: a1c0e5f00111
 Create Date: 2026-10-08 20:00:00.000000
 
 """
@@ -13,7 +13,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "a1c0e5f00115"
-down_revision: str | Sequence[str] | None = "a1c0e5f00110"
+down_revision: str | Sequence[str] | None = "a1c0e5f00111"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

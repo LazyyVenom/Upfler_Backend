@@ -30,7 +30,7 @@ async def reject_unsafe_input(request: Request) -> None:
             raise _reject("Query parameters contain invalid characters")
 
     page = request.query_params.get("page")
-    if page is not None and page.strip().lstrip("+-").isdigit() and int(page) > MAX_PAGE:
+    if page is not None and page.strip().lstrip("+-").isdecimal() and int(page) > MAX_PAGE:
         raise _reject(f"page must be at most {MAX_PAGE}")
 
     content_type = request.headers.get("content-type", "")

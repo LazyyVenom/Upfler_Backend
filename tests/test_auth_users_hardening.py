@@ -246,6 +246,10 @@ def test_huge_page_is_422(client):
         "/users/me/followers", params={"page": "99999999999999999999"}, headers=headers_for(a)
     )
     assert response.status_code == 422
+    superscript = client.get(
+        "/users/me/followers", params={"page": "\u00b2"}, headers=headers_for(a)
+    )
+    assert superscript.status_code == 422
 
 
 def test_nul_bytes_are_422(client):
