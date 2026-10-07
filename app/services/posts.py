@@ -292,11 +292,7 @@ def get_user_posts(
     viewer_id = current_user.id if current_user else None
     author_id = (
         db.query(User.id)
-        .filter(
-            User.username == username,
-            User.deleted_at.is_(None),
-            User.account_status == AccountStatus.ACTIVE,
-        )
+        .filter(User.username == username, active_user_clause())
         .scalar()
     )
     if author_id is None:

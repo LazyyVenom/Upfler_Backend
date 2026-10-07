@@ -783,7 +783,10 @@ def run_demo(db: Session) -> dict:
 def main() -> None:
     db = SessionLocal()
     try:
-        logger.info("Demo seed complete: %s", run_demo(db))
+        result = run_demo(db)
+        logger.info("Demo seed complete: %s", result)
+        if result["created"]:
+            logger.info("Demo login: %s / %s", DEMO_USERNAME, DEMO_PASSWORD)
     finally:
         db.close()
 

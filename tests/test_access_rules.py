@@ -145,7 +145,7 @@ def test_missing_avatar_is_null_everywhere(client):
     follow(client, me, other_name)
     assert client.get("/users/me", headers=me).json()["avatar_url"] is None
     assert client.get(f"/users/profile/{other_name}", headers=me).json()["avatar_url"] is None
-    rows = client.get("/users/me/followers", headers=me).json()["items"]
+    rows = client.get(f"/users/{name}/followers", headers=me).json()["items"]
     assert rows[0]["avatar_url"] is None
     found = client.get(f"/users/search?query={other_name}", headers=me)
     if found.status_code == 200:

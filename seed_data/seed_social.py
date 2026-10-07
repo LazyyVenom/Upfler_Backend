@@ -120,6 +120,7 @@ def seed_social_data():
     db: Session = SessionLocal()
     try:
         user_records = {}
+        created_users = 0
         for u in SOCIAL_USERS:
             user = db.query(User).filter(User.username == u["username"]).first()
             if not user:
@@ -139,6 +140,7 @@ def seed_social_data():
                 )
                 db.add(user)
                 db.flush()
+                created_users += 1
 
             user_av = db.query(UserAvatar).filter(UserAvatar.user_id == user.id).first()
             if not user_av:
@@ -545,6 +547,8 @@ def seed_social_data():
             len(learning_objs),
             post_count,
         )
+        if created_users:
+            logger.info("Social seed login password: %s", SOCIAL_PASSWORD)
     except Exception:
         db.rollback()
         raise
