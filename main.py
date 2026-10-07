@@ -13,6 +13,7 @@ from app.routes.v1 import (
     categories,
     goals,
     google_auth,
+    leaderboards,
     learnings,
     notifications,
     rewards,
@@ -78,6 +79,7 @@ app.include_router(habit_logs.router)
 app.include_router(notifications.router)
 app.include_router(bookmarks.router)
 app.include_router(trackers.router)
+app.include_router(leaderboards.router)
 
 add_pagination(app)
 
