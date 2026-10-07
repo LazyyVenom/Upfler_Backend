@@ -3,11 +3,9 @@ import uuid
 
 import pytest
 import sqlalchemy as sa
+from _db import ADMIN_URL, drop_database
 from fastapi.testclient import TestClient
 
-ADMIN_URL = os.environ.get(
-    "TEST_ADMIN_DATABASE_URL", "postgresql://probe:probe@127.0.0.1:5432/postgres"
-)
 TEST_DB_NAME = f"upfler_test_{uuid.uuid4().hex[:8]}"
 os.environ["DATABASE_URL"] = ADMIN_URL.rsplit("/", 1)[0] + f"/{TEST_DB_NAME}"
 os.environ.setdefault("SECRET_KEY", "test-secret")
@@ -40,8 +38,7 @@ def app():
     yield main.app
 
     engine.dispose()
-    with admin.connect() as conn:
-        conn.execute(sa.text(f'DROP DATABASE IF EXISTS "{TEST_DB_NAME}" WITH (FORCE)'))
+    drop_database(admin, TEST_DB_NAME)
     admin.dispose()
 
 
