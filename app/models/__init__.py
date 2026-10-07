@@ -1,4 +1,5 @@
 from .avatars import AssetSlot, AssetTier, AvatarAsset, UserAvatar
+from .bookmarks import Bookmark, BookmarkTarget
 from .categories import Category
 from .follows import Follow
 from .goals import Goal
@@ -21,6 +22,8 @@ __all__ = [
     "AssetTier",
     "AttachmentType",
     "AvatarAsset",
+    "Bookmark",
+    "BookmarkTarget",
     "Category",
     "Follow",
     "Goal",
