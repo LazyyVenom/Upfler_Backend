@@ -1,10 +1,10 @@
 from typing import Literal
-from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.schemas.account import SocialProfileResponse
 from app.schemas.auth import NormalizedEmail
+from app.utils.dates import VALID_TIMEZONES
 from app.utils.username import UsernameStr
 
 AccentId = Literal["zinc", "indigo", "violet", "blue", "cyan", "emerald", "amber", "rose"]
@@ -52,10 +52,8 @@ class UserPatch(BaseModel):
     def validate_timezone(cls, value):
         if value is None:
             raise ValueError("Timezone cannot be null")
-        try:
-            ZoneInfo(value)
-        except (KeyError, ValueError, OSError):
-            raise ValueError("Unknown timezone") from None
+        if value not in VALID_TIMEZONES:
+            raise ValueError("Unknown timezone")
         return value
 
 
