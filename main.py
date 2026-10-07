@@ -13,6 +13,7 @@ from app.routes.v1 import (
     goals,
     google_auth,
     learnings,
+    rewards,
     tasks,
     users,
     users_interests,
@@ -59,6 +60,7 @@ app.include_router(users_interests.router)
 app.include_router(auth.router)
 app.include_router(google_auth.router)
 app.include_router(xp.router)
+app.include_router(rewards.router)
 app.include_router(tasks.router)
 app.include_router(goals.router)
 app.include_router(templates.router)

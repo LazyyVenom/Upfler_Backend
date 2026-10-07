@@ -9,6 +9,7 @@ from .icons import Icon
 from .learnings import Learning
 from .levels import Level
 from .posts import AttachmentType, Post, PostAttachment, PostReaction, ReactionType
+from .rewards import RewardEvent, RewardSource, UserWallet
 from .social_profiles import SocialProfile
 from .tasks import Task
 from .units import Unit
@@ -32,6 +33,8 @@ __all__ = [
     "PostAttachment",
     "PostReaction",
     "ReactionType",
+    "RewardEvent",
+    "RewardSource",
     "SocialProfile",
     "Task",
     "Unit",
@@ -39,4 +42,5 @@ __all__ = [
     "UserAvatar",
     "UserHabit",
     "UserInterest",
+    "UserWallet",
 ]

@@ -13,4 +13,5 @@ class Task(Base):
     completed = Column(Boolean, default=False)
     publishing_type = Column(Enum(PublishingType), default=PublishingType.PRIVATE)
     end_time = Column(DateTime(timezone=True))
+    completed_at = Column(DateTime(timezone=True), nullable=True, index=True)
     created_at = Column(DateTime(timezone=True), server_default=text("now()"))

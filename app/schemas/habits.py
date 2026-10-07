@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.models.habits.habit_loggings import Status
 from app.models.habits.habit_templates import HabitType
 from app.schemas.common_enums import PublishingType, TargetType
+from app.schemas.rewards import RewardSummary
 
 
 class HabitTemplateResponse(BaseModel):
@@ -80,6 +81,7 @@ class HabitLogResponse(HabitLogBase):
     template_id: UUID
     status: Status
     logged_at: datetime | None = None
+    rewards: RewardSummary | None = None
 
 
 class LogMode(enum.StrEnum):

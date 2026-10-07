@@ -19,7 +19,10 @@ def add_habit_logs(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
-    return log_habit(db, user, request)
+    log, rewards = log_habit(db, user, request)
+    response = HabitLogResponse.model_validate(log, from_attributes=True)
+    response.rewards = rewards
+    return response
 
 
 @router.get("", response_model=list[HabitLogListItem])
