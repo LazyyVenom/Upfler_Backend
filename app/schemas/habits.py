@@ -1,3 +1,4 @@
+import enum
 from datetime import date, datetime
 from uuid import UUID
 
@@ -56,6 +57,7 @@ class HabitProgress(BaseModel):
     unit_abbreviation: str | None = None
     min_value: float = 0
     target_type: TargetType = TargetType.DAILY
+    publishing_type: PublishingType | None = None
 
 
 class TakeHabitRequest(BaseModel):
@@ -80,5 +82,24 @@ class HabitLogResponse(HabitLogBase):
     logged_at: datetime | None = None
 
 
+class LogMode(enum.StrEnum):
+    SET = "SET"
+    INCREMENT = "INCREMENT"
+
+
 class HabitLogPostRequest(HabitLogBase):
     template_id: UUID
+    value: float
+    mode: LogMode = LogMode.SET
+
+
+class HabitLogListItem(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    template_id: UUID
+    date: date
+    value: float
+    status: Status
+    log_note: str | None = None
+    logged_at: datetime | None = None

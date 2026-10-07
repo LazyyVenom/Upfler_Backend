@@ -30,6 +30,7 @@ class UserHabit(Base):
     longest_streak_count = Column(Integer, default=0, nullable=False)
     current_streak_start_date = Column(Date)
     last_logged_date = Column(Date)
+    last_completed_period = Column(Date)
     created_at = Column(DateTime(timezone=True), server_default=text("now()"))
 
     __table_args__ = (

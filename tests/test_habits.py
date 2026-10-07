@@ -2,7 +2,7 @@ import datetime
 
 
 def today():
-    return datetime.date.today().isoformat()
+    return datetime.datetime.now(datetime.UTC).date().isoformat()
 
 
 def test_template_creation_returns_id(client, auth_headers, habit):
@@ -64,7 +64,7 @@ def test_relogging_same_day_upserts(client, auth_headers, habit, db):
     count = (
         db.query(HabitLogging)
         .filter(HabitLogging.template_id == habit)
-        .filter(HabitLogging.date == datetime.date.today())
+        .filter(HabitLogging.date == datetime.datetime.now(datetime.UTC).date())
         .count()
     )
     assert count == 1
@@ -86,7 +86,7 @@ def test_streak_counts_when_today_not_logged(client, auth_headers, habit, db):
                 template_id=habit,
                 user_id=user_habit.user_id,
                 value=5.0,
-                date=datetime.date.today() - datetime.timedelta(days=offset),
+                date=datetime.datetime.now(datetime.UTC).date() - datetime.timedelta(days=offset),
                 status=Status.COMPLETE,
             )
         )

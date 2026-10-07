@@ -5,7 +5,6 @@ from sqlalchemy import (
     Column,
     DateTime,
     Enum,
-    ForeignKey,
     Integer,
     String,
     Text,
@@ -13,7 +12,6 @@ from sqlalchemy import (
     func,
     text,
 )
-
 from sqlalchemy.orm import relationship
 
 from app.db.database import Base
@@ -51,6 +49,7 @@ class User(Base):
     email_verified = Column(Boolean, default=False)
     password_reset_token = Column(Text)
     xp_points = Column(Integer, default=0)
+    timezone = Column(Text, nullable=False, server_default="UTC", default="UTC")
     created_at = Column(DateTime(timezone=True), server_default=text("now()"))
     updated_at = Column(
         DateTime(timezone=True), server_default=text("now()"), onupdate=func.now()

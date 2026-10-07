@@ -13,16 +13,20 @@ from app.models.habits.habit_templates import HabitTemplate
 from app.models.habits.user_habits import UserHabit
 from app.models.icons import Icon
 from app.models.units import Unit
+from app.models.users import User
 from app.schemas.common_enums import PublishingType, TargetType
 from app.schemas.habits import (
     HabitLogPostRequest,
     HabitTemplatePostRequest,
+    LogMode,
     TakeHabitRequest,
 )
+from app.services.streaks import recompute_streak
+from app.utils.dates import local_today
 
 
-def get_user_habit_progress(db: Session, user_id: UUID) -> RowReturningQuery:
-    today = date.today()
+def get_user_habit_progress(db: Session, user: User) -> RowReturningQuery:
+    today = local_today(user.timezone)
     week_ago = today - timedelta(days=6)
     month_ago = today - timedelta(days=29)
 
@@ -65,6 +69,7 @@ def get_user_habit_progress(db: Session, user_id: UUID) -> RowReturningQuery:
             func.coalesce(Unit.min_value, 0).label("min_value"),
             UserHabit.target_type.label("target_type"),
             UserHabit.publishing_type.label("publishing_type"),
+            UserHabit.last_completed_period.label("last_completed_period"),
         )
         .join(HabitTemplate, UserHabit.template_id == HabitTemplate.id)
         .outerjoin(
@@ -76,7 +81,7 @@ def get_user_habit_progress(db: Session, user_id: UUID) -> RowReturningQuery:
             ),
         )
         .outerjoin(Unit, HabitTemplate.unit_id == Unit.id)
-        .filter(UserHabit.user_id == user_id)
+        .filter(UserHabit.user_id == user.id)
         .group_by(
             HabitTemplate.id,
             HabitTemplate.name,
@@ -87,6 +92,7 @@ def get_user_habit_progress(db: Session, user_id: UUID) -> RowReturningQuery:
             Unit.min_value,
             UserHabit.target_type,
             UserHabit.publishing_type,
+            UserHabit.last_completed_period,
         )
     )
     return query
@@ -170,35 +176,66 @@ def resolve_status(value: float, target_value: float) -> Status:
     return Status.INCOMPLETE
 
 
-def log_habit(db: Session, user_id: UUID, request: HabitLogPostRequest) -> HabitLogging:
-    user_habit = get_user_habit(db, user_id, request.template_id)
-    log_status = resolve_status(request.value, user_habit.target_value)
-
-    statement = (
-        insert(HabitLogging)
-        .values(
-            user_id=user_id,
-            template_id=request.template_id,
-            value=request.value,
-            date=request.date,
-            log_note=request.log_note,
-            status=log_status,
-        )
-        .on_conflict_do_update(
-            constraint="template_user_date_uc",
-            set_={
-                "value": request.value,
-                "log_note": request.log_note,
-                "status": log_status,
-            },
-        )
-        .returning(HabitLogging.id)
+def log_habit(db: Session, user: User, request: HabitLogPostRequest) -> HabitLogging:
+    user_habit = get_user_habit(db, user.id, request.template_id)
+    statement = insert(HabitLogging).values(
+        user_id=user.id,
+        template_id=request.template_id,
+        value=max(request.value, 0),
+        date=request.date,
+        log_note=request.log_note,
+        status=resolve_status(max(request.value, 0), user_habit.target_value),
     )
-
+    if request.mode == LogMode.INCREMENT:
+        new_value = func.greatest(HabitLogging.value + request.value, 0)
+    else:
+        new_value = statement.excluded.value
+    statement = statement.on_conflict_do_update(
+        constraint="template_user_date_uc",
+        set_={
+            "value": new_value,
+            "log_note": func.coalesce(statement.excluded.log_note, HabitLogging.log_note),
+        },
+    ).returning(HabitLogging.id)
     log_id = db.execute(statement).scalar_one()
+    log = db.query(HabitLogging).filter(HabitLogging.id == log_id).with_for_update().one()
+    log.status = resolve_status(log.value, user_habit.target_value)
+    recompute_streak(db, user_habit, local_today(user.timezone))
     db.commit()
+    db.refresh(log)
+    return log
 
-    return db.query(HabitLogging).filter(HabitLogging.id == log_id).one()
+
+def list_habit_logs(
+    db: Session,
+    user_id: UUID,
+    template_id: UUID | None,
+    from_date: date | None,
+    to_date: date | None,
+) -> list[HabitLogging]:
+    query = db.query(HabitLogging).filter(HabitLogging.user_id == user_id)
+    if template_id:
+        query = query.filter(HabitLogging.template_id == template_id)
+    if from_date:
+        query = query.filter(HabitLogging.date >= from_date)
+    if to_date:
+        query = query.filter(HabitLogging.date <= to_date)
+    return query.order_by(HabitLogging.date.desc()).limit(366).all()
+
+
+def delete_habit_log(db: Session, user: User, log_id: UUID) -> None:
+    log = (
+        db.query(HabitLogging)
+        .filter(HabitLogging.id == log_id, HabitLogging.user_id == user.id)
+        .first()
+    )
+    if not log:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Log not found")
+    user_habit = get_user_habit(db, user.id, log.template_id)
+    db.delete(log)
+    db.flush()
+    recompute_streak(db, user_habit, local_today(user.timezone))
+    db.commit()
 
 
 def search_templates(

@@ -22,8 +22,10 @@ def get_my_habit_stats(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
-    start_date, end_date = resolve_date_range(year, month)
-    return build_habit_stats(db, habit_id, user.id, start_date, end_date, mine=True)
+    start_date, end_date = resolve_date_range(year, month, user.timezone)
+    return build_habit_stats(
+        db, habit_id, user.id, start_date, end_date, mine=True, tz_name=user.timezone
+    )
 
 
 @router.get(
@@ -43,7 +45,13 @@ def get_public_user_habit_stats(
 
     is_friend = bool(user and is_users_friends(db, user.id, target_user.id))
 
-    start_date, end_date = resolve_date_range(year, month)
+    start_date, end_date = resolve_date_range(year, month, target_user.timezone)
     return build_habit_stats(
-        db, habit_id, target_user.id, start_date, end_date, is_friend=is_friend
+        db,
+        habit_id,
+        target_user.id,
+        start_date,
+        end_date,
+        is_friend=is_friend,
+        tz_name=target_user.timezone,
     )

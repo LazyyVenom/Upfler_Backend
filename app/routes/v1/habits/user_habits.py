@@ -1,4 +1,5 @@
 from uuid import UUID
+
 from fastapi import APIRouter, Depends, Path, status
 from sqlalchemy.orm import Session
 
@@ -11,6 +12,8 @@ from app.services.habits import (
     remove_user_habit,
     take_template,
 )
+from app.services.streaks import effective_streak
+from app.utils.dates import local_today
 
 router = APIRouter(prefix="/habits", tags=["Habits"])
 
@@ -19,7 +22,16 @@ router = APIRouter(prefix="/habits", tags=["Habits"])
 def get_my_habits(
     db: Session = Depends(get_db), user: User = Depends(get_current_user)
 ):
-    return get_user_habit_progress(db, user.id).all()
+    today = local_today(user.timezone)
+    return [
+        {
+            **row._asdict(),
+            "streak": effective_streak(
+                row.streak, row.last_completed_period, today, row.target_type
+            ),
+        }
+        for row in get_user_habit_progress(db, user).all()
+    ]
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)

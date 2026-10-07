@@ -57,7 +57,7 @@ def build_user_profile(db: Session, viewer: User, target: User) -> dict:
             .all()
         ),
         "user_progress": get_publishing_status_wise_data(
-            get_user_habit_progress(db, target.id).limit(PROFILE_COLLECTION_LIMIT),
+            get_user_habit_progress(db, target).limit(PROFILE_COLLECTION_LIMIT),
             mine=mine,
             friends=is_friend,
         ),
