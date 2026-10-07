@@ -13,9 +13,12 @@ def default_end_time() -> datetime:
     return datetime.now(UTC)
 
 
-def local_today(tz_name: str | None) -> date:
+def resolve_zone(tz_name: str | None) -> ZoneInfo:
     try:
-        zone = ZoneInfo(tz_name or DEFAULT_TIMEZONE)
+        return ZoneInfo(tz_name or DEFAULT_TIMEZONE)
     except (ZoneInfoNotFoundError, ValueError):
-        zone = ZoneInfo(DEFAULT_TIMEZONE)
-    return datetime.now(zone).date()
+        return ZoneInfo(DEFAULT_TIMEZONE)
+
+
+def local_today(tz_name: str | None) -> date:
+    return datetime.now(resolve_zone(tz_name)).date()

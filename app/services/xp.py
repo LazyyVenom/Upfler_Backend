@@ -8,11 +8,13 @@ from app.models.rewards import RewardEvent
 from app.models.users import User
 from app.schemas.rewards import XpHistoryPoint
 from app.schemas.xp import XPStatus
+from app.utils.dates import resolve_zone
 
 UNRANKED_LEVEL_NAME = "Unranked"
 
 
-def get_xp_status(db: Session, cur_xp: int) -> XPStatus:
+def get_xp_status(db: Session, cur_xp: int | None) -> XPStatus:
+    cur_xp = cur_xp or 0
     level = (
         db.query(Level)
         .filter(Level.required_xp <= cur_xp)
@@ -60,7 +62,7 @@ def get_xp_status(db: Session, cur_xp: int) -> XPStatus:
 
 
 def xp_history(db: Session, user: User, days: int) -> list[XpHistoryPoint]:
-    zone = user.timezone or "UTC"
+    zone = resolve_zone(user.timezone).key
     start = datetime.now(UTC) - timedelta(days=days)
     local_day = func.date(func.timezone(zone, RewardEvent.created_at))
     rows = (
