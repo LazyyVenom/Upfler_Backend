@@ -1,4 +1,5 @@
 import datetime
+import itertools
 import uuid
 
 import pytest
@@ -21,8 +22,11 @@ def test_minutes_to_unit_value(minutes, name, abbr, expected):
     assert minutes_to_unit_value(minutes, name, abbr) == expected
 
 
+_session_slots = itertools.count()
+
+
 def session_body(template_id=None, seconds=1500, client_id=None, log=True):
-    end = datetime.datetime.now(datetime.UTC)
+    end = datetime.datetime.now(datetime.UTC) - datetime.timedelta(hours=next(_session_slots) % 40)
     return {
         "kind": "TIMER",
         "mode": "FOCUS",

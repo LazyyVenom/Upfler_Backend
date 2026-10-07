@@ -56,6 +56,8 @@ def _capped(db: Session, user: User, source: RewardSource, bundle: RewardBundle)
     if cap is None:
         return bundle
     remaining = max(cap - _xp_earned_today(db, user, source), 0)
+    if remaining == 0:
+        return replace(bundle, xp=0, treats=0, pet_xp=0)
     return replace(bundle, xp=min(bundle.xp, remaining))
 
 
@@ -105,8 +107,8 @@ def award(
     source_id: str,
     bundle: RewardBundle | None = None,
 ) -> RewardSummary | None:
-    bundle = _capped(db, user, source, bundle or REWARD_RULES[source])
     lock_user(db, user)
+    bundle = _capped(db, user, source, bundle or REWARD_RULES[source])
     inserted = db.execute(
         insert(RewardEvent)
         .values(

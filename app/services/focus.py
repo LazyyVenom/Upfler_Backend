@@ -4,7 +4,7 @@ from uuid import UUID
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import HTTPException, status
-from sqlalchemy import func
+from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -64,6 +64,22 @@ def create_session(
 
     if request.template_id:
         get_user_habit(db, user.id, request.template_id)
+
+    db.execute(select(func.pg_advisory_xact_lock(func.hashtext(f"focus:{user.id}"))))
+    overlapping = (
+        db.query(FocusSession.id)
+        .filter(
+            FocusSession.user_id == user.id,
+            FocusSession.client_session_id != request.client_session_id,
+            FocusSession.started_at < request.ended_at,
+            FocusSession.ended_at > request.started_at,
+        )
+        .first()
+    )
+    if overlapping:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "Focus session overlaps an existing session"
+        )
 
     session_id = db.execute(
         insert(FocusSession)
