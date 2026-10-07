@@ -2,9 +2,14 @@ import os
 import uuid
 
 import pytest
+import sqlalchemy as sa
 from fastapi.testclient import TestClient
 
-os.environ.setdefault("DATABASE_URL", "postgresql://probe:probe@127.0.0.1:5432/upflerprobe")
+ADMIN_URL = os.environ.get(
+    "TEST_ADMIN_DATABASE_URL", "postgresql://probe:probe@127.0.0.1:5432/postgres"
+)
+TEST_DB_NAME = f"upfler_test_{uuid.uuid4().hex[:8]}"
+os.environ["DATABASE_URL"] = ADMIN_URL.rsplit("/", 1)[0] + f"/{TEST_DB_NAME}"
 os.environ.setdefault("SECRET_KEY", "test-secret")
 os.environ.setdefault("SESSION_SECRET_KEY", "test-session")
 os.environ.setdefault("GOOGLE_OAUTH_CLIENT_ID", "test")
@@ -15,14 +20,29 @@ os.environ.setdefault("FRONTEND_OAUTH_REDIRECT", "http://localhost:5173/google-c
 
 @pytest.fixture(scope="session")
 def app():
+    admin = sa.create_engine(ADMIN_URL, isolation_level="AUTOCOMMIT")
+    with admin.connect() as conn:
+        conn.execute(sa.text(f'CREATE DATABASE "{TEST_DB_NAME}"'))
+
     import app.models  # noqa: F401
     from app.db.database import Base, engine
 
     Base.metadata.create_all(engine)
 
+    from app.db.database import SessionLocal
+    from app.db.seed import seed_avatar_assets_table
+
+    with SessionLocal() as session:
+        seed_avatar_assets_table(session)
+
     import main
 
-    return main.app
+    yield main.app
+
+    engine.dispose()
+    with admin.connect() as conn:
+        conn.execute(sa.text(f'DROP DATABASE IF EXISTS "{TEST_DB_NAME}" WITH (FORCE)'))
+    admin.dispose()
 
 
 @pytest.fixture()
@@ -31,7 +51,7 @@ def client(app):
 
 
 @pytest.fixture()
-def db():
+def db(app):
     from app.db.database import SessionLocal
 
     session = SessionLocal()

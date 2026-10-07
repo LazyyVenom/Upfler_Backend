@@ -9,10 +9,13 @@ from app.models.habits.habit_loggings import HabitLogging, Status
 from app.models.habits.habit_templates import HabitTemplate
 from app.schemas.analysis.habit_stats import HabitStatsResponse
 from app.services.habits import check_habit_access
+from app.utils.dates import local_today
 
 
-def resolve_date_range(year: int | None, month: int | None) -> tuple[date, date]:
-    today = date.today()
+def resolve_date_range(
+    year: int | None, month: int | None, tz_name: str | None = None
+) -> tuple[date, date]:
+    today = local_today(tz_name)
     if year and month:
         start_date = date(year, month, 1)
         last_day = calendar.monthrange(year, month)[1]
@@ -38,6 +41,7 @@ def build_habit_stats(
     end_date: date,
     mine: bool = False,
     is_friend: bool = False,
+    tz_name: str | None = None,
 ) -> HabitStatsResponse:
     habit_exists = (
         db.query(HabitTemplate.id).filter(HabitTemplate.id == habit_id).first()
@@ -58,17 +62,17 @@ def build_habit_stats(
         .all()
     )
 
-    data: dict[date, int] = {}
+    data: dict[date, float] = {}
     completed_dates: set[date] = set()
     for log_date, log_value, log_status in logs:
-        data[log_date] = int(log_value) if log_value is not None else 0
+        data[log_date] = round(float(log_value), 2) if log_value is not None else 0.0
         if log_status == Status.COMPLETE:
             completed_dates.add(log_date)
 
     total_count = len(completed_dates)
 
     streak = 0
-    check = date.today()
+    check = local_today(tz_name)
     if check not in completed_dates:
         check -= timedelta(days=1)
     while check >= start_date and check in completed_dates:

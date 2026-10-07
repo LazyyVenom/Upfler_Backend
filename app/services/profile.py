@@ -10,9 +10,11 @@ from app.services.categories import get_user_categories
 from app.services.goals import get_user_goals
 from app.services.habits import get_user_habit_progress, get_user_habit_templates
 from app.services.social import users_follow_status
+from app.services.streaks import effective_streak
 from app.services.tasks import get_user_tasks
 from app.services.visibility import get_publishing_status_wise_data
 from app.services.xp import get_xp_status
+from app.utils.dates import local_today
 
 PROFILE_COLLECTION_LIMIT = 100
 
@@ -31,6 +33,18 @@ def build_user_profile(db: Session, viewer: User, target: User) -> dict:
     avatar_url = target.user_avatar.svg_data if (target.user_avatar and target.user_avatar.svg_data) else ""
 
     counts = get_follow_counts(db, target.id)
+
+    today = local_today(target.timezone)
+    user_progress = get_publishing_status_wise_data(
+        get_user_habit_progress(db, target).limit(PROFILE_COLLECTION_LIMIT),
+        mine=mine,
+        friends=is_friend,
+    )
+    for items in user_progress.values():
+        for item in items:
+            item["streak"] = effective_streak(
+                item["streak"], item["last_completed_period"], today, item["target_type"]
+            )
 
     return {
         "mine": mine,
@@ -56,11 +70,7 @@ def build_user_profile(db: Session, viewer: User, target: User) -> dict:
             .limit(PROFILE_COLLECTION_LIMIT)
             .all()
         ),
-        "user_progress": get_publishing_status_wise_data(
-            get_user_habit_progress(db, target.id).limit(PROFILE_COLLECTION_LIMIT),
-            mine=mine,
-            friends=is_friend,
-        ),
+        "user_progress": user_progress,
         "goals": get_publishing_status_wise_data(
             get_user_goals(db, target.id).limit(PROFILE_COLLECTION_LIMIT),
             mine=mine,
