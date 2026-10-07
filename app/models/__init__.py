@@ -1,4 +1,5 @@
 from .avatars import AssetSlot, AssetTier, AvatarAsset, UserAvatar
+from .bookmarks import Bookmark, BookmarkTarget
 from .categories import Category
 from .focus import FocusKind, FocusMode, FocusSession, UserFocusSettings
 from .follows import Follow
@@ -9,10 +10,12 @@ from .habits.user_habits import UserHabit
 from .icons import Icon
 from .learnings import Learning
 from .levels import Level
+from .notifications import Notification, NotificationPreferences, NotificationType
 from .posts import AttachmentType, Post, PostAttachment, PostReaction, ReactionType
 from .rewards import RewardEvent, RewardSource, UserWallet
 from .social_profiles import SocialProfile
 from .tasks import Task
+from .trackers import ProgressTracker, ProgressTrackerEntry, TrackerUnit
 from .units import Unit
 from .user_interests import UserInterest
 from .users import User
@@ -22,6 +25,8 @@ __all__ = [
     "AssetTier",
     "AttachmentType",
     "AvatarAsset",
+    "Bookmark",
+    "BookmarkTarget",
     "Category",
     "FocusKind",
     "FocusMode",
@@ -33,14 +38,20 @@ __all__ = [
     "Icon",
     "Learning",
     "Level",
+    "Notification",
+    "NotificationPreferences",
+    "NotificationType",
     "Post",
     "PostAttachment",
+    "ProgressTracker",
+    "ProgressTrackerEntry",
     "PostReaction",
     "ReactionType",
     "RewardEvent",
     "RewardSource",
     "SocialProfile",
     "Task",
+    "TrackerUnit",
     "Unit",
     "User",
     "UserAvatar",

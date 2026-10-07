@@ -1,7 +1,7 @@
 """focus sessions
 
 Revision ID: a1c0e5f00104
-Revises: a1c0e5f00102
+Revises: a1c0e5f00108
 Create Date: 2026-10-08 14:00:00.000000
 
 """
@@ -13,7 +13,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "a1c0e5f00104"
-down_revision: str | Sequence[str] | None = "a1c0e5f00102"
+down_revision: str | Sequence[str] | None = "a1c0e5f00108"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
