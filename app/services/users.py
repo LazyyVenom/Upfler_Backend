@@ -5,6 +5,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Query, Session
 
 from app.models.avatars import UserAvatar
+from app.models.social_profiles import SocialProfile
 from app.models.users import AccountStatus, User
 from app.schemas.users import UserPatch
 from app.utils.username import (
@@ -16,6 +17,13 @@ from app.utils.username import (
 
 def serialize_user(db: Session, user: User) -> dict:
     avatar_url = user.user_avatar.svg_data if (user.user_avatar and user.user_avatar.svg_data) else ""
+
+    profiles = (
+        db.query(SocialProfile)
+        .filter(SocialProfile.user_id == user.id)
+        .order_by(SocialProfile.platform)
+        .all()
+    )
 
     return {
         "email": user.email,
@@ -29,6 +37,10 @@ def serialize_user(db: Session, user: User) -> dict:
         "accent_color": user.accent_color,
         "theme": user.theme,
         "timezone": user.timezone,
+        "has_password": user.password_hash is not None,
+        "social_profiles": [
+            {"platform": row.platform, "url": row.url} for row in profiles
+        ],
     }
 
 

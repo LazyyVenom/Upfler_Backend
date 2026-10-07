@@ -3,6 +3,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict
 
+from app.schemas.rewards import RewardSummary
+
 
 class LearningBase(BaseModel):
     title: str
@@ -25,6 +27,7 @@ class LearningResponse(LearningBase):
     user_id: UUID
     created_at: datetime
     updated_at: datetime
+    rewards: RewardSummary | None = None
 
     model_config = ConfigDict(from_attributes=True)
 

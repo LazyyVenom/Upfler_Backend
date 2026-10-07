@@ -3,6 +3,7 @@ from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
+from app.schemas.account import SocialProfileResponse
 from app.utils.username import UsernameStr
 
 AccentId = Literal[
@@ -25,6 +26,8 @@ class UserResponse(BaseModel):
     accent_color: str | None = None
     theme: str | None = None
     timezone: str = "UTC"
+    has_password: bool = False
+    social_profiles: list[SocialProfileResponse] = []
 
 
 class UserPatch(BaseModel):
