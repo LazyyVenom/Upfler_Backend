@@ -22,3 +22,7 @@ def resolve_zone(tz_name: str | None) -> ZoneInfo:
 
 def local_today(tz_name: str | None) -> date:
     return datetime.now(resolve_zone(tz_name)).date()
+
+
+def to_local_date(moment: datetime, tz_name: str | None) -> date:
+    return moment.astimezone(resolve_zone(tz_name)).date()

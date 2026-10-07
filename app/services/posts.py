@@ -20,11 +20,15 @@ from app.schemas.social.posts import (
     ReactionToggleResponse,
     UserReactions,
 )
+from app.services.bookmarks import get_bookmarked_post_ids
 from app.services.xp import get_xp_status
 
 
 def _build_post_response(
-    db: Session, post: Post, current_user_id: UUID | None = None
+    db: Session,
+    post: Post,
+    current_user_id: UUID | None = None,
+    bookmarked_ids: set[UUID] | None = None,
 ) -> PostResponse:
     # 1. Author Info
     author = post.author
@@ -95,6 +99,7 @@ def _build_post_response(
         author=author_info,
         reactions=reactions_summary,
         user_reactions=user_reactions,
+        is_bookmarked=post.id in (bookmarked_ids or set()),
     )
 
 
@@ -220,7 +225,8 @@ def get_feed(
     )
 
     current_user_id = current_user.id if current_user else None
-    items = [_build_post_response(db, p, current_user_id) for p in posts]
+    bookmarked_ids = get_bookmarked_post_ids(db, current_user_id, [p.id for p in posts])
+    items = [_build_post_response(db, p, current_user_id, bookmarked_ids) for p in posts]
     return FeedListResponse(items=items, total=total)
 
 
@@ -242,7 +248,8 @@ def get_post_by_id(
         if not current_user or post.user_id != current_user.id:
             raise HTTPException(status.HTTP_403_FORBIDDEN, "Access denied")
 
-    return _build_post_response(db, post, current_user_id)
+    bookmarked_ids = get_bookmarked_post_ids(db, current_user_id, [post.id])
+    return _build_post_response(db, post, current_user_id, bookmarked_ids)
 
 
 def delete_post(db: Session, post_id: UUID, current_user: User) -> None:

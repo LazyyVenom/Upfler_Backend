@@ -1,5 +1,5 @@
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Response, status
 from fastapi_pagination import Page
 from fastapi_pagination.ext.sqlalchemy import paginate
 from sqlalchemy.orm import Session
@@ -7,8 +7,25 @@ from sqlalchemy.orm import Session
 from app.core.dependencies import get_current_user
 from app.db.database import get_db
 from app.models.users import User
+from app.schemas.account import (
+    AccountDelete,
+    PasswordChange,
+    SocialProfileResponse,
+    SocialProfilesRequest,
+    UsernameAvailability,
+)
 from app.schemas.users import UserPatch, UserResponse, UserSearch
-from app.services.users import search_users, serialize_user, update_user
+from app.services.account import (
+    change_password,
+    delete_account,
+    replace_social_profiles,
+)
+from app.services.users import (
+    search_users,
+    serialize_user,
+    update_user,
+    username_exists,
+)
 
 router = APIRouter(prefix="/users", tags=["Users"])
 
@@ -34,3 +51,40 @@ def fetch_users(
     user: User = Depends(get_current_user),
 ):
     return paginate(search_users(db, query))
+
+
+@router.get("/username-available", response_model=UsernameAvailability)
+def username_available(
+    username: str = Query(..., min_length=1, max_length=50),
+    db: Session = Depends(get_db),
+):
+    return {"available": not username_exists(db, username)}
+
+
+@router.put("/me/social-profiles", response_model=list[SocialProfileResponse])
+def put_social_profiles(
+    request: SocialProfilesRequest,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    return replace_social_profiles(db, user, request)
+
+
+@router.post("/me/password", status_code=status.HTTP_204_NO_CONTENT)
+def update_password(
+    request: PasswordChange,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    change_password(db, user, request.current_password, request.new_password)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.delete("/me", status_code=status.HTTP_204_NO_CONTENT)
+def delete_my_account(
+    request: AccountDelete | None = None,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    delete_account(db, user, request.password if request else None)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

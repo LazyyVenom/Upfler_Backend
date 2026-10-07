@@ -9,12 +9,14 @@ from app.configs.logger_config import logger
 from app.routes.v1 import (
     auth,
     avatars,
+    bookmarks,
     categories,
     goals,
     google_auth,
     learnings,
     rewards,
     tasks,
+    trackers,
     users,
     users_interests,
     xp,
@@ -72,6 +74,8 @@ app.include_router(posts.router)
 app.include_router(learnings.router)
 app.include_router(habits_stats.router)
 app.include_router(habit_logs.router)
+app.include_router(bookmarks.router)
+app.include_router(trackers.router)
 
 add_pagination(app)
 

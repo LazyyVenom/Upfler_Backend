@@ -1,4 +1,5 @@
 from .avatars import AssetSlot, AssetTier, AvatarAsset, UserAvatar
+from .bookmarks import Bookmark, BookmarkTarget
 from .categories import Category
 from .follows import Follow
 from .goals import Goal
@@ -12,6 +13,7 @@ from .posts import AttachmentType, Post, PostAttachment, PostReaction, ReactionT
 from .rewards import RewardEvent, RewardSource, UserWallet
 from .social_profiles import SocialProfile
 from .tasks import Task
+from .trackers import ProgressTracker, ProgressTrackerEntry, TrackerUnit
 from .units import Unit
 from .user_interests import UserInterest
 from .users import User
@@ -21,6 +23,8 @@ __all__ = [
     "AssetTier",
     "AttachmentType",
     "AvatarAsset",
+    "Bookmark",
+    "BookmarkTarget",
     "Category",
     "Follow",
     "Goal",
@@ -31,12 +35,15 @@ __all__ = [
     "Level",
     "Post",
     "PostAttachment",
+    "ProgressTracker",
+    "ProgressTrackerEntry",
     "PostReaction",
     "ReactionType",
     "RewardEvent",
     "RewardSource",
     "SocialProfile",
     "Task",
+    "TrackerUnit",
     "Unit",
     "User",
     "UserAvatar",

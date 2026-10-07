@@ -78,6 +78,7 @@ class PostResponse(BaseModel):
     author: AuthorInfo
     reactions: ReactionsSummary = ReactionsSummary()
     user_reactions: UserReactions = UserReactions()
+    is_bookmarked: bool = False
 
     model_config = ConfigDict(from_attributes=True)
 
