@@ -5,10 +5,9 @@ from sqlalchemy.orm import Session
 
 from app.core.dependencies import get_current_user
 from app.db.database import get_db
-from app.models.goals import Goal
 from app.models.users import User
 from app.schemas.goals import GoalCreationRequest, GoalResponse
-from app.services.goals import get_user_goals
+from app.services import goals as goals_service
 
 router = APIRouter(prefix="/goals", tags=["Goals"])
 
@@ -18,7 +17,7 @@ def get_self_goals(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
-    return paginate(get_user_goals(db, user.id))
+    return paginate(goals_service.get_user_goals(db, user.id))
 
 
 @router.post("", response_model=GoalResponse, status_code=status.HTTP_201_CREATED)
@@ -27,14 +26,4 @@ def create_goal(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
-    new_goal = Goal(
-        user_id=user.id,
-        title=request.title,
-        description=request.description,
-        quote=request.quote,
-        publishing_type=request.publishing_type,
-    )
-    db.add(new_goal)
-    db.commit()
-    db.refresh(new_goal)
-    return new_goal
+    return goals_service.create_goal(db, user.id, request)
