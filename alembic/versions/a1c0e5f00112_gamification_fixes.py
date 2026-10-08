@@ -36,8 +36,9 @@ def upgrade() -> None:
     for slot, slug, name, tier, required_value, color_channel in NEW_AVATAR_ASSETS:
         bind.execute(
             sa.text(
-                "INSERT INTO avatar_assets (slot, slug, name, tier, required_value, color_channel) "
-                "VALUES (:slot, :slug, :name, :tier, :required_value, :color_channel) "
+                "INSERT INTO avatar_assets "
+                "(slot, slug, name, tier, required_value, color_channel, is_active) "
+                "VALUES (:slot, :slug, :name, :tier, :required_value, :color_channel, true) "
                 "ON CONFLICT ON CONSTRAINT uq_avatar_asset_slot_slug DO NOTHING"
             ),
             {

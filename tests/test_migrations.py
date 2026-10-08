@@ -103,3 +103,44 @@ def test_finite_migration_repairs_non_finite_rows(scratch_url):
             )
     finally:
         engine.dispose()
+
+
+def test_upgrade_tolerates_legacy_schema_drift(scratch_url):
+    assert _alembic(scratch_url, "upgrade", "a1c0e5f00109").returncode == 0
+    engine = sa.create_engine(scratch_url)
+    try:
+        with engine.begin() as conn:
+            for statement in (
+                "ALTER TABLE users DROP CONSTRAINT users_avatar_id_fkey",
+                "ALTER TABLE users DROP COLUMN avatar_id",
+                "ALTER TABLE avatar_assets ALTER COLUMN tier DROP DEFAULT",
+                "ALTER TABLE avatar_assets ALTER COLUMN required_value DROP DEFAULT",
+                "ALTER TABLE avatar_assets ALTER COLUMN is_active DROP DEFAULT",
+                "ALTER TABLE posts ALTER COLUMN publishing_type DROP DEFAULT",
+                "ALTER TABLE user_avatars ALTER COLUMN version DROP DEFAULT",
+                "ALTER TABLE learnings ALTER COLUMN updated_at DROP NOT NULL",
+                "ALTER TABLE user_interests RENAME CONSTRAINT user_category_uc "
+                "TO user_interests_pkey",
+            ):
+                conn.execute(sa.text(statement))
+    finally:
+        engine.dispose()
+
+    upgrade = _alembic(scratch_url, "upgrade", "head")
+    assert upgrade.returncode == 0, upgrade.stderr
+
+    check = _alembic(scratch_url, "check")
+    assert check.returncode == 0, check.stderr + check.stdout
+
+    engine = sa.create_engine(scratch_url)
+    try:
+        inspector = sa.inspect(engine)
+        assert inspector.get_pk_constraint("user_interests")["name"] == "user_category_uc"
+        defaults = {
+            column["name"]: column["default"]
+            for column in inspector.get_columns("avatar_assets")
+        }
+        assert defaults["is_active"] == "true"
+        assert defaults["required_value"] == "0"
+    finally:
+        engine.dispose()
