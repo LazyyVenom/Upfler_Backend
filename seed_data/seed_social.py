@@ -170,7 +170,11 @@ def seed_social_data():
         if categories:
             for u in all_user_objs:
                 for cat in categories[:4]:
-                    if not db.query(UserInterest).filter(UserInterest.user_id == u.id, UserInterest.category_id == cat.id).first():
+                    if (
+                        not db.query(UserInterest)
+                        .filter(UserInterest.user_id == u.id, UserInterest.category_id == cat.id)
+                        .first()
+                    ):
                         db.add(UserInterest(user_id=u.id, category_id=cat.id))
 
         learnings_data = [
@@ -220,7 +224,11 @@ def seed_social_data():
 
         learning_objs = []
         for l_data in learnings_data:
-            existing_l = db.query(Learning).filter(Learning.user_id == l_data["user"].id, Learning.title == l_data["title"]).first()
+            existing_l = (
+                db.query(Learning)
+                .filter(Learning.user_id == l_data["user"].id, Learning.title == l_data["title"])
+                .first()
+            )
             if not existing_l:
                 learning_entry = Learning(
                     id=uuid.uuid4(),
@@ -237,14 +245,27 @@ def seed_social_data():
 
         goals_data = [
             {"user": user_records["sarah_codes"], "title": "Launch UpFler MVP to Beta Users"},
-            {"user": user_records["elena_fit"], "title": "Complete 30-Day Mobility & Strength Challenge"},
-            {"user": user_records["marcus_w"], "title": "Finish Reading 4 System Architecture Books"},
-            {"user": user_records["david_kim"], "title": "Publish Transformer Architecture Research Paper"},
+            {
+                "user": user_records["elena_fit"],
+                "title": "Complete 30-Day Mobility & Strength Challenge",
+            },
+            {
+                "user": user_records["marcus_w"],
+                "title": "Finish Reading 4 System Architecture Books",
+            },
+            {
+                "user": user_records["david_kim"],
+                "title": "Publish Transformer Architecture Research Paper",
+            },
             {"user": user_records["kenji_s"], "title": "Sub-3:30 Marathon Training Cycle"},
         ]
         goal_objs = []
         for g_data in goals_data:
-            g = db.query(Goal).filter(Goal.user_id == g_data["user"].id, Goal.title == g_data["title"]).first()
+            g = (
+                db.query(Goal)
+                .filter(Goal.user_id == g_data["user"].id, Goal.title == g_data["title"])
+                .first()
+            )
             if not g:
                 g = Goal(
                     id=uuid.uuid4(),
@@ -257,15 +278,39 @@ def seed_social_data():
             goal_objs.append(g)
 
         tasks_data = [
-            {"user": user_records["sarah_codes"], "title": "Deploy Redis caching layer & database indexes", "completed": True},
-            {"user": user_records["alex_dev"], "title": "Optimize slow queries for analytics endpoint", "completed": True},
-            {"user": user_records["maya_lin"], "title": "Review UX micro-interactions and dark mode palette", "completed": True},
-            {"user": user_records["david_kim"], "title": "Benchmark quantized model latency across devices", "completed": True},
-            {"user": user_records["chloe_b"], "title": "Ship responsive pixel avatar rendering pipeline", "completed": True},
+            {
+                "user": user_records["sarah_codes"],
+                "title": "Deploy Redis caching layer & database indexes",
+                "completed": True,
+            },
+            {
+                "user": user_records["alex_dev"],
+                "title": "Optimize slow queries for analytics endpoint",
+                "completed": True,
+            },
+            {
+                "user": user_records["maya_lin"],
+                "title": "Review UX micro-interactions and dark mode palette",
+                "completed": True,
+            },
+            {
+                "user": user_records["david_kim"],
+                "title": "Benchmark quantized model latency across devices",
+                "completed": True,
+            },
+            {
+                "user": user_records["chloe_b"],
+                "title": "Ship responsive pixel avatar rendering pipeline",
+                "completed": True,
+            },
         ]
         task_objs = []
         for t_data in tasks_data:
-            t = db.query(Task).filter(Task.user_id == t_data["user"].id, Task.title == t_data["title"]).first()
+            t = (
+                db.query(Task)
+                .filter(Task.user_id == t_data["user"].id, Task.title == t_data["title"])
+                .first()
+            )
             if not t:
                 t = Task(
                     id=uuid.uuid4(),
@@ -374,7 +419,12 @@ def seed_social_data():
                         },
                     },
                 ],
-                "reactions": [ReactionType.FIRE, ReactionType.ROCKET, ReactionType.CLAP, ReactionType.INSPIRED],
+                "reactions": [
+                    ReactionType.FIRE,
+                    ReactionType.ROCKET,
+                    ReactionType.CLAP,
+                    ReactionType.INSPIRED,
+                ],
             },
             {
                 "user": user_records["david_kim"],
@@ -501,7 +551,11 @@ def seed_social_data():
 
         post_count = 0
         for p_data in posts_data:
-            existing_post = db.query(Post).filter(Post.user_id == p_data["user"].id, Post.title == p_data["title"]).first()
+            existing_post = (
+                db.query(Post)
+                .filter(Post.user_id == p_data["user"].id, Post.title == p_data["title"])
+                .first()
+            )
             if not existing_post:
                 post = Post(
                     id=uuid.uuid4(),

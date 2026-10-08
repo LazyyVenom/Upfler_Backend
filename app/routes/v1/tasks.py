@@ -29,9 +29,7 @@ def get_self_tasks(
     user: User = Depends(get_current_user),
 ):
     return paginate(
-        tasks_service.get_user_tasks(
-            db, user.id, start_time, end_time, uncompleted_only
-        )
+        tasks_service.get_user_tasks(db, user.id, start_time, end_time, uncompleted_only)
     )
 
 

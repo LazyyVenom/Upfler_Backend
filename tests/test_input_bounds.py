@@ -1,4 +1,3 @@
-
 import pytest
 from _clock import utc_today
 
@@ -33,9 +32,7 @@ def test_oversized_page_is_rejected(client, auth_headers):
 
 
 def raw_post(client, path, body, headers):
-    return client.post(
-        path, content=body, headers={**headers, "Content-Type": "application/json"}
-    )
+    return client.post(path, content=body, headers={**headers, "Content-Type": "application/json"})
 
 
 @pytest.mark.parametrize("value", ["Infinity", "-Infinity", "NaN", "1e300", "1.7e308", "0"])
@@ -59,7 +56,12 @@ def test_repeated_max_increments_do_not_overflow(client, auth_headers, habit):
     for _ in range(3):
         response = client.post(
             "/habits/logs",
-            json={"template_id": habit, "value": 1e9, "date": utc_today().isoformat(), "mode": "INCREMENT"},
+            json={
+                "template_id": habit,
+                "value": 1e9,
+                "date": utc_today().isoformat(),
+                "mode": "INCREMENT",
+            },
             headers=auth_headers,
         )
         assert response.status_code < 300, response.text
@@ -79,7 +81,10 @@ def make_tracker(client, headers):
 def test_tracker_inputs_are_bounded(client, auth_headers, value):
     tracker = make_tracker(client, auth_headers)
     base = f"/progress-trackers/{tracker}"
-    assert raw_post(client, f"{base}/entries", f'{{"amount": {value}}}', auth_headers).status_code == 422
+    assert (
+        raw_post(client, f"{base}/entries", f'{{"amount": {value}}}', auth_headers).status_code
+        == 422
+    )
     put = client.put(
         f"{base}/value",
         content=f'{{"value": {value}}}',

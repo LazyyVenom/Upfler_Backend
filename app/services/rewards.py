@@ -21,9 +21,7 @@ from app.utils.dates import utc_today
 
 
 def level_for(db: Session, xp: int) -> int:
-    return (
-        db.query(func.max(Level.level_number)).filter(Level.required_xp <= xp).scalar() or 0
-    )
+    return db.query(func.max(Level.level_number)).filter(Level.required_xp <= xp).scalar() or 0
 
 
 def get_wallet(db: Session, user_id) -> UserWallet:
@@ -110,9 +108,7 @@ def award(
     get_wallet(db, user.id).treats += bundle.treats
     pet_id = apply_side_effects(db, user, source, bundle, 1, source_id=str(source_id))
     if pet_id is not None:
-        db.execute(
-            update(RewardEvent).where(RewardEvent.id == inserted).values(pet_id=pet_id)
-        )
+        db.execute(update(RewardEvent).where(RewardEvent.id == inserted).values(pet_id=pet_id))
     after = level_for(db, user.xp_points)
 
     leveled_up = after > before
@@ -163,6 +159,7 @@ def revoke(db: Session, user: User, source: RewardSource, source_id: str) -> boo
     )
     revoke_pet_reward(db, user, source, pet_id, pet_xp)
     return True
+
 
 def list_reward_events(db: Session, user_id, limit: int) -> list[RewardEvent]:
     return (

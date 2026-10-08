@@ -16,7 +16,9 @@ def test_new_user_has_no_demo_trackers(client, auth_headers):
 
 def test_entries_update_current_value(client, auth_headers):
     tracker = make(client, auth_headers).json()
-    client.post(f"/progress-trackers/{tracker['id']}/entries", json={"amount": 250}, headers=auth_headers)
+    client.post(
+        f"/progress-trackers/{tracker['id']}/entries", json={"amount": 250}, headers=auth_headers
+    )
     updated = client.post(
         f"/progress-trackers/{tracker['id']}/entries", json={"amount": 100}, headers=auth_headers
     ).json()
@@ -25,15 +27,21 @@ def test_entries_update_current_value(client, auth_headers):
 
 def test_set_value_stores_delta(client, auth_headers):
     tracker = make(client, auth_headers).json()
-    client.put(f"/progress-trackers/{tracker['id']}/value", json={"value": 400}, headers=auth_headers)
+    client.put(
+        f"/progress-trackers/{tracker['id']}/value", json={"value": 400}, headers=auth_headers
+    )
     entries = client.get(f"/progress-trackers/{tracker['id']}/entries", headers=auth_headers).json()
     assert entries[0]["amount"] == 400
 
 
 def test_delete_entry_reverses_amount(client, auth_headers):
     tracker = make(client, auth_headers).json()
-    client.post(f"/progress-trackers/{tracker['id']}/entries", json={"amount": 300}, headers=auth_headers)
-    entry = client.get(f"/progress-trackers/{tracker['id']}/entries", headers=auth_headers).json()[0]
+    client.post(
+        f"/progress-trackers/{tracker['id']}/entries", json={"amount": 300}, headers=auth_headers
+    )
+    entry = client.get(f"/progress-trackers/{tracker['id']}/entries", headers=auth_headers).json()[
+        0
+    ]
     after = client.delete(
         f"/progress-trackers/{tracker['id']}/entries/{entry['id']}", headers=auth_headers
     )
@@ -49,7 +57,12 @@ def test_other_users_tracker_is_404(client, auth_headers):
     tracker = make(client, auth_headers).json()
     other = client.post(
         "/auth/register",
-        json={"email": "trk@example.com", "username": "trkother", "first_name": "T", "password": "password123"},
+        json={
+            "email": "trk@example.com",
+            "username": "trkother",
+            "first_name": "T",
+            "password": "password123",
+        },
     ).json()["access_token"]
     response = client.post(
         f"/progress-trackers/{tracker['id']}/entries",
@@ -64,7 +77,9 @@ def test_units_system_and_custom(client, auth_headers, db):
 
     seed_tracker_units(db)
     created = client.post(
-        "/tracker-units", json={"label": "Pages", "value": "pg", "position": "suffix"}, headers=auth_headers
+        "/tracker-units",
+        json={"label": "Pages", "value": "pg", "position": "suffix"},
+        headers=auth_headers,
     )
     assert created.status_code == 201
     units = client.get("/tracker-units", headers=auth_headers).json()

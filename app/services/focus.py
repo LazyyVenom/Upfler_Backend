@@ -76,9 +76,7 @@ def create_session(
         .first()
     )
     if overlapping:
-        raise HTTPException(
-            status.HTTP_409_CONFLICT, "Focus session overlaps an existing session"
-        )
+        raise HTTPException(status.HTTP_409_CONFLICT, "Focus session overlaps an existing session")
 
     session_id = db.execute(
         insert(FocusSession)

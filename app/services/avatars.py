@@ -153,9 +153,7 @@ def _check_loadout(db: Session, user: User, loadout: dict[str, str | None]) -> N
             )
 
 
-def save_user_avatar(
-    db: Session, user: User, payload: AvatarSaveRequest
-) -> UserAvatarResponse:
+def save_user_avatar(db: Session, user: User, payload: AvatarSaveRequest) -> UserAvatarResponse:
     _check_loadout(db, user, payload.loadout)
     statement = insert(UserAvatar).values(
         user_id=user.id,

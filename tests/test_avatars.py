@@ -90,7 +90,10 @@ SAFE_SVG = (
 def save(client, headers, loadout=None, svg_data=SAFE_SVG):
     return client.put(
         "/avatars/me",
-        json={"loadout": loadout if loadout is not None else {"hairStyle": "trainer"}, "svg_data": svg_data},
+        json={
+            "loadout": loadout if loadout is not None else {"hairStyle": "trainer"},
+            "svg_data": svg_data,
+        },
         headers=headers,
     )
 

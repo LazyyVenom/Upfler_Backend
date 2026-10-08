@@ -25,9 +25,7 @@ def get_preferences(db: Session, user_id: UUID) -> NotificationPreferences:
         .on_conflict_do_nothing(index_elements=["user_id"])
     )
     return (
-        db.query(NotificationPreferences)
-        .filter(NotificationPreferences.user_id == user_id)
-        .one()
+        db.query(NotificationPreferences).filter(NotificationPreferences.user_id == user_id).one()
     )
 
 

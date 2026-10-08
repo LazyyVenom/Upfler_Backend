@@ -144,9 +144,7 @@ def get_progress(db: Session, user: User) -> TreasureMeResponse:
     )
     card_counts = {row.card_id: row.count for row in rows}
     unlocked = sorted(row.card_id for row in rows if row.count >= row.required_count)
-    opened = (
-        db.query(func.count(ChestOpening.id)).filter(ChestOpening.user_id == user.id).scalar()
-    )
+    opened = db.query(func.count(ChestOpening.id)).filter(ChestOpening.user_id == user.id).scalar()
     claimed = (
         db.query(DailyChestClaim)
         .filter(

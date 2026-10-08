@@ -72,7 +72,9 @@ def test_adopt_with_treats_and_duplicate_is_409(client, auth_headers, species, d
     )
     assert adopted.status_code == 201
     assert me(client, auth_headers)["treats"] == 7
-    dup = client.post("/pets", json={"species_id": "kitty", "method": "TREATS"}, headers=auth_headers)
+    dup = client.post(
+        "/pets", json={"species_id": "kitty", "method": "TREATS"}, headers=auth_headers
+    )
     assert dup.status_code == 409
 
 
@@ -116,7 +118,9 @@ def test_card_adoption_with_unlock(client, auth_headers, species, db):
         "/pets", json={"species_id": "owl", "method": "CARDS"}, headers=auth_headers
     )
     assert response.status_code == 201
-    unlocked = {s["id"]: s["is_unlocked"] for s in client.get("/pets/species", headers=auth_headers).json()}
+    unlocked = {
+        s["id"]: s["is_unlocked"] for s in client.get("/pets/species", headers=auth_headers).json()
+    }
     assert unlocked["owl"] is True
     assert unlocked["dragon"] is False
     assert unlocked["fox"] is True
@@ -226,3 +230,24 @@ def test_daily_visit_is_once_per_day_across_timezone_change(client, auth_headers
     client.patch("/users/me", json={"timezone": "Pacific/Pago_Pago"}, headers=auth_headers)
     assert client.post("/pets/daily-visit", headers=auth_headers).json()["rewarded"] is False
     assert me(client, auth_headers)["visited_today"] is True
+
+
+@pytest.mark.parametrize("nickname", ["", "   ", "\t\n"])
+def test_blank_nickname_rejected_on_rename_and_adopt(client, auth_headers, species, db, nickname):
+    pet_id = me(client, auth_headers)["pets"][0]["id"]
+    renamed = client.patch(f"/pets/{pet_id}", json={"nickname": nickname}, headers=auth_headers)
+    assert renamed.status_code == 422
+    give_treats(db, 10)
+    adopted = client.post(
+        "/pets",
+        json={"species_id": "kitty", "method": "TREATS", "nickname": nickname},
+        headers=auth_headers,
+    )
+    assert adopted.status_code == 422
+
+
+def test_nickname_is_stripped(client, auth_headers, species):
+    pet_id = me(client, auth_headers)["pets"][0]["id"]
+    renamed = client.patch(f"/pets/{pet_id}", json={"nickname": "  Mochi  "}, headers=auth_headers)
+    assert renamed.status_code == 200
+    assert renamed.json()["nickname"] == "Mochi"

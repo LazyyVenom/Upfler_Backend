@@ -73,9 +73,7 @@ def test_delete_with_revert_subtracts_from_log(client, auth_headers, minutes_hab
 
 
 def test_short_session_gets_no_reward(client, auth_headers):
-    response = client.post(
-        "/focus/sessions", json=session_body(seconds=120), headers=auth_headers
-    )
+    response = client.post("/focus/sessions", json=session_body(seconds=120), headers=auth_headers)
     assert response.json()["rewards"] is None
 
 

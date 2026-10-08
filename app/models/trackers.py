@@ -49,9 +49,7 @@ class ProgressTracker(Base):
     __table_args__ = (
         CheckConstraint("target_value > 0", name="tracker_target_positive"),
         CheckConstraint("step > 0", name="tracker_step_positive"),
-        CheckConstraint(
-            "abs(current_value) < 'Infinity'::float8", name="tracker_current_finite"
-        ),
+        CheckConstraint("abs(current_value) < 'Infinity'::float8", name="tracker_current_finite"),
         CheckConstraint("abs(target_value) < 'Infinity'::float8", name="tracker_target_finite"),
         CheckConstraint("abs(step) < 'Infinity'::float8", name="tracker_step_finite"),
     )

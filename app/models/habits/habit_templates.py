@@ -14,9 +14,7 @@ class HabitType(enum.Enum):
 class HabitTemplate(Base):
     __tablename__ = "habit_templates"
 
-    id = Column(
-        Uuid, primary_key=True, server_default=text("gen_random_uuid()"), index=True
-    )
+    id = Column(Uuid, primary_key=True, server_default=text("gen_random_uuid()"), index=True)
     category_id = Column(ForeignKey("categories.id"), nullable=False, index=True)
     creator_id = Column(ForeignKey("users.id"), nullable=False)
     name = Column(Text, nullable=False)

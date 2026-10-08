@@ -39,9 +39,7 @@ def _get_owned_goal(db: Session, user_id: UUID, goal_id: UUID) -> Goal:
     return goal
 
 
-def update_goal(
-    db: Session, user_id: UUID, goal_id: UUID, request: GoalUpdateRequest
-) -> Goal:
+def update_goal(db: Session, user_id: UUID, goal_id: UUID, request: GoalUpdateRequest) -> Goal:
     goal = _get_owned_goal(db, user_id, goal_id)
     for field in request.model_fields_set:
         value = getattr(request, field)

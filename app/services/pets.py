@@ -146,9 +146,7 @@ def adopt(db: Session, user: User, payload: AdoptRequest) -> PetResponse:
     ):
         raise HTTPException(status.HTTP_409_CONFLICT, "Pet already adopted")
     if payload.method == "CARDS":
-        if not species.unlock_card_id or not has_card_unlock(
-            db, user.id, species.unlock_card_id
-        ):
+        if not species.unlock_card_id or not has_card_unlock(db, user.id, species.unlock_card_id):
             raise HTTPException(status.HTTP_403_FORBIDDEN, "Card not unlocked")
     else:
         if not species.starter_available:

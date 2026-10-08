@@ -20,6 +20,11 @@ default_tracker_units = [
     {"label": "Hours", "value": "Hours", "position": "suffix", "category": "productivity"},
     {"label": "Tasks", "value": "Tasks", "position": "suffix", "category": "productivity"},
     {"label": "Words", "value": "Words", "position": "suffix", "category": "productivity"},
-    {"label": "Timer Blocks", "value": "Timer Blocks", "position": "suffix", "category": "productivity"},
+    {
+        "label": "Timer Blocks",
+        "value": "Timer Blocks",
+        "position": "suffix",
+        "category": "productivity",
+    },
     {"label": "Commits", "value": "Commits", "position": "suffix", "category": "productivity"},
 ]

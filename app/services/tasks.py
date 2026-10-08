@@ -61,10 +61,7 @@ def create_task(
 
 def get_owned_task(db: Session, user_id: UUID, task_id: UUID) -> Task:
     task = (
-        db.query(Task)
-        .filter(Task.id == task_id, Task.user_id == user_id)
-        .with_for_update()
-        .first()
+        db.query(Task).filter(Task.id == task_id, Task.user_id == user_id).with_for_update().first()
     )
     if not task:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Task not found")
@@ -103,8 +100,12 @@ def delete_task(db: Session, user: User, task_id: UUID) -> None:
 
 
 def get_task_stats(db: Session, user_id: UUID) -> TaskStatsResponse:
-    completed_total, open_total = db.query(
-        func.count(Task.id).filter(Task.completed.is_(True)),
-        func.count(Task.id).filter(Task.completed.is_(False)),
-    ).filter(Task.user_id == user_id).one()
+    completed_total, open_total = (
+        db.query(
+            func.count(Task.id).filter(Task.completed.is_(True)),
+            func.count(Task.id).filter(Task.completed.is_(False)),
+        )
+        .filter(Task.user_id == user_id)
+        .one()
+    )
     return TaskStatsResponse(completed_total=completed_total, open_total=open_total)

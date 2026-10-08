@@ -54,8 +54,6 @@ class UserWallet(Base):
 
     user_id = Column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
     treats = Column(Integer, nullable=False, default=0, server_default="0")
-    updated_at = Column(
-        DateTime(timezone=True), server_default=text("now()"), onupdate=func.now()
-    )
+    updated_at = Column(DateTime(timezone=True), server_default=text("now()"), onupdate=func.now())
 
     __table_args__ = (CheckConstraint("treats >= 0", name="wallet_treats_non_negative"),)

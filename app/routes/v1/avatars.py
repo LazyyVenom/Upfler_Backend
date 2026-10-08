@@ -28,16 +28,12 @@ SVG_HEADERS = {
 
 
 @router.get("/manifest", response_model=AvatarManifestResponse)
-def fetch_manifest(
-    user: User = Depends(get_current_user), db: Session = Depends(get_db)
-):
+def fetch_manifest(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     return get_avatar_manifest(db, user)
 
 
 @router.get("/me", response_model=UserAvatarResponse)
-def get_my_avatar(
-    user: User = Depends(get_current_user), db: Session = Depends(get_db)
-):
+def get_my_avatar(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     return get_user_avatar(db, user)
 
 

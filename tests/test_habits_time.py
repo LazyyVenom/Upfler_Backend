@@ -119,10 +119,7 @@ def test_retarget_recomputes_status_and_streak(client, auth_headers, habit):
 
 @pytest.mark.parametrize("raw", ["NaN", "Infinity", "-Infinity"])
 def test_habit_log_rejects_non_finite_value(client, auth_headers, habit, raw):
-    body = (
-        f'{{"template_id": "{habit}", "value": {raw}, '
-        f'"date": "{utc_today().isoformat()}"}}'
-    )
+    body = f'{{"template_id": "{habit}", "value": {raw}, "date": "{utc_today().isoformat()}"}}'
     response = client.post(
         "/habits/logs",
         content=body,
@@ -175,9 +172,11 @@ def test_parallel_task_completion_respects_daily_cap(client, auth_headers):
     with ThreadPoolExecutor(max_workers=7) as pool:
         codes = list(
             pool.map(
-                lambda task_id: client.patch(
-                    f"/tasks/{task_id}", json={"completed": True}, headers=auth_headers
-                ).status_code,
+                lambda task_id: (
+                    client.patch(
+                        f"/tasks/{task_id}", json={"completed": True}, headers=auth_headers
+                    ).status_code
+                ),
                 ids,
             )
         )
@@ -256,7 +255,9 @@ def test_parallel_focus_delete_reverts_once(client, auth_headers, minutes_habit)
     ).json()
     url = f"/focus/sessions/{session['id']}?revert_log=true"
     with ThreadPoolExecutor(max_workers=3) as pool:
-        codes = sorted(pool.map(lambda _: client.delete(url, headers=auth_headers).status_code, range(3)))
+        codes = sorted(
+            pool.map(lambda _: client.delete(url, headers=auth_headers).status_code, range(3))
+        )
     assert codes[0] == 204
     assert set(codes[1:]) <= {204, 404}
     rows = client.get(f"/habits/logs?template_id={minutes_habit}", headers=auth_headers).json()
@@ -282,12 +283,11 @@ def test_focus_default_template_must_be_taken(client, auth_headers, habit):
 
 def test_task_validation_and_ownership(client, auth_headers):
     assert client.post("/tasks", json={"title": ""}, headers=auth_headers).status_code == 422
+    assert client.post("/tasks", json={"title": "x" * 201}, headers=auth_headers).status_code == 422
     assert (
-        client.post("/tasks", json={"title": "x" * 201}, headers=auth_headers).status_code == 422
-    )
-    assert (
-        client.post("/tasks", json={"title": "t", "completed": None}, headers=auth_headers)
-        .status_code
+        client.post(
+            "/tasks", json={"title": "t", "completed": None}, headers=auth_headers
+        ).status_code
         == 422
     )
     task = client.post(
@@ -299,8 +299,7 @@ def test_task_validation_and_ownership(client, auth_headers):
     assert cleared.json()["end_time"] is None
     other = register(client)
     assert (
-        client.patch(f"/tasks/{task['id']}", json={"title": "x"}, headers=other).status_code
-        == 404
+        client.patch(f"/tasks/{task['id']}", json={"title": "x"}, headers=other).status_code == 404
     )
     assert client.delete(f"/tasks/{task['id']}", headers=other).status_code == 404
 

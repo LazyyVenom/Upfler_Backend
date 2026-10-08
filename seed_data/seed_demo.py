@@ -95,16 +95,106 @@ WEEKLY_PLANS = {
 }
 
 PEOPLE = [
-    ("maya_runs", "Maya", "Iyer", "Asia/Kolkata", "IN", "Marathon-in-progress. Early mornings and long runs.", "rose", "dark"),
-    ("liam_codes", "Liam", "O'Connor", "Europe/Dublin", "IE", "Backend dev. Shipping small things every single day.", "indigo", "system"),
-    ("sofia_reads", "Sofia", "Rossi", "Europe/Rome", "IT", "50 books a year, one page at a time.", "amber", "light"),
-    ("kenji_zen", "Kenji", "Tanaka", "Asia/Tokyo", "JP", "Meditation, tea and quiet mornings.", "emerald", "dark"),
-    ("amara_builds", "Amara", "Okafor", "Africa/Lagos", "NG", "Building a startup and a routine that survives it.", "violet", "dark"),
-    ("noah_lifts", "Noah", "Williams", "America/New_York", "US", "Lifting heavy, sleeping well, repeating.", "blue", "light"),
-    ("priya_draws", "Priya", "Nair", "Asia/Kolkata", "IN", "Sketching daily. Illustrator in the making.", "cyan", "system"),
-    ("lucas_moves", "Lucas", "Silva", "America/Sao_Paulo", "BR", "Capoeira, cycling, and consistent journaling.", "zinc", "dark"),
-    ("emma_writes", "Emma", "Larsen", "Europe/Copenhagen", "DK", "Writing 500 words before breakfast.", "amber", "light"),
-    ("omar_learns", "Omar", "Haddad", "Asia/Dubai", "AE", "Learning Spanish and personal finance in parallel.", "emerald", "system"),
+    (
+        "maya_runs",
+        "Maya",
+        "Iyer",
+        "Asia/Kolkata",
+        "IN",
+        "Marathon-in-progress. Early mornings and long runs.",
+        "rose",
+        "dark",
+    ),
+    (
+        "liam_codes",
+        "Liam",
+        "O'Connor",
+        "Europe/Dublin",
+        "IE",
+        "Backend dev. Shipping small things every single day.",
+        "indigo",
+        "system",
+    ),
+    (
+        "sofia_reads",
+        "Sofia",
+        "Rossi",
+        "Europe/Rome",
+        "IT",
+        "50 books a year, one page at a time.",
+        "amber",
+        "light",
+    ),
+    (
+        "kenji_zen",
+        "Kenji",
+        "Tanaka",
+        "Asia/Tokyo",
+        "JP",
+        "Meditation, tea and quiet mornings.",
+        "emerald",
+        "dark",
+    ),
+    (
+        "amara_builds",
+        "Amara",
+        "Okafor",
+        "Africa/Lagos",
+        "NG",
+        "Building a startup and a routine that survives it.",
+        "violet",
+        "dark",
+    ),
+    (
+        "noah_lifts",
+        "Noah",
+        "Williams",
+        "America/New_York",
+        "US",
+        "Lifting heavy, sleeping well, repeating.",
+        "blue",
+        "light",
+    ),
+    (
+        "priya_draws",
+        "Priya",
+        "Nair",
+        "Asia/Kolkata",
+        "IN",
+        "Sketching daily. Illustrator in the making.",
+        "cyan",
+        "system",
+    ),
+    (
+        "lucas_moves",
+        "Lucas",
+        "Silva",
+        "America/Sao_Paulo",
+        "BR",
+        "Capoeira, cycling, and consistent journaling.",
+        "zinc",
+        "dark",
+    ),
+    (
+        "emma_writes",
+        "Emma",
+        "Larsen",
+        "Europe/Copenhagen",
+        "DK",
+        "Writing 500 words before breakfast.",
+        "amber",
+        "light",
+    ),
+    (
+        "omar_learns",
+        "Omar",
+        "Haddad",
+        "Asia/Dubai",
+        "AE",
+        "Learning Spanish and personal finance in parallel.",
+        "emerald",
+        "system",
+    ),
 ]
 
 PERSON_HABITS = [
@@ -123,13 +213,41 @@ PERSON_HABITS = [
 PERSON_DAYS = [38, 30, 26, 34, 20, 16, 12, 8, 22, 5]
 
 LEARNINGS = [
-    ("Spaced repetition beats cramming", "Reviewing a concept at growing intervals keeps it in memory with far less total effort.", "Learning & Education"),
-    ("Zone 2 builds the base", "Most weekly running should feel conversational; speed work only works on top of an aerobic base.", "Health & Fitness"),
-    ("Write the test first", "A failing test clarifies what done means before any code exists.", "Productivity"),
-    ("Pay yourself first", "Automating a transfer on payday removes the willpower step from saving.", "Finance & Budgeting"),
-    ("Breath is the anchor", "When attention drifts in meditation, noticing the drift is the rep, not avoiding it.", "Mindfulness & Wellbeing"),
-    ("Constraints spark creativity", "A tight limit on time or palette forces decisions and makes finishing easier.", "Creativity & Arts"),
-    ("Ask for the problem, not the solution", "Interviewing peers about their pain points surfaces better ideas than pitching mine.", "Career & Professional"),
+    (
+        "Spaced repetition beats cramming",
+        "Reviewing a concept at growing intervals keeps it in memory with far less total effort.",
+        "Learning & Education",
+    ),
+    (
+        "Zone 2 builds the base",
+        "Most weekly running should feel conversational; speed work only works on top of an aerobic base.",
+        "Health & Fitness",
+    ),
+    (
+        "Write the test first",
+        "A failing test clarifies what done means before any code exists.",
+        "Productivity",
+    ),
+    (
+        "Pay yourself first",
+        "Automating a transfer on payday removes the willpower step from saving.",
+        "Finance & Budgeting",
+    ),
+    (
+        "Breath is the anchor",
+        "When attention drifts in meditation, noticing the drift is the rep, not avoiding it.",
+        "Mindfulness & Wellbeing",
+    ),
+    (
+        "Constraints spark creativity",
+        "A tight limit on time or palette forces decisions and makes finishing easier.",
+        "Creativity & Arts",
+    ),
+    (
+        "Ask for the problem, not the solution",
+        "Interviewing peers about their pain points surfaces better ideas than pitching mine.",
+        "Career & Professional",
+    ),
 ]
 
 DEMO_TASKS = [
@@ -195,7 +313,9 @@ def _ensure_user(
     return user, True
 
 
-def _ensure_templates(db: Session, creator: User, units: dict[str, Unit]) -> dict[str, HabitTemplate]:
+def _ensure_templates(
+    db: Session, creator: User, units: dict[str, Unit]
+) -> dict[str, HabitTemplate]:
     icon = seed_default_icon(db)
     categories = {row.name: row.id for row in db.query(Category).all()}
     result = {}
@@ -273,7 +393,14 @@ def _seed_daily_logs(db, user, template, unit, target, spec, rng, days, today):
         if mark == "G":
             continue
         factor = rng.uniform(1.0, 1.25) if mark == "C" else rng.uniform(0.3, 0.8)
-        _log(db, user, template, today - timedelta(days=offset), _amount(unit, target * factor), rng.choice(notes))
+        _log(
+            db,
+            user,
+            template,
+            today - timedelta(days=offset),
+            _amount(unit, target * factor),
+            rng.choice(notes),
+        )
 
 
 def _seed_weekly_logs(db, user, template, unit, plan, rng, days, today):
@@ -313,7 +440,9 @@ def _take_and_log_habits(db, user, templates, units, specs, rng, days):
             plan = WEEKLY_PLANS.get(name, [target] * 5)
             _seed_weekly_logs(db, user, template, unit, plan, rng, days, today)
         else:
-            _seed_daily_logs(db, user, template, unit, target, (start, cur, gap, past), rng, days, today)
+            _seed_daily_logs(
+                db, user, template, unit, target, (start, cur, gap, past), rng, days, today
+            )
         recompute_streak(db, get_user_habit(db, user.id, template.id), today)
         db.commit()
 
@@ -384,9 +513,25 @@ def _seed_trackers(db: Session, user: User, rng: random.Random):
         db, user, UnitCreate(label="Pomodoros", value="pomos", position="suffix", category="custom")
     )
     specs = [
-        ("Half-marathon training", 150.0, "km", "suffix", 0.5, "emerald", [4, 5, 8, 6, 10, 5, 12, 6, 14]),
+        (
+            "Half-marathon training",
+            150.0,
+            "km",
+            "suffix",
+            0.5,
+            "emerald",
+            [4, 5, 8, 6, 10, 5, 12, 6, 14],
+        ),
         ("Books finished", 24.0, "books", "suffix", 1, "amber", [1, 1, 1, 1, 1, 1, 1, 1, 1]),
-        ("Emergency fund", 50000.0, "₹", "prefix", 500, "indigo", [3000, 2000, 5000, 2500, 4000, 3500]),
+        (
+            "Emergency fund",
+            50000.0,
+            "₹",
+            "prefix",
+            500,
+            "indigo",
+            [3000, 2000, 5000, 2500, 4000, 3500],
+        ),
     ]
     for title, target, label, position, step, color, entries in specs:
         tracker = trackers.create_tracker(
@@ -402,7 +547,9 @@ def _seed_trackers(db: Session, user: User, rng: random.Random):
             ),
         )
         for amount in entries:
-            trackers.add_entry(db, user, tracker.id, float(amount), rng.choice([None, "Logged", "Nice progress"]))
+            trackers.add_entry(
+                db, user, tracker.id, float(amount), rng.choice([None, "Logged", "Nice progress"])
+            )
 
 
 def _add_session(db: Session, user: User, direct: bool, fields: dict):
@@ -412,7 +559,10 @@ def _add_session(db: Session, user: User, direct: bool, fields: dict):
     request = SimpleNamespace(**{"template_id": None, **fields})
     exists = (
         db.query(FocusSession.id)
-        .filter(FocusSession.user_id == user.id, FocusSession.client_session_id == request.client_session_id)
+        .filter(
+            FocusSession.user_id == user.id,
+            FocusSession.client_session_id == request.client_session_id,
+        )
         .first()
     )
     if exists:
@@ -437,7 +587,11 @@ def _add_session(db: Session, user: User, direct: bool, fields: dict):
 def _seed_focus(db: Session, user: User, templates, rng: random.Random):
     zone = resolve_zone(user.timezone)
     today = local_today(user.timezone)
-    linked = [templates["Deep Code Practice"], templates["Morning Meditation"], templates["Deep Work Focus Blocks"]]
+    linked = [
+        templates["Deep Code Practice"],
+        templates["Morning Meditation"],
+        templates["Deep Work Focus Blocks"],
+    ]
     count = 0
     now = datetime.now(zone)
     for back in range(0, 14):
@@ -469,7 +623,9 @@ def _seed_focus(db: Session, user: User, templates, rng: random.Random):
                     ended_at=end,
                     completed=True,
                     log_to_habit=back == 0,
-                    client_session_id=uuid.uuid5(NAMESPACE, f"{user.username}:focus:{back}:{slot_index}"),
+                    client_session_id=uuid.uuid5(
+                        NAMESPACE, f"{user.username}:focus:{back}:{slot_index}"
+                    ),
                 ),
             )
             count += 1
@@ -487,7 +643,9 @@ def _seed_focus(db: Session, user: User, templates, rng: random.Random):
                         ended_at=end + timedelta(minutes=5),
                         completed=True,
                         log_to_habit=False,
-                        client_session_id=uuid.uuid5(NAMESPACE, f"{user.username}:break:{back}:{slot_index}"),
+                        client_session_id=uuid.uuid5(
+                            NAMESPACE, f"{user.username}:break:{back}:{slot_index}"
+                        ),
                     ),
                 )
     return count
@@ -495,7 +653,10 @@ def _seed_focus(db: Session, user: User, templates, rng: random.Random):
 
 def _assets(db: Session, user: User) -> dict:
     return {
-        "log": db.query(HabitLogging).filter(HabitLogging.user_id == user.id).order_by(HabitLogging.date.desc()).first(),
+        "log": db.query(HabitLogging)
+        .filter(HabitLogging.user_id == user.id)
+        .order_by(HabitLogging.date.desc())
+        .first(),
         "learning": db.query(Learning).filter(Learning.user_id == user.id).first(),
         "goal": db.query(Goal).filter(Goal.user_id == user.id).first(),
         "task": db.query(Task).filter(Task.user_id == user.id, Task.completed.is_(True)).first(),
@@ -534,7 +695,9 @@ def _seed_posts(db: Session, user: User, plans):
 
 
 def _seed_interests_and_profiles(db: Session, user: User, interests, profiles):
-    existing = {row.category_id for row in db.query(UserInterest).filter(UserInterest.user_id == user.id)}
+    existing = {
+        row.category_id for row in db.query(UserInterest).filter(UserInterest.user_id == user.id)
+    }
     categories = {row.name: row.id for row in db.query(Category).all()}
     for name in interests:
         if name in categories and categories[name] not in existing:
@@ -551,8 +714,12 @@ def _seed_treasure(db: Session, user: User):
     if db.query(ChestOpening).filter(ChestOpening.user_id == user.id).first():
         return
     rng = random.Random(2024)
-    pet_cards = {row.id for row in db.query(CollectibleCard).filter(CollectibleCard.category == "PET")}
-    skin_cards = {row.id for row in db.query(CollectibleCard).filter(CollectibleCard.category == "SKIN")}
+    pet_cards = {
+        row.id for row in db.query(CollectibleCard).filter(CollectibleCard.category == "PET")
+    }
+    skin_cards = {
+        row.id for row in db.query(CollectibleCard).filter(CollectibleCard.category == "SKIN")
+    }
     for attempt in range(40):
         owned = set(treasure.get_progress(db, user).unlocked_card_ids)
         if attempt >= 3 and owned & pet_cards and owned & skin_cards:
@@ -562,7 +729,9 @@ def _seed_treasure(db: Session, user: User):
                 t
                 for t in (ChestTier.GOLD, ChestTier.IRON, ChestTier.WOODEN)
                 if db.query(UserChest)
-                .filter(UserChest.user_id == user.id, UserChest.tier == t.value, UserChest.count > 0)
+                .filter(
+                    UserChest.user_id == user.id, UserChest.tier == t.value, UserChest.count > 0
+                )
                 .first()
             ),
             None,
@@ -582,7 +751,11 @@ def _seed_pets(db: Session, user: User):
         progress = treasure.get_progress(db, user)
         unlocked = set(progress.unlocked_card_ids)
         target = next(
-            (s for s in pets.list_species(db, user) if s.id not in owned and s.unlock_card_id in unlocked),
+            (
+                s
+                for s in pets.list_species(db, user)
+                if s.id not in owned and s.unlock_card_id in unlocked
+            ),
             None,
         )
         try:
@@ -595,7 +768,9 @@ def _seed_pets(db: Session, user: User):
             db.commit()
         except HTTPException:
             db.rollback()
-    primary = db.query(UserPet).filter(UserPet.user_id == user.id, UserPet.is_primary.is_(True)).first()
+    primary = (
+        db.query(UserPet).filter(UserPet.user_id == user.id, UserPet.is_primary.is_(True)).first()
+    )
     if primary:
         for action in (pets.feed, pets.interact):
             try:
@@ -622,7 +797,9 @@ def _seed_social_graph(db: Session, demo: User, others: list[User]):
                 social.follow_user(db, other, target.username)
 
 
-def _seed_reactions_and_bookmarks(db: Session, demo: User, others: list[User], demo_posts, other_posts):
+def _seed_reactions_and_bookmarks(
+    db: Session, demo: User, others: list[User], demo_posts, other_posts
+):
     if db.query(PostReaction).filter(PostReaction.user_id.in_([u.id for u in others])).first():
         return
     kinds = list(ReactionType)
@@ -685,7 +862,9 @@ def run_demo(db: Session) -> dict:
                 user,
                 [
                     (f"{first_word} weekly plan", 3 + i, -20 * (i + 1), True, PublishingType.PUBLIC)
-                    for i, first_word in enumerate(["Outline", "Review", "Prepare"][: 1 + index % 3])
+                    for i, first_word in enumerate(
+                        ["Outline", "Review", "Prepare"][: 1 + index % 3]
+                    )
                 ]
                 + [("Pending errand", 1, 30, False, PublishingType.PRIVATE)],
                 now,
@@ -697,12 +876,22 @@ def run_demo(db: Session) -> dict:
             _seed_goals(
                 db,
                 user,
-                [(f"{PEOPLE[index][1]}'s big goal", "Keep the streak alive this quarter.", None, PublishingType.PUBLIC)],
+                [
+                    (
+                        f"{PEOPLE[index][1]}'s big goal",
+                        "Keep the streak alive this quarter.",
+                        None,
+                        PublishingType.PUBLIC,
+                    )
+                ],
             )
         _seed_interests_and_profiles(
             db,
             user,
-            [TEMPLATES[(index * 2) % len(TEMPLATES)][1], TEMPLATES[(index * 2 + 3) % len(TEMPLATES)][1]],
+            [
+                TEMPLATES[(index * 2) % len(TEMPLATES)][1],
+                TEMPLATES[(index * 2 + 3) % len(TEMPLATES)][1],
+            ],
             [("GITHUB", f"https://github.com/{user.username}")] if index % 2 == 0 else [],
         )
 
@@ -726,9 +915,24 @@ def run_demo(db: Session) -> dict:
             db,
             demo,
             [
-                ("Run a half marathon", "Finish 21 km under 2 hours by December.", "The miracle isn't that I finished. It's that I had the courage to start.", PublishingType.PUBLIC),
-                ("Ship the Upfler mobile app", "Beta to 50 testers before year end.", None, PublishingType.FRIENDS),
-                ("Read 24 books this year", "Two per month, alternating fiction and non-fiction.", "A reader lives a thousand lives.", PublishingType.PRIVATE),
+                (
+                    "Run a half marathon",
+                    "Finish 21 km under 2 hours by December.",
+                    "The miracle isn't that I finished. It's that I had the courage to start.",
+                    PublishingType.PUBLIC,
+                ),
+                (
+                    "Ship the Upfler mobile app",
+                    "Beta to 50 testers before year end.",
+                    None,
+                    PublishingType.FRIENDS,
+                ),
+                (
+                    "Read 24 books this year",
+                    "Two per month, alternating fiction and non-fiction.",
+                    "A reader lives a thousand lives.",
+                    PublishingType.PRIVATE,
+                ),
             ],
         )
     if not _has(db, Learning, demo.id):
@@ -744,15 +948,32 @@ def run_demo(db: Session) -> dict:
     for index, user in enumerate(others[:6]):
         if _has(db, Post, user.id):
             continue
-        kinds = [AttachmentType.HABIT_LOG, AttachmentType.LEARNING, AttachmentType.TASK, AttachmentType.GOAL]
-        visibility = [PublishingType.PUBLIC, PublishingType.PUBLIC, PublishingType.FRIENDS][index % 3]
+        kinds = [
+            AttachmentType.HABIT_LOG,
+            AttachmentType.LEARNING,
+            AttachmentType.TASK,
+            AttachmentType.GOAL,
+        ]
+        visibility = [PublishingType.PUBLIC, PublishingType.PUBLIC, PublishingType.FRIENDS][
+            index % 3
+        ]
         other_posts.extend(
             _seed_posts(
                 db,
                 user,
                 [
-                    (f"Day update from {user.first_name}", "Another solid day, staying consistent.", visibility, kinds[index % 4]),
-                    ("What worked for me this week", "Small habits stacked together beat big bursts of motivation.", PublishingType.PUBLIC, kinds[(index + 1) % 4]),
+                    (
+                        f"Day update from {user.first_name}",
+                        "Another solid day, staying consistent.",
+                        visibility,
+                        kinds[index % 4],
+                    ),
+                    (
+                        "What worked for me this week",
+                        "Small habits stacked together beat big bursts of motivation.",
+                        PublishingType.PUBLIC,
+                        kinds[(index + 1) % 4],
+                    ),
                 ],
             )
         )
@@ -762,10 +983,30 @@ def run_demo(db: Session) -> dict:
             db,
             demo,
             [
-                ("Morning run streak", "Twelve days in a row and counting. The trick was laying out my shoes the night before.", PublishingType.PUBLIC, AttachmentType.HABIT_LOG),
-                ("Something I learned", "Spaced repetition changed how I study.", PublishingType.PUBLIC, AttachmentType.LEARNING),
-                ("My big goal for the year", "Telling friends makes it real.", PublishingType.FRIENDS, AttachmentType.GOAL),
-                ("Private note to self", "Review this when motivation dips.", PublishingType.PRIVATE, AttachmentType.TASK),
+                (
+                    "Morning run streak",
+                    "Twelve days in a row and counting. The trick was laying out my shoes the night before.",
+                    PublishingType.PUBLIC,
+                    AttachmentType.HABIT_LOG,
+                ),
+                (
+                    "Something I learned",
+                    "Spaced repetition changed how I study.",
+                    PublishingType.PUBLIC,
+                    AttachmentType.LEARNING,
+                ),
+                (
+                    "My big goal for the year",
+                    "Telling friends makes it real.",
+                    PublishingType.FRIENDS,
+                    AttachmentType.GOAL,
+                ),
+                (
+                    "Private note to self",
+                    "Review this when motivation dips.",
+                    PublishingType.PRIVATE,
+                    AttachmentType.TASK,
+                ),
             ],
         )
     if demo_posts or other_posts:

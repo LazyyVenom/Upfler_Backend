@@ -96,11 +96,11 @@ def test_finite_migration_repairs_non_finite_rows(scratch_url):
                 sa.text("SELECT current_value, target_value FROM progress_trackers")
             ).one()
             assert tuple(tracker) == (0, 1)
-            assert conn.execute(sa.text("SELECT amount FROM progress_tracker_entries")).scalar() == 0
-        with engine.begin() as conn, pytest.raises(sa.exc.IntegrityError):
-            conn.execute(
-                sa.text("UPDATE progress_trackers SET current_value = 'Infinity'")
+            assert (
+                conn.execute(sa.text("SELECT amount FROM progress_tracker_entries")).scalar() == 0
             )
+        with engine.begin() as conn, pytest.raises(sa.exc.IntegrityError):
+            conn.execute(sa.text("UPDATE progress_trackers SET current_value = 'Infinity'"))
     finally:
         engine.dispose()
 
@@ -137,8 +137,7 @@ def test_upgrade_tolerates_legacy_schema_drift(scratch_url):
         inspector = sa.inspect(engine)
         assert inspector.get_pk_constraint("user_interests")["name"] == "user_category_uc"
         defaults = {
-            column["name"]: column["default"]
-            for column in inspector.get_columns("avatar_assets")
+            column["name"]: column["default"] for column in inspector.get_columns("avatar_assets")
         }
         assert defaults["is_active"] == "true"
         assert defaults["required_value"] == "0"

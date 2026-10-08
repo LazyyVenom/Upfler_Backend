@@ -254,9 +254,7 @@ def _reward_ids(user_habit: UserHabit, day: date, log_id: UUID) -> tuple[str, st
     return f"{user_habit.template_id}:{user_habit.target_type.value}:{start.isoformat()}", streak_id
 
 
-def _revoke_period(
-    db: Session, user: User, user_habit: UserHabit, day: date, log_id: UUID
-) -> None:
+def _revoke_period(db: Session, user: User, user_habit: UserHabit, day: date, log_id: UUID) -> None:
     complete_id, streak_id = _reward_ids(user_habit, day, log_id)
     revoke(db, user, RewardSource.HABIT_COMPLETE, complete_id)
     if complete_id != str(log_id):
@@ -408,9 +406,7 @@ def search_templates(
         query = query.filter(HabitTemplate.category_id == category_id)
 
     if search_query:
-        escaped = (
-            search_query.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-        )
+        escaped = search_query.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
         query = query.filter(HabitTemplate.name.ilike(f"{escaped}%", escape="\\"))
 
     return query.order_by(HabitTemplate.name)
@@ -540,9 +536,7 @@ def remove_user_habit(db: Session, user: User, template_id: UUID) -> None:
         .first()
     )
     if not user_habit:
-        raise HTTPException(
-            status.HTTP_404_NOT_FOUND, "Habit not found in your active routine"
-        )
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Habit not found in your active routine")
 
     logs = (
         db.query(HabitLogging)

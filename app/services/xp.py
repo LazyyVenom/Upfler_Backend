@@ -22,10 +22,7 @@ def get_xp_status(db: Session, cur_xp: int | None) -> dict:
     )
 
     next_level = (
-        db.query(Level)
-        .filter(Level.required_xp > cur_xp)
-        .order_by(Level.required_xp.asc())
-        .first()
+        db.query(Level).filter(Level.required_xp > cur_xp).order_by(Level.required_xp.asc()).first()
     )
 
     current_level_xp = level.required_xp if level else 0

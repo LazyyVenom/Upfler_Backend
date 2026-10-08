@@ -28,9 +28,7 @@ class AssetTier(enum.StrEnum):
 
 class AvatarAsset(Base):
     __tablename__ = "avatar_assets"
-    __table_args__ = (
-        UniqueConstraint("slot", "slug", name="uq_avatar_asset_slot_slug"),
-    )
+    __table_args__ = (UniqueConstraint("slot", "slug", name="uq_avatar_asset_slot_slug"),)
 
     id = Column(Uuid, primary_key=True, server_default=text("gen_random_uuid()"))
     slot = Column(String(32), nullable=False, index=True)
@@ -49,9 +47,7 @@ class AvatarAsset(Base):
 class UserAvatar(Base):
     __tablename__ = "user_avatars"
 
-    user_id = Column(
-        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
-    )
+    user_id = Column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
 
     loadout = Column(JSONB, nullable=False, server_default=text("'{}'::jsonb"))
     svg_data = Column(Text, nullable=False)
@@ -62,4 +58,3 @@ class UserAvatar(Base):
     )
 
     user = relationship("User", back_populates="user_avatar")
-

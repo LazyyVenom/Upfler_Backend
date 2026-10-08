@@ -28,7 +28,9 @@ ALLOWED_SVG_ELEMENTS = frozenset(
         "desc",
     }
 )
-_UNSAFE_VALUE = re.compile(r"javascript:|expression\s*\(|@import|url\s*\(\s*['\"]?\s*[^#\s'\"]", re.I)
+_UNSAFE_VALUE = re.compile(
+    r"javascript:|expression\s*\(|@import|url\s*\(\s*['\"]?\s*[^#\s'\"]", re.I
+)
 
 
 def decode_svg_data(value: str) -> str | None:

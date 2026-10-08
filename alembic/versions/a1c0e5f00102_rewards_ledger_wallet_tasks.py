@@ -30,15 +30,16 @@ def upgrade() -> None:
         sa.Column("pet_xp", sa.Integer(), server_default="0", nullable=False),
         sa.Column("chest_tier", sa.String(length=16), nullable=True),
         sa.Column(
-            "created_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False
+            "created_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
         ),
         sa.ForeignKeyConstraint(["user_id"], ["users.id"], ondelete="CASCADE"),
         sa.PrimaryKeyConstraint("id"),
         sa.UniqueConstraint("user_id", "source_type", "source_id", name="reward_event_source_uc"),
     )
-    op.create_index(
-        "ix_reward_events_user_created", "reward_events", ["user_id", "created_at"]
-    )
+    op.create_index("ix_reward_events_user_created", "reward_events", ["user_id", "created_at"])
     op.create_table(
         "user_wallets",
         sa.Column("user_id", sa.Uuid(), nullable=False),

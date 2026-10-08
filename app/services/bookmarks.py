@@ -16,14 +16,10 @@ from app.services.habits import get_template_or_404
 from app.services.post_visibility import visible_post_clause
 
 
-def add_bookmark(
-    db: Session, user: User, target_type: BookmarkTarget, target_id: UUID
-) -> None:
+def add_bookmark(db: Session, user: User, target_type: BookmarkTarget, target_id: UUID) -> None:
     if target_type == BookmarkTarget.POST:
         visible = (
-            db.query(Post.id)
-            .filter(Post.id == target_id, visible_post_clause(user.id))
-            .first()
+            db.query(Post.id).filter(Post.id == target_id, visible_post_clause(user.id)).first()
         )
         if not visible:
             raise HTTPException(status.HTTP_404_NOT_FOUND, "Post not found")
@@ -38,9 +34,7 @@ def add_bookmark(
     db.commit()
 
 
-def remove_bookmark(
-    db: Session, user: User, target_type: BookmarkTarget, target_id: UUID
-) -> None:
+def remove_bookmark(db: Session, user: User, target_type: BookmarkTarget, target_id: UUID) -> None:
     db.query(Bookmark).filter(
         Bookmark.user_id == user.id,
         Bookmark.target_type == target_type.value,
@@ -49,9 +43,7 @@ def remove_bookmark(
     db.commit()
 
 
-def get_bookmarked_post_ids(
-    db: Session, user_id: UUID | None, post_ids: list[UUID]
-) -> set[UUID]:
+def get_bookmarked_post_ids(db: Session, user_id: UUID | None, post_ids: list[UUID]) -> set[UUID]:
     if not user_id or not post_ids:
         return set()
     rows = (
@@ -66,9 +58,7 @@ def get_bookmarked_post_ids(
     return {row.target_id for row in rows}
 
 
-def build_bookmarks_query(
-    db: Session, user: User, target_type: BookmarkTarget | None = None
-):
+def build_bookmarks_query(db: Session, user: User, target_type: BookmarkTarget | None = None):
     query = (
         db.query(
             Bookmark.id,

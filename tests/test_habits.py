@@ -76,9 +76,7 @@ def test_streak_counts_when_today_not_logged(client, auth_headers, habit, db):
     from app.models.habits.habit_loggings import HabitLogging, Status
     from app.models.habits.user_habits import UserHabit
 
-    user_habit = (
-        db.query(UserHabit).filter(UserHabit.template_id == habit).one()
-    )
+    user_habit = db.query(UserHabit).filter(UserHabit.template_id == habit).one()
     db.query(HabitLogging).filter(HabitLogging.template_id == habit).delete()
     db.commit()
 

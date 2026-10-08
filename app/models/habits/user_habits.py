@@ -36,7 +36,5 @@ class UserHabit(Base):
 
     __table_args__ = (
         UniqueConstraint("template_id", "user_id", name="template_user_uc"),
-        CheckConstraint(
-            "abs(target_value) < 'Infinity'::float8", name="user_habit_target_finite"
-        ),
+        CheckConstraint("abs(target_value) < 'Infinity'::float8", name="user_habit_target_finite"),
     )
