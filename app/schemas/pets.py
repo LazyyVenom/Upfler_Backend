@@ -1,8 +1,12 @@
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, StringConstraints
+
+Nickname = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=40)
+]
 
 
 class PetSpeciesResponse(BaseModel):
@@ -42,12 +46,12 @@ class PetsMeResponse(BaseModel):
 
 class AdoptRequest(BaseModel):
     species_id: str
-    nickname: str | None = Field(default=None, min_length=1, max_length=40)
+    nickname: Nickname | None = None
     method: Literal["TREATS", "CARDS"]
 
 
 class RenameRequest(BaseModel):
-    nickname: str = Field(min_length=1, max_length=40)
+    nickname: Nickname
 
 
 class PetActionResponse(BaseModel):
