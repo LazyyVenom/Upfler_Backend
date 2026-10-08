@@ -115,7 +115,10 @@ def now():
 
 def test_overlapping_focus_session_is_409(client, auth_headers):
     end = now()
-    assert client.post("/focus/sessions", json=focus_body(end), headers=auth_headers).status_code == 201
+    assert (
+        client.post("/focus/sessions", json=focus_body(end), headers=auth_headers).status_code
+        == 201
+    )
     overlap = focus_body(end - datetime.timedelta(seconds=600))
     assert client.post("/focus/sessions", json=overlap, headers=auth_headers).status_code == 409
     adjacent = focus_body(end - datetime.timedelta(seconds=1500))
@@ -191,7 +194,10 @@ def post_raw(client, method, url, headers, body):
 
 def test_tracker_floats_reject_inf_and_nan(client, auth_headers):
     created = post_raw(
-        client, "POST", "/progress-trackers", auth_headers,
+        client,
+        "POST",
+        "/progress-trackers",
+        auth_headers,
         '{"title": "Fund", "target_value": Infinity}',
     )
     assert created.status_code == 422
@@ -199,8 +205,13 @@ def test_tracker_floats_reject_inf_and_nan(client, auth_headers):
         "/progress-trackers", json={"title": "Fund", "target_value": 100}, headers=auth_headers
     ).json()
     base = f"/progress-trackers/{tracker['id']}"
-    assert post_raw(client, "POST", f"{base}/entries", auth_headers, '{"amount": NaN}').status_code == 422
-    assert post_raw(client, "PUT", f"{base}/value", auth_headers, '{"value": NaN}').status_code == 422
+    assert (
+        post_raw(client, "POST", f"{base}/entries", auth_headers, '{"amount": NaN}').status_code
+        == 422
+    )
+    assert (
+        post_raw(client, "PUT", f"{base}/value", auth_headers, '{"value": NaN}').status_code == 422
+    )
     assert post_raw(client, "PATCH", base, auth_headers, '{"step": Infinity}').status_code == 422
     assert client.get("/progress-trackers", headers=auth_headers).json()[0]["current_value"] == 0
 

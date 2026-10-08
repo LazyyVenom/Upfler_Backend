@@ -47,8 +47,7 @@ CHECKS = (
 def upgrade() -> None:
     for table, column, replacement in SANITIZE:
         op.execute(
-            f"UPDATE {table} SET {column} = {replacement} "
-            f"WHERE {NON_FINITE.format(column=column)}"
+            f"UPDATE {table} SET {column} = {replacement} WHERE {NON_FINITE.format(column=column)}"
         )
     for table, column, name in CHECKS:
         op.create_check_constraint(name, table, f"abs({column}) < 'Infinity'::float8")

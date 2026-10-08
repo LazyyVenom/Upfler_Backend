@@ -35,9 +35,7 @@ def list_notifications(
 
 
 @router.get("/notifications/unread-count", response_model=UnreadCountResponse)
-def get_unread_count(
-    db: Session = Depends(get_db), user: User = Depends(get_current_user)
-):
+def get_unread_count(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     return UnreadCountResponse(count=service.unread_count(db, user.id))
 
 
@@ -68,23 +66,17 @@ def remove_notification(
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
-@router.get(
-    "/users/me/notification-preferences", response_model=NotificationPreferencesResponse
-)
+@router.get("/users/me/notification-preferences", response_model=NotificationPreferencesResponse)
 def get_notification_preferences(
     db: Session = Depends(get_db), user: User = Depends(get_current_user)
 ):
     return service.read_preferences(db, user.id)
 
 
-@router.patch(
-    "/users/me/notification-preferences", response_model=NotificationPreferencesResponse
-)
+@router.patch("/users/me/notification-preferences", response_model=NotificationPreferencesResponse)
 def patch_notification_preferences(
     payload: NotificationPreferencesUpdate,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
-    return service.update_preferences(
-        db, user.id, payload.social_alerts, payload.streak_reminders
-    )
+    return service.update_preferences(db, user.id, payload.social_alerts, payload.streak_reminders)

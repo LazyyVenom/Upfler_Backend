@@ -17,10 +17,11 @@ class LevelCategory(enum.Enum):
     ANCIENT = "ANCIENT"
     TITAN = "TITAN"
 
+
 class Level(Base):
     __tablename__ = "levels"
 
-    id = Column(Uuid,primary_key=True,server_default=text("gen_random_uuid()"))
+    id = Column(Uuid, primary_key=True, server_default=text("gen_random_uuid()"))
     level_number = Column(Integer, nullable=False, unique=True)
     name = Column(Text, nullable=False)
     required_xp = Column(Integer, nullable=False)

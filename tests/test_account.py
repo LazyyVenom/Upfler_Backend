@@ -15,13 +15,24 @@ def test_accent_and_theme_persist(client, auth_headers):
 
 
 def test_unknown_accent_is_422(client, auth_headers):
-    assert client.patch("/users/me", json={"accent_color": "neon"}, headers=auth_headers).status_code == 422
+    assert (
+        client.patch("/users/me", json={"accent_color": "neon"}, headers=auth_headers).status_code
+        == 422
+    )
 
 
 def test_timezone_validated(client, auth_headers):
-    assert client.patch("/users/me", json={"timezone": "Asia/Kolkata"}, headers=auth_headers).status_code == 200
+    assert (
+        client.patch(
+            "/users/me", json={"timezone": "Asia/Kolkata"}, headers=auth_headers
+        ).status_code
+        == 200
+    )
     assert me(client, auth_headers)["timezone"] == "Asia/Kolkata"
-    assert client.patch("/users/me", json={"timezone": "Mars/Base"}, headers=auth_headers).status_code == 422
+    assert (
+        client.patch("/users/me", json={"timezone": "Mars/Base"}, headers=auth_headers).status_code
+        == 422
+    )
 
 
 @pytest.mark.parametrize("name", ["posixrules", "localtime", "Factory", "posix/UTC", "right/UTC"])
@@ -32,7 +43,9 @@ def test_non_iana_timezone_names_are_422(client, auth_headers, name):
 
 
 def test_null_timezone_is_422(client, auth_headers):
-    assert client.patch("/users/me", json={"timezone": None}, headers=auth_headers).status_code == 422
+    assert (
+        client.patch("/users/me", json={"timezone": None}, headers=auth_headers).status_code == 422
+    )
     assert me(client, auth_headers)["timezone"] == "UTC"
 
 
@@ -56,7 +69,9 @@ def test_duplicate_platform_is_422(client, auth_headers):
         {"platform": "GITHUB", "url": "https://github.com/a"},
         {"platform": "GITHUB", "url": "https://github.com/b"},
     ]
-    assert client.put("/users/me/social-profiles", json=body, headers=auth_headers).status_code == 422
+    assert (
+        client.put("/users/me/social-profiles", json=body, headers=auth_headers).status_code == 422
+    )
 
 
 def test_change_password(client, auth_headers):

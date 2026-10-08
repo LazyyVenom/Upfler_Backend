@@ -302,11 +302,7 @@ def get_user_posts(
     exclude_post_id: UUID | None = None,
 ) -> FeedListResponse:
     viewer_id = current_user.id if current_user else None
-    author_id = (
-        db.query(User.id)
-        .filter(User.username == username, active_user_clause())
-        .scalar()
-    )
+    author_id = db.query(User.id).filter(User.username == username, active_user_clause()).scalar()
     if author_id is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "User not found")
 

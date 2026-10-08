@@ -1,7 +1,12 @@
 def register(client, name):
     body = client.post(
         "/auth/register",
-        json={"email": f"{name}@example.com", "username": name, "first_name": name, "password": "password123"},
+        json={
+            "email": f"{name}@example.com",
+            "username": name,
+            "first_name": name,
+            "password": "password123",
+        },
     ).json()
     return {"Authorization": f"Bearer {body['access_token']}"}
 
@@ -42,7 +47,10 @@ def test_following_scope_includes_self_and_followed_only(client):
     for headers in (a, b, c):
         complete_tasks(client, headers, 1)
     client.put("/users/me/following/lbfb", headers=a)
-    names = {row["username"] for row in board(client, a, category="XP", period="ALL", scope="FOLLOWING")["items"]}
+    names = {
+        row["username"]
+        for row in board(client, a, category="XP", period="ALL", scope="FOLLOWING")["items"]
+    }
     assert names == {"lbfa", "lbfb"}
 
 

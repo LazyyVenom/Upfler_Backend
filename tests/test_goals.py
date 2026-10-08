@@ -15,7 +15,9 @@ def test_patch_goal_updates_only_given_fields(client):
     headers = headers_for(owner)
     goal = create_goal(client, headers, description="d", quote="q")
     response = client.patch(
-        f"/goals/{goal['id']}", json={"title": "Run more", "publishing_type": "PUBLIC"}, headers=headers
+        f"/goals/{goal['id']}",
+        json={"title": "Run more", "publishing_type": "PUBLIC"},
+        headers=headers,
     )
     assert response.status_code == 200
     body = response.json()

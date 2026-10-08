@@ -19,7 +19,9 @@ USER_SKIN_CARDS: list[CardSeed] = [
     CardSeed("aura:sparkles", "Astral Sparkles Aura", "SKIN", "aura", "sparkles"),
     CardSeed("accessory:blush", "Rosy Anime Blush", "SKIN", "accessory", "blush"),
     CardSeed("accessory:earring", "Cyber Gold Earring", "SKIN", "accessory", "earring"),
-    CardSeed("facialHair:lightBeard", "Designer Trim Light Beard", "SKIN", "facialHair", "lightBeard"),
+    CardSeed(
+        "facialHair:lightBeard", "Designer Trim Light Beard", "SKIN", "facialHair", "lightBeard"
+    ),
     CardSeed("glasses:vrVisor", "Holo-Matrix VR Visor", "SKIN", "glasses", "vrVisor"),
     CardSeed("glasses:retroRound", "Steampunk Round Specs", "SKIN", "glasses", "retroRound"),
     CardSeed("glasses:pixelShades", "Thug 8-Bit Pixel Shades", "SKIN", "glasses", "pixelShades"),

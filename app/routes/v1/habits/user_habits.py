@@ -18,16 +18,12 @@ router = APIRouter(prefix="/habits", tags=["Habits"])
 
 
 @router.get("/me", response_model=list[HabitProgress])
-def get_my_habits(
-    db: Session = Depends(get_db), user: User = Depends(get_current_user)
-):
+def get_my_habits(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     return list_habit_progress(db, user)
 
 
 @router.get("/units", response_model=list[HabitUnitResponse])
-def get_habit_units(
-    db: Session = Depends(get_db), user: User = Depends(get_current_user)
-):
+def get_habit_units(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     return list_units(db)
 
 

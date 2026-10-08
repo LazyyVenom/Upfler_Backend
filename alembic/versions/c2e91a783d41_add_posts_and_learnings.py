@@ -27,8 +27,18 @@ def upgrade() -> None:
         sa.Column("title", sa.Text(), nullable=False),
         sa.Column("takeaway", sa.Text(), nullable=False),
         sa.Column("category", sa.Text(), nullable=True),
-        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
-        sa.Column("updated_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
+        sa.Column(
+            "created_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
+        ),
+        sa.Column(
+            "updated_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
+        ),
         sa.Column("deleted_at", sa.DateTime(timezone=True), nullable=True),
         sa.ForeignKeyConstraint(["user_id"], ["users.id"], ondelete="CASCADE"),
         sa.PrimaryKeyConstraint("id"),
@@ -37,7 +47,9 @@ def upgrade() -> None:
     op.create_index(op.f("ix_learnings_user_id"), "learnings", ["user_id"], unique=False)
     op.create_index(op.f("ix_learnings_category"), "learnings", ["category"], unique=False)
 
-    publishing_type_enum = postgresql.ENUM("PUBLIC", "FRIENDS", "PRIVATE", name="publishingtype", create_type=False)
+    publishing_type_enum = postgresql.ENUM(
+        "PUBLIC", "FRIENDS", "PRIVATE", name="publishingtype", create_type=False
+    )
     op.create_table(
         "posts",
         sa.Column("id", sa.Uuid(), server_default=sa.text("gen_random_uuid()"), nullable=False),
@@ -45,8 +57,15 @@ def upgrade() -> None:
         sa.Column("title", sa.Text(), nullable=True),
         sa.Column("content", sa.Text(), nullable=False),
         sa.Column("publishing_type", publishing_type_enum, server_default="PUBLIC", nullable=False),
-        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
-        sa.Column("updated_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=True),
+        sa.Column(
+            "created_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
+        ),
+        sa.Column(
+            "updated_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=True
+        ),
         sa.Column("deleted_at", sa.DateTime(timezone=True), nullable=True),
         sa.ForeignKeyConstraint(["user_id"], ["users.id"], ondelete="CASCADE"),
         sa.PrimaryKeyConstraint("id"),
@@ -55,7 +74,9 @@ def upgrade() -> None:
     op.create_index(op.f("ix_posts_user_id"), "posts", ["user_id"], unique=False)
     op.create_index(op.f("ix_posts_publishing_type"), "posts", ["publishing_type"], unique=False)
 
-    attachment_type_enum = postgresql.ENUM("HABIT_LOG", "LEARNING", "GOAL", "TASK", name="attachmenttype", create_type=False)
+    attachment_type_enum = postgresql.ENUM(
+        "HABIT_LOG", "LEARNING", "GOAL", "TASK", name="attachmenttype", create_type=False
+    )
     op.execute(
         "DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'attachmenttype') THEN "
         "CREATE TYPE attachmenttype AS ENUM ('HABIT_LOG', 'LEARNING', 'GOAL', 'TASK'); END IF; END $$;"
@@ -71,7 +92,12 @@ def upgrade() -> None:
         sa.Column("goal_id", sa.Uuid(), nullable=True),
         sa.Column("task_id", sa.Uuid(), nullable=True),
         sa.Column("snapshot_data", postgresql.JSONB(astext_type=sa.Text()), nullable=True),
-        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
+        sa.Column(
+            "created_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
+        ),
         sa.ForeignKeyConstraint(["post_id"], ["posts.id"], ondelete="CASCADE"),
         sa.ForeignKeyConstraint(["habit_log_id"], ["habit_loggings.id"], ondelete="SET NULL"),
         sa.ForeignKeyConstraint(["learning_id"], ["learnings.id"], ondelete="SET NULL"),
@@ -80,14 +106,31 @@ def upgrade() -> None:
         sa.PrimaryKeyConstraint("id"),
     )
     op.create_index(op.f("ix_post_attachments_id"), "post_attachments", ["id"], unique=False)
-    op.create_index(op.f("ix_post_attachments_post_id"), "post_attachments", ["post_id"], unique=False)
-    op.create_index(op.f("ix_post_attachments_attachment_type"), "post_attachments", ["attachment_type"], unique=False)
-    op.create_index(op.f("ix_post_attachments_habit_log_id"), "post_attachments", ["habit_log_id"], unique=False)
-    op.create_index(op.f("ix_post_attachments_learning_id"), "post_attachments", ["learning_id"], unique=False)
-    op.create_index(op.f("ix_post_attachments_goal_id"), "post_attachments", ["goal_id"], unique=False)
-    op.create_index(op.f("ix_post_attachments_task_id"), "post_attachments", ["task_id"], unique=False)
+    op.create_index(
+        op.f("ix_post_attachments_post_id"), "post_attachments", ["post_id"], unique=False
+    )
+    op.create_index(
+        op.f("ix_post_attachments_attachment_type"),
+        "post_attachments",
+        ["attachment_type"],
+        unique=False,
+    )
+    op.create_index(
+        op.f("ix_post_attachments_habit_log_id"), "post_attachments", ["habit_log_id"], unique=False
+    )
+    op.create_index(
+        op.f("ix_post_attachments_learning_id"), "post_attachments", ["learning_id"], unique=False
+    )
+    op.create_index(
+        op.f("ix_post_attachments_goal_id"), "post_attachments", ["goal_id"], unique=False
+    )
+    op.create_index(
+        op.f("ix_post_attachments_task_id"), "post_attachments", ["task_id"], unique=False
+    )
 
-    reaction_type_enum = postgresql.ENUM("FIRE", "CLAP", "ROCKET", "INSPIRED", name="reactiontype", create_type=False)
+    reaction_type_enum = postgresql.ENUM(
+        "FIRE", "CLAP", "ROCKET", "INSPIRED", name="reactiontype", create_type=False
+    )
     op.execute(
         "DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'reactiontype') THEN "
         "CREATE TYPE reactiontype AS ENUM ('FIRE', 'CLAP', 'ROCKET', 'INSPIRED'); END IF; END $$;"
@@ -99,7 +142,12 @@ def upgrade() -> None:
         sa.Column("post_id", sa.Uuid(), nullable=False),
         sa.Column("user_id", sa.Uuid(), nullable=False),
         sa.Column("reaction_type", reaction_type_enum, nullable=False),
-        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
+        sa.Column(
+            "created_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
+        ),
         sa.ForeignKeyConstraint(["post_id"], ["posts.id"], ondelete="CASCADE"),
         sa.ForeignKeyConstraint(["user_id"], ["users.id"], ondelete="CASCADE"),
         sa.PrimaryKeyConstraint("id"),

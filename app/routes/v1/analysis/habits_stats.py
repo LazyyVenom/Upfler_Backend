@@ -41,9 +41,7 @@ def get_my_habit_stats(
     )
 
 
-@router.get(
-    "/users/{username}/{habit_id}/stats/processed", response_model=HabitStatsResponse
-)
+@router.get("/users/{username}/{habit_id}/stats/processed", response_model=HabitStatsResponse)
 def get_public_user_habit_stats(
     username: str = Path(
         ..., description="The username of the user whose stats are being requested"

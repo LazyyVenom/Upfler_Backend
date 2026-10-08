@@ -34,7 +34,12 @@ def upgrade() -> None:
         sa.Column("habit_log_id", sa.Uuid(), nullable=True),
         sa.Column("logged_value", sa.Float(), nullable=True),
         sa.Column("client_session_id", sa.Uuid(), nullable=False),
-        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
+        sa.Column(
+            "created_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
+        ),
         sa.CheckConstraint(
             "duration_seconds >= 0 AND duration_seconds <= 86400", name="focus_duration_range"
         ),
@@ -55,7 +60,9 @@ def upgrade() -> None:
         sa.Column("auto_log", sa.Boolean(), server_default="true", nullable=False),
         sa.Column("default_template_id", sa.Uuid(), nullable=True),
         sa.ForeignKeyConstraint(["user_id"], ["users.id"], ondelete="CASCADE"),
-        sa.ForeignKeyConstraint(["default_template_id"], ["habit_templates.id"], ondelete="SET NULL"),
+        sa.ForeignKeyConstraint(
+            ["default_template_id"], ["habit_templates.id"], ondelete="SET NULL"
+        ),
         sa.PrimaryKeyConstraint("user_id"),
     )
 

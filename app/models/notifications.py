@@ -52,7 +52,9 @@ class Notification(Base):
     created_at = Column(DateTime(timezone=True), server_default=text("now()"), nullable=False)
 
     __table_args__ = (
-        UniqueConstraint("user_id", "actor_id", "type", "entity_key", name="notification_dedupe_uc"),
+        UniqueConstraint(
+            "user_id", "actor_id", "type", "entity_key", name="notification_dedupe_uc"
+        ),
         Index("ix_notifications_user_created", "user_id", "created_at"),
     )
 

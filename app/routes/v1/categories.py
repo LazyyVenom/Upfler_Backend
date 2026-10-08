@@ -13,7 +13,5 @@ router = APIRouter(prefix="/categories", tags=["Categories"])
 
 
 @router.get("", response_model=Page[CategoriesResponse])
-def get_categories(
-    db: Session = Depends(get_db), user: User = Depends(get_current_user)
-):
+def get_categories(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     return paginate(list_categories(db))

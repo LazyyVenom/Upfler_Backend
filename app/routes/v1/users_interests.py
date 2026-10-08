@@ -41,7 +41,5 @@ def delete_user_interest(
 
 
 @router.get("/me", response_model=Page[CategoriesResponse])
-def list_my_interests(
-    db: Session = Depends(get_db), user: User = Depends(get_current_user)
-):
+def list_my_interests(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     return paginate(list_user_interests(db, user.id))

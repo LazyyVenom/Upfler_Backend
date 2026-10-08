@@ -4,11 +4,7 @@ APP = pathlib.Path(__file__).resolve().parent.parent / "app"
 
 
 def sources(package: str) -> list[pathlib.Path]:
-    return [
-        path
-        for path in (APP / package).rglob("*.py")
-        if "__pycache__" not in path.parts
-    ]
+    return [path for path in (APP / package).rglob("*.py") if "__pycache__" not in path.parts]
 
 
 def offenders(package: str, needles: tuple[str, ...]) -> list[str]:

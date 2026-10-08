@@ -43,9 +43,7 @@ def upgrade() -> None:
         sa.ForeignKeyConstraint(["log_id"], ["habit_loggings.id"], ondelete="CASCADE"),
         sa.PrimaryKeyConstraint("user_id", "client_request_id"),
     )
-    op.create_index(
-        "ix_habit_log_requests_log_id", "habit_log_requests", ["log_id"], unique=False
-    )
+    op.create_index("ix_habit_log_requests_log_id", "habit_log_requests", ["log_id"], unique=False)
 
     op.execute(
         """

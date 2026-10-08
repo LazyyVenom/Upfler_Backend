@@ -7,18 +7,12 @@ from app.db.database import Base
 class Learning(Base):
     __tablename__ = "learnings"
 
-    id = Column(
-        Uuid, primary_key=True, server_default=text("gen_random_uuid()"), index=True
-    )
-    user_id = Column(
-        ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
-    )
+    id = Column(Uuid, primary_key=True, server_default=text("gen_random_uuid()"), index=True)
+    user_id = Column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     title = Column(Text, nullable=False)
     takeaway = Column(Text, nullable=False)
     category = Column(Text, nullable=True, index=True)
-    created_at = Column(
-        DateTime(timezone=True), server_default=text("now()"), nullable=False
-    )
+    created_at = Column(DateTime(timezone=True), server_default=text("now()"), nullable=False)
     updated_at = Column(
         DateTime(timezone=True),
         server_default=text("now()"),

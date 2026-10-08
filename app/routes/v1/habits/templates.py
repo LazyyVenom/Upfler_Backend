@@ -33,9 +33,7 @@ def list_habit_templates(
     return paginate(search_templates(db, user.id, category_id, search_query))
 
 
-@router.post(
-    "", response_model=HabitTemplatePostResponse, status_code=status.HTTP_201_CREATED
-)
+@router.post("", response_model=HabitTemplatePostResponse, status_code=status.HTTP_201_CREATED)
 def create_habit_template(
     request: HabitTemplatePostRequest,
     db: Session = Depends(get_db),
@@ -45,9 +43,7 @@ def create_habit_template(
 
 
 @router.get("/me", response_model=Page[HabitTemplateResponse])
-def list_my_habit_templates(
-    db: Session = Depends(get_db), user: User = Depends(get_current_user)
-):
+def list_my_habit_templates(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     return paginate(get_user_habit_templates(db, user.id))
 
 

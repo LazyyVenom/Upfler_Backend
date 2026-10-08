@@ -75,6 +75,7 @@ def test_parallel_social_profile_saves_do_not_500(client, auth_headers):
         {"platform": "GITHUB", "url": "https://github.com/me"},
         {"platform": "WEBSITE", "url": "https://example.com"},
     ]
+
     def save(barrier, results):
         barrier.wait()
         response = client.put("/users/me/social-profiles", json=body, headers=auth_headers)

@@ -39,9 +39,7 @@ def test_increment_never_goes_negative(client, auth_headers, habit):
 
 
 def test_streak_written_on_log(client, auth_headers, habit):
-    yesterday = (
-        utc_today() - datetime.timedelta(days=1)
-    ).isoformat()
+    yesterday = (utc_today() - datetime.timedelta(days=1)).isoformat()
     log(client, auth_headers, habit, 5.0, day=yesterday)
     log(client, auth_headers, habit, 5.0)
     progress = client.get("/habits/me", headers=auth_headers).json()[0]
@@ -98,9 +96,7 @@ def test_profile_streak_is_zero_when_lapsed(client, auth_headers, habit, db):
     log(client, auth_headers, habit, 5.0)
     user_habit = db.query(UserHabit).filter(UserHabit.template_id == habit).one()
     user_habit.current_streak_count = 3
-    user_habit.last_completed_period = (
-        utc_today() - datetime.timedelta(days=10)
-    )
+    user_habit.last_completed_period = utc_today() - datetime.timedelta(days=10)
     db.commit()
     profile = client.get(f"/users/profile/{me['username']}", headers=auth_headers).json()
     streaks = [row["streak"] for row in profile["user_progress"]["PUBLIC"]]

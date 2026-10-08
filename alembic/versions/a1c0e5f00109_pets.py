@@ -48,7 +48,10 @@ def upgrade() -> None:
         sa.Column("last_fed_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column("last_interacted_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column(
-            "unlocked_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False
+            "unlocked_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
         ),
         sa.CheckConstraint("vitality BETWEEN 0 AND 100", name="user_pet_vitality_range"),
         sa.ForeignKeyConstraint(["species_id"], ["pet_species.id"]),

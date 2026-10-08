@@ -42,9 +42,7 @@ def get_user_learnings(
     return items, query.count()
 
 
-def update_learning(
-    db: Session, user: User, learning_id: UUID, data: LearningUpdate
-) -> Learning:
+def update_learning(db: Session, user: User, learning_id: UUID, data: LearningUpdate) -> Learning:
     learning = (
         db.query(Learning)
         .filter(

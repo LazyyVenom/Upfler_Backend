@@ -1,7 +1,12 @@
 def register(client, name):
     body = client.post(
         "/auth/register",
-        json={"email": f"{name}@example.com", "username": name, "first_name": name, "password": "password123"},
+        json={
+            "email": f"{name}@example.com",
+            "username": name,
+            "first_name": name,
+            "password": "password123",
+        },
     ).json()
     return {"Authorization": f"Bearer {body['access_token']}"}, name
 

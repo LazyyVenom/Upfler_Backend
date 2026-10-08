@@ -31,16 +31,10 @@ def upgrade() -> None:
         sa.Column("slot", sa.String(length=32), nullable=False),
         sa.Column("slug", sa.String(length=64), nullable=False),
         sa.Column("name", sa.String(length=100), nullable=False),
-        sa.Column(
-            "tier", sa.String(length=20), server_default="FREE", nullable=False
-        ),
-        sa.Column(
-            "required_value", sa.Integer(), server_default="0", nullable=False
-        ),
+        sa.Column("tier", sa.String(length=20), server_default="FREE", nullable=False),
+        sa.Column("required_value", sa.Integer(), server_default="0", nullable=False),
         sa.Column("color_channel", sa.String(length=32), nullable=True),
-        sa.Column(
-            "is_active", sa.Boolean(), server_default="true", nullable=False
-        ),
+        sa.Column("is_active", sa.Boolean(), server_default="true", nullable=False),
         sa.Column(
             "created_at",
             sa.DateTime(timezone=True),
@@ -50,12 +44,8 @@ def upgrade() -> None:
         sa.PrimaryKeyConstraint("id"),
         sa.UniqueConstraint("slot", "slug", name="uq_avatar_asset_slot_slug"),
     )
-    op.create_index(
-        op.f("ix_avatar_assets_slot"), "avatar_assets", ["slot"], unique=False
-    )
-    op.create_index(
-        op.f("ix_avatar_assets_slug"), "avatar_assets", ["slug"], unique=False
-    )
+    op.create_index(op.f("ix_avatar_assets_slot"), "avatar_assets", ["slot"], unique=False)
+    op.create_index(op.f("ix_avatar_assets_slug"), "avatar_assets", ["slug"], unique=False)
 
     op.create_table(
         "user_avatars",

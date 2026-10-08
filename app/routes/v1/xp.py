@@ -12,9 +12,7 @@ router = APIRouter(prefix="/xp", tags=["XP"])
 
 
 @router.get("/me", response_model=XPStatus)
-def get_self_xp_info(
-    db: Session = Depends(get_db), user: User = Depends(get_current_user)
-):
+def get_self_xp_info(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     cur_xp = user.xp_points
     return get_xp_status(db, cur_xp)
 

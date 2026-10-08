@@ -11,9 +11,7 @@ router = APIRouter(tags=["Rewards"])
 
 
 @router.get("/wallet/me", response_model=WalletResponse)
-def get_self_wallet(
-    db: Session = Depends(get_db), user: User = Depends(get_current_user)
-):
+def get_self_wallet(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     return WalletResponse(treats=read_wallet(db, user.id))
 
 

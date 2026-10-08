@@ -67,9 +67,7 @@ def get_focus_stats(
 
 
 @router.get("/settings", response_model=FocusSettingsResponse)
-def get_focus_settings(
-    db: Session = Depends(get_db), user: User = Depends(get_current_user)
-):
+def get_focus_settings(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     return focus_service.get_settings(db, user)
 
 

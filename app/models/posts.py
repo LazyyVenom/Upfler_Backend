@@ -35,61 +35,41 @@ class ReactionType(enum.Enum):
 class Post(Base):
     __tablename__ = "posts"
 
-    id = Column(
-        Uuid, primary_key=True, server_default=text("gen_random_uuid()"), index=True
-    )
+    id = Column(Uuid, primary_key=True, server_default=text("gen_random_uuid()"), index=True)
     user_id = Column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     title = Column(Text, nullable=True)
     content = Column(Text, nullable=False)
     publishing_type = Column(
         Enum(PublishingType), default=PublishingType.PUBLIC, nullable=False, index=True
     )
-    created_at = Column(
-        DateTime(timezone=True), server_default=text("now()"), nullable=False
-    )
-    updated_at = Column(
-        DateTime(timezone=True), server_default=text("now()"), onupdate=func.now()
-    )
+    created_at = Column(DateTime(timezone=True), server_default=text("now()"), nullable=False)
+    updated_at = Column(DateTime(timezone=True), server_default=text("now()"), onupdate=func.now())
     deleted_at = Column(DateTime(timezone=True), nullable=True)
 
     author = relationship("User", foreign_keys=[user_id])
     attachments = relationship(
         "PostAttachment", back_populates="post", cascade="all, delete-orphan"
     )
-    reactions = relationship(
-        "PostReaction", back_populates="post", cascade="all, delete-orphan"
-    )
+    reactions = relationship("PostReaction", back_populates="post", cascade="all, delete-orphan")
 
 
 class PostAttachment(Base):
     __tablename__ = "post_attachments"
 
-    id = Column(
-        Uuid, primary_key=True, server_default=text("gen_random_uuid()"), index=True
-    )
-    post_id = Column(
-        ForeignKey("posts.id", ondelete="CASCADE"), nullable=False, index=True
-    )
+    id = Column(Uuid, primary_key=True, server_default=text("gen_random_uuid()"), index=True)
+    post_id = Column(ForeignKey("posts.id", ondelete="CASCADE"), nullable=False, index=True)
     attachment_type = Column(Enum(AttachmentType), nullable=False, index=True)
 
     habit_log_id = Column(
         ForeignKey("habit_loggings.id", ondelete="SET NULL"), nullable=True, index=True
     )
-    learning_id = Column(
-        ForeignKey("learnings.id", ondelete="SET NULL"), nullable=True, index=True
-    )
-    goal_id = Column(
-        ForeignKey("goals.id", ondelete="SET NULL"), nullable=True, index=True
-    )
-    task_id = Column(
-        ForeignKey("tasks.id", ondelete="SET NULL"), nullable=True, index=True
-    )
+    learning_id = Column(ForeignKey("learnings.id", ondelete="SET NULL"), nullable=True, index=True)
+    goal_id = Column(ForeignKey("goals.id", ondelete="SET NULL"), nullable=True, index=True)
+    task_id = Column(ForeignKey("tasks.id", ondelete="SET NULL"), nullable=True, index=True)
 
     snapshot_data = Column(JSONB, nullable=True)
 
-    created_at = Column(
-        DateTime(timezone=True), server_default=text("now()"), nullable=False
-    )
+    created_at = Column(DateTime(timezone=True), server_default=text("now()"), nullable=False)
 
     post = relationship("Post", back_populates="attachments")
     habit_log = relationship("HabitLogging", foreign_keys=[habit_log_id])
@@ -101,25 +81,13 @@ class PostAttachment(Base):
 class PostReaction(Base):
     __tablename__ = "post_reactions"
 
-    id = Column(
-        Uuid, primary_key=True, server_default=text("gen_random_uuid()"), index=True
-    )
-    post_id = Column(
-        ForeignKey("posts.id", ondelete="CASCADE"), nullable=False, index=True
-    )
-    user_id = Column(
-        ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
-    )
+    id = Column(Uuid, primary_key=True, server_default=text("gen_random_uuid()"), index=True)
+    post_id = Column(ForeignKey("posts.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id = Column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     reaction_type = Column(Enum(ReactionType), nullable=False)
-    created_at = Column(
-        DateTime(timezone=True), server_default=text("now()"), nullable=False
-    )
+    created_at = Column(DateTime(timezone=True), server_default=text("now()"), nullable=False)
 
     post = relationship("Post", back_populates="reactions")
     user = relationship("User", foreign_keys=[user_id])
 
-    __table_args__ = (
-        UniqueConstraint(
-            "post_id", "user_id", name="post_user_reaction_uc"
-        ),
-    )
+    __table_args__ = (UniqueConstraint("post_id", "user_id", name="post_user_reaction_uc"),)

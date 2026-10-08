@@ -36,8 +36,6 @@ class HabitLogging(Base):
     logged_at = Column(DateTime(timezone=True), server_default=text("now()"))
 
     __table_args__ = (
-        UniqueConstraint(
-            "template_id", "user_id", "date", name="template_user_date_uc"
-        ),
+        UniqueConstraint("template_id", "user_id", "date", name="template_user_date_uc"),
         CheckConstraint("abs(value) < 'Infinity'::float8", name="habit_log_value_finite"),
     )

@@ -5,14 +5,15 @@ Revises: a1c0e5f00101
 Create Date: 2026-10-08 02:50:32.369986
 
 """
+
 from collections.abc import Sequence
 
 import sqlalchemy as sa
 
 from alembic import op
 
-revision: str = 'a1c0e5f00106'
-down_revision: str | Sequence[str] | None = 'a1c0e5f00101'
+revision: str = "a1c0e5f00106"
+down_revision: str | Sequence[str] | None = "a1c0e5f00101"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

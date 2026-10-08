@@ -60,15 +60,11 @@ def build_habit_stats(
     is_friend: bool = False,
     tz_name: str | None = None,
 ) -> HabitStatsResponse:
-    habit_exists = (
-        db.query(HabitTemplate.id).filter(HabitTemplate.id == habit_id).first()
-    )
+    habit_exists = db.query(HabitTemplate.id).filter(HabitTemplate.id == habit_id).first()
     if not habit_exists:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Habit not found")
 
-    user_habit = check_habit_access(
-        db, user_id, habit_id, mine=mine, is_friend=is_friend
-    )
+    user_habit = check_habit_access(db, user_id, habit_id, mine=mine, is_friend=is_friend)
     unit_abbreviation = (
         db.query(Unit.abbreviation)
         .join(HabitTemplate, HabitTemplate.unit_id == Unit.id)

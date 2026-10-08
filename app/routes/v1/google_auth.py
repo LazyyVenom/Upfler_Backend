@@ -22,9 +22,7 @@ oauth.register(
 
 @router.get("")
 async def auth_google(request: Request):
-    return await oauth.google.authorize_redirect(
-        request, redirect_uri=settings.GOOGLE_REDIRECT_URL
-    )
+    return await oauth.google.authorize_redirect(request, redirect_uri=settings.GOOGLE_REDIRECT_URL)
 
 
 @router.get("/callback")
@@ -43,9 +41,7 @@ async def google_callback(request: Request, db: Session = Depends(get_db)):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "No email found")
 
     if not user_info.get("email_verified"):
-        raise HTTPException(
-            status.HTTP_400_BAD_REQUEST, "Google account email is not verified"
-        )
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Google account email is not verified")
 
     tokens = issue_tokens(get_or_create_google_user(db, user_info))
     redirect_url = (
