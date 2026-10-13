@@ -584,71 +584,85 @@ def _add_session(db: Session, user: User, direct: bool, fields: dict):
     db.commit()
 
 
-def _seed_focus(db: Session, user: User, templates, rng: random.Random):
-    zone = resolve_zone(user.timezone)
-    today = local_today(user.timezone)
+def _drop_overlaps(groups: list) -> list:
+    kept = []
+    free_at = None
+    for group in sorted(groups, key=lambda item: item[1]["started_at"]):
+        _, session, brk = group
+        if free_at is not None and session["started_at"] < free_at:
+            continue
+        kept.append(group)
+        free_at = (brk or session)["ended_at"]
+    return kept
+
+
+def _focus_schedule(username: str, templates, zone, today, now, rng: random.Random) -> list:
     linked = [
         templates["Deep Code Practice"],
         templates["Morning Meditation"],
         templates["Deep Work Focus Blocks"],
     ]
-    count = 0
-    now = datetime.now(zone)
+    groups = []
     for back in range(0, 14):
         day = today - timedelta(days=back)
         slots = [(7, 30), (19, 0)] if back % 2 == 0 else [(20, 15)]
         for slot_index, (hour, minute) in enumerate(slots):
-            if back == 0:
-                end = now - timedelta(hours=1 + 4 * slot_index)
             kind = FocusKind.TIMER if (back + slot_index) % 3 else FocusKind.STOPWATCH
             planned = 25 * 60 if kind == FocusKind.TIMER else None
             seconds = planned if planned and rng.random() < 0.7 else rng.randint(20, 70) * 60
             if back == 0:
+                end = now - timedelta(hours=1 + 4 * slot_index)
                 start = end - timedelta(seconds=seconds)
             else:
                 start = datetime(day.year, day.month, day.day, hour, minute, tzinfo=zone)
                 end = start + timedelta(seconds=seconds)
             template = linked[(back + slot_index) % len(linked)]
-            _add_session(
-                db,
-                user,
-                back >= 2,
-                dict(
-                    kind=kind,
-                    mode=FocusMode.FOCUS,
-                    template_id=template.id,
-                    planned_seconds=planned,
-                    duration_seconds=seconds,
-                    started_at=start,
-                    ended_at=end,
-                    completed=True,
-                    log_to_habit=back == 0,
-                    client_session_id=uuid.uuid5(
-                        NAMESPACE, f"{user.username}:focus:{back}:{slot_index}"
-                    ),
-                ),
+            session = dict(
+                kind=kind,
+                mode=FocusMode.FOCUS,
+                template_id=template.id,
+                planned_seconds=planned,
+                duration_seconds=seconds,
+                started_at=start,
+                ended_at=end,
+                completed=True,
+                log_to_habit=back == 0,
+                client_session_id=uuid.uuid5(NAMESPACE, f"{username}:focus:{back}:{slot_index}"),
             )
-            count += 1
+            brk = None
             if kind == FocusKind.TIMER and back > 0:
-                _add_session(
-                    db,
-                    user,
-                    back >= 2,
-                    dict(
-                        kind=FocusKind.TIMER,
-                        mode=FocusMode.SHORT_BREAK,
-                        planned_seconds=300,
-                        duration_seconds=300,
-                        started_at=end,
-                        ended_at=end + timedelta(minutes=5),
-                        completed=True,
-                        log_to_habit=False,
-                        client_session_id=uuid.uuid5(
-                            NAMESPACE, f"{user.username}:break:{back}:{slot_index}"
-                        ),
+                brk = dict(
+                    kind=FocusKind.TIMER,
+                    mode=FocusMode.SHORT_BREAK,
+                    planned_seconds=300,
+                    duration_seconds=300,
+                    started_at=end,
+                    ended_at=end + timedelta(minutes=5),
+                    completed=True,
+                    log_to_habit=False,
+                    client_session_id=uuid.uuid5(
+                        NAMESPACE, f"{username}:break:{back}:{slot_index}"
                     ),
                 )
-    return count
+            groups.append((back >= 2, session, brk))
+    return _drop_overlaps(groups)
+
+
+def _seed_focus(db: Session, user: User, templates, rng: random.Random):
+    zone = resolve_zone(user.timezone)
+    schedule = _focus_schedule(
+        user.username,
+        templates,
+        zone,
+        local_today(user.timezone),
+        datetime.now(zone),
+        rng,
+    )
+    for direct, session, brk in schedule:
+        _add_session(db, user, direct, session)
+        if brk is not None:
+            _add_session(db, user, direct, brk)
+    return len(schedule)
 
 
 def _assets(db: Session, user: User) -> dict:
