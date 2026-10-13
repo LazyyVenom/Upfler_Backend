@@ -1,3 +1,9 @@
+import random
+import uuid
+from datetime import datetime, timedelta
+from types import SimpleNamespace
+from zoneinfo import ZoneInfo
+
 from app.db.seed import run as seed_base
 from app.models.focus import FocusSession
 from app.models.follows import Follow
@@ -11,7 +17,7 @@ from app.schemas.leaderboards import (
 )
 from app.services.focus import focus_stats
 from app.services.leaderboards import get_leaderboard
-from seed_data.seed_demo import DEMO_USERNAME, TEMPLATES, run_demo
+from seed_data.seed_demo import DEMO_USERNAME, TEMPLATES, _focus_schedule, run_demo
 
 
 def test_run_demo_is_idempotent_and_consistent(db):
@@ -71,3 +77,23 @@ def test_fresh_user_sees_seeded_templates(db, client, auth_headers):
         )
         assert response.status_code == 200
         assert name in [row["name"] for row in response.json()["items"]]
+
+
+def test_focus_schedule_never_overlaps_at_any_time_of_day():
+    zone = ZoneInfo("Asia/Kolkata")
+    templates = {
+        name: SimpleNamespace(id=uuid.uuid4())
+        for name in ("Deep Code Practice", "Morning Meditation", "Deep Work Focus Blocks")
+    }
+    midnight = datetime(2026, 10, 14, tzinfo=zone)
+    for step in range(24 * 6):
+        now = midnight + timedelta(minutes=10 * step)
+        schedule = _focus_schedule("demo", templates, zone, now.date(), now, random.Random(42))
+        spans = []
+        for _, session, brk in schedule:
+            spans.append((session["started_at"], session["ended_at"]))
+            if brk is not None:
+                spans.append((brk["started_at"], brk["ended_at"]))
+        spans.sort()
+        for (_, previous_end), (next_start, _) in zip(spans, spans[1:], strict=False):
+            assert previous_end <= next_start, now
