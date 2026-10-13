@@ -6,7 +6,12 @@ from sqlalchemy.orm import Session
 from app.configs.config import settings
 from app.configs.logger_config import logger
 from app.db.database import get_db
-from app.services.auth import get_or_create_google_user, issue_tokens
+from app.schemas.auth import GoogleMobileLoginRequest, Token
+from app.services.auth import (
+    get_or_create_google_user,
+    issue_tokens,
+    verify_google_id_token,
+)
 
 router = APIRouter(prefix="/auth/google", tags=["Google Authentication"])
 
@@ -50,3 +55,8 @@ async def google_callback(request: Request, db: Session = Depends(get_db)):
         f"&refresh_token={tokens['refresh_token']}"
     )
     return RedirectResponse(url=redirect_url)
+
+
+@router.post("/mobile", response_model=Token)
+def google_mobile_login(body: GoogleMobileLoginRequest, db: Session = Depends(get_db)):
+    return issue_tokens(get_or_create_google_user(db, verify_google_id_token(body.id_token)))

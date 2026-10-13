@@ -1,8 +1,13 @@
 from fastapi import HTTPException, status
+from google.auth.exceptions import TransportError
+from google.auth.transport import requests as google_requests
+from google.oauth2 import id_token
 from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.configs.config import settings
+from app.configs.logger_config import logger
 from app.core.security import (
     create_access_token,
     create_refresh_token,
@@ -13,8 +18,21 @@ from app.models.users import AccountStatus, User
 from app.schemas.auth import UserLogin, UserRegister
 from app.services.users import allocate_username
 
+GOOGLE_ISSUERS = ("accounts.google.com", "https://accounts.google.com")
+
 INVALID_CREDENTIALS = HTTPException(
     status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid credentials"
+)
+INVALID_GOOGLE_TOKEN = HTTPException(
+    status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid Google token"
+)
+GOOGLE_NOT_CONFIGURED = HTTPException(
+    status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+    detail="Google sign-in is not configured",
+)
+GOOGLE_UNAVAILABLE = HTTPException(
+    status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+    detail="Google sign-in is temporarily unavailable",
 )
 INACTIVE_ACCOUNT = HTTPException(
     status_code=status.HTTP_403_FORBIDDEN, detail="Account is not active"
@@ -135,3 +153,28 @@ def get_or_create_google_user(db: Session, user_info: dict) -> User:
         raise HTTPException(status.HTTP_409_CONFLICT, "Could not create account") from None
 
     return user
+
+
+def verify_google_id_token(raw_token: str) -> dict:
+    client_ids = settings.google_mobile_client_ids
+    if not client_ids:
+        raise GOOGLE_NOT_CONFIGURED
+
+    try:
+        claims = id_token.verify_oauth2_token(raw_token, google_requests.Request(), audience=None)
+    except TransportError:
+        logger.warning("Google certificate fetch failed")
+        raise GOOGLE_UNAVAILABLE from None
+    except ValueError:
+        raise INVALID_GOOGLE_TOKEN from None
+
+    if claims.get("aud") not in client_ids or claims.get("iss") not in GOOGLE_ISSUERS:
+        raise INVALID_GOOGLE_TOKEN
+
+    if not claims.get("email"):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "No email found")
+
+    if not claims.get("email_verified"):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Google account email is not verified")
+
+    return claims
