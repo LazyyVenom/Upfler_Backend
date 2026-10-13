@@ -16,6 +16,7 @@ class Settings(BaseSettings):
     GOOGLE_OAUTH_CLIENT_ID: str
     GOOGLE_OAUTH_CLIENT_SECRET: SecretStr
     GOOGLE_REDIRECT_URL: str
+    GOOGLE_MOBILE_CLIENT_IDS: str = ""
     SESSION_SECRET_KEY: SecretStr
 
     DEBUG: bool = False
@@ -31,6 +32,14 @@ class Settings(BaseSettings):
         if isinstance(value, str):
             return [origin.strip() for origin in value.split(",") if origin.strip()]
         return value
+
+    @property
+    def google_mobile_client_ids(self) -> list[str]:
+        return [
+            client_id.strip()
+            for client_id in self.GOOGLE_MOBILE_CLIENT_IDS.split(",")
+            if client_id.strip()
+        ]
 
 
 settings = Settings()
