@@ -1,4 +1,5 @@
 from fastapi import HTTPException, status
+from google.auth.exceptions import TransportError
 from google.auth.transport import requests as google_requests
 from google.oauth2 import id_token
 from sqlalchemy import func
@@ -6,6 +7,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.configs.config import settings
+from app.configs.logger_config import logger
 from app.core.security import (
     create_access_token,
     create_refresh_token,
@@ -27,6 +29,10 @@ INVALID_GOOGLE_TOKEN = HTTPException(
 GOOGLE_NOT_CONFIGURED = HTTPException(
     status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
     detail="Google sign-in is not configured",
+)
+GOOGLE_UNAVAILABLE = HTTPException(
+    status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+    detail="Google sign-in is temporarily unavailable",
 )
 INACTIVE_ACCOUNT = HTTPException(
     status_code=status.HTTP_403_FORBIDDEN, detail="Account is not active"
@@ -156,6 +162,9 @@ def verify_google_id_token(raw_token: str) -> dict:
 
     try:
         claims = id_token.verify_oauth2_token(raw_token, google_requests.Request(), audience=None)
+    except TransportError:
+        logger.warning("Google certificate fetch failed")
+        raise GOOGLE_UNAVAILABLE from None
     except ValueError:
         raise INVALID_GOOGLE_TOKEN from None
 

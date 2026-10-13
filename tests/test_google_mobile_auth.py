@@ -144,3 +144,12 @@ def test_mobile_login_existing_password_user_keeps_identity(client, configured, 
 
 def test_mobile_login_empty_id_token_returns_422(client, configured):
     assert post_mobile(client, token="").status_code == 422
+
+
+def test_mobile_login_google_unreachable_returns_503(client, configured, monkeypatch):
+    from google.auth.exceptions import TransportError
+
+    stub_verify(monkeypatch, error=TransportError("certs unreachable"))
+    response = post_mobile(client)
+    assert response.status_code == 503
+    assert response.json()["detail"] == "Google sign-in is temporarily unavailable"
