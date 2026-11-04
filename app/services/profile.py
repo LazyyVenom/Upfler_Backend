@@ -6,8 +6,10 @@ from sqlalchemy.orm import Session
 from app.models.follows import Follow
 from app.models.goals import Goal
 from app.models.habits.user_habits import UserHabit
+from app.models.learnings import Learning
 from app.models.social_profiles import SocialProfile
 from app.models.tasks import Task
+from app.models.trackers import ProgressTracker
 from app.models.users import User
 from app.services.categories import get_user_categories
 from app.services.goals import get_user_goals
@@ -16,8 +18,10 @@ from app.services.habits import (
     get_user_habit_progress,
     get_user_habit_templates,
 )
+from app.services.learnings import get_profile_learnings
 from app.services.social import users_follow_status
 from app.services.tasks import get_user_tasks
+from app.services.trackers import get_profile_trackers
 from app.services.visibility import get_publishing_status_wise_data
 from app.services.xp import get_xp_status
 from app.utils.dates import local_today
@@ -87,6 +91,20 @@ def build_user_profile(db: Session, viewer: User, target: User) -> dict:
         "tasks": get_publishing_status_wise_data(
             get_user_tasks(db, target.id),
             Task.publishing_type,
+            PROFILE_COLLECTION_LIMIT,
+            mine=mine,
+            friends=is_friend,
+        ),
+        "progress_trackers": get_publishing_status_wise_data(
+            get_profile_trackers(db, target.id),
+            ProgressTracker.publishing_type,
+            PROFILE_COLLECTION_LIMIT,
+            mine=mine,
+            friends=is_friend,
+        ),
+        "learnings": get_publishing_status_wise_data(
+            get_profile_learnings(db, target.id),
+            Learning.publishing_type,
             PROFILE_COLLECTION_LIMIT,
             mine=mine,
             friends=is_friend,

@@ -3,6 +3,7 @@ from sqlalchemy import (
     CheckConstraint,
     Column,
     DateTime,
+    Enum,
     Float,
     ForeignKey,
     String,
@@ -13,6 +14,7 @@ from sqlalchemy import (
 )
 
 from app.db.database import Base
+from app.models.enums import PublishingType
 
 
 class TrackerUnit(Base):
@@ -43,6 +45,12 @@ class ProgressTracker(Base):
     unit_position = Column(String(8), nullable=False, server_default="suffix")
     step = Column(Float, nullable=False, server_default="1", default=1)
     color_theme = Column(String(24), nullable=True)
+    publishing_type = Column(
+        Enum(PublishingType),
+        nullable=False,
+        default=PublishingType.PRIVATE,
+        server_default=PublishingType.PRIVATE.name,
+    )
     created_at = Column(DateTime(timezone=True), server_default=text("now()"), nullable=False)
     updated_at = Column(DateTime(timezone=True), server_default=text("now()"), onupdate=func.now())
 

@@ -3,6 +3,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.models.enums import PublishingType
 from app.schemas.rewards import RewardSummary
 
 
@@ -10,18 +11,21 @@ class LearningBase(BaseModel):
     title: str
     takeaway: str
     category: str | None = None
+    publishing_type: PublishingType = PublishingType.PRIVATE
 
 
 class LearningCreate(LearningBase):
     title: str = Field(min_length=1, max_length=200)
     takeaway: str = Field(min_length=1, max_length=5000)
     category: str | None = Field(default=None, max_length=100)
+    publishing_type: PublishingType = PublishingType.PRIVATE
 
 
 class LearningUpdate(BaseModel):
     title: str | None = Field(default=None, min_length=1, max_length=200)
     takeaway: str | None = Field(default=None, min_length=1, max_length=5000)
     category: str | None = Field(default=None, max_length=100)
+    publishing_type: PublishingType | None = None
 
 
 class LearningResponse(LearningBase):

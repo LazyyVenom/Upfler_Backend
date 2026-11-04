@@ -4,6 +4,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.models.enums import PublishingType
 from app.schemas.numbers import TrackerAmount, TrackerPositive
 
 
@@ -16,6 +17,7 @@ class TrackerCreate(BaseModel):
     unit_position: Literal["prefix", "suffix"] = "suffix"
     step: TrackerPositive = 1
     color_theme: str | None = Field(default=None, max_length=24)
+    publishing_type: PublishingType = PublishingType.PRIVATE
 
 
 class TrackerUpdate(BaseModel):
@@ -27,6 +29,7 @@ class TrackerUpdate(BaseModel):
     unit_position: Literal["prefix", "suffix"] | None = None
     step: TrackerPositive | None = None
     color_theme: str | None = Field(default=None, max_length=24)
+    publishing_type: PublishingType | None = None
 
 
 class TrackerResponse(BaseModel):
@@ -38,6 +41,7 @@ class TrackerResponse(BaseModel):
     unit_position: str
     step: float
     color_theme: str | None
+    publishing_type: PublishingType
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)

@@ -5,7 +5,9 @@ from app.schemas.account import SocialProfileResponse
 from app.schemas.categories import ShortCategory
 from app.schemas.goals import GoalShortResponse
 from app.schemas.habits import HabitProgress, HabitTemplateResponse
+from app.schemas.learnings import LearningResponse
 from app.schemas.tasks import TaskShortResponse
+from app.schemas.trackers import TrackerResponse
 from app.schemas.xp import XPStatus
 
 
@@ -27,3 +29,5 @@ class UserProfileResponse(BaseModel):
     user_progress: dict[PublishingType, list[HabitProgress]]
     goals: dict[PublishingType, list[GoalShortResponse]]
     tasks: dict[PublishingType, list[TaskShortResponse]]
+    progress_trackers: dict[PublishingType, list[TrackerResponse]]
+    learnings: dict[PublishingType, list[LearningResponse]]
