@@ -16,6 +16,22 @@ def register(client, **overrides):
     return client.post("/auth/register", json=payload)
 
 
+def test_register_is_forbidden_when_email_signup_disabled(client, monkeypatch):
+    from app.configs.config import settings
+
+    monkeypatch.setattr(settings, "EMAIL_SIGNUP_ENABLED", False)
+    response = register(client)
+    assert response.status_code == 403
+    assert response.json()["detail"] == "Email sign-up is disabled. Continue with Google."
+
+
+def test_register_succeeds_when_email_signup_enabled(client, monkeypatch):
+    from app.configs.config import settings
+
+    monkeypatch.setattr(settings, "EMAIL_SIGNUP_ENABLED", True)
+    assert register(client).status_code == 201
+
+
 def test_register_returns_token_pair(client):
     response = register(client)
     assert response.status_code == 201
