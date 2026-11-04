@@ -186,6 +186,24 @@ def test_mobile_callback_bad_userinfo_redirects_with_error(browser, google, info
     assert app_redirect_params(callback(browser)) == {"error": reason}
 
 
+def test_mobile_callback_unexpected_token_failure_redirects_with_error(browser, google):
+    google.error = RuntimeError("network down")
+    start(browser, "mobile")
+    assert app_redirect_params(callback(browser)) == {"error": "oauth_failed"}
+
+
+def test_mobile_callback_unexpected_user_failure_redirects_with_error(browser, google, monkeypatch):
+    from app.routes.v1 import google_auth
+
+    def boom(db, info):
+        raise RuntimeError("db down")
+
+    monkeypatch.setattr(google_auth, "get_or_create_google_user", boom)
+    google.user_info = user_info()
+    start(browser, "mobile")
+    assert app_redirect_params(callback(browser)) == {"error": "oauth_failed"}
+
+
 def test_mobile_callback_missing_userinfo_redirects_with_error(browser, google):
     google.user_info = None
     start(browser, "mobile")
@@ -317,17 +335,15 @@ def test_code_is_not_a_bearer_or_refresh_token(browser, client, google):
 
 
 @pytest.mark.parametrize("status_name", ["INACTIVE", "DELETED", "SUSPENDED"])
-def test_exchange_rejects_inactive_user_like_refresh(browser, client, db, google, status_name):
+def test_exchange_rejects_inactive_user(browser, client, db, google, status_name):
     from app.models.users import AccountStatus
 
     info = user_info()
     code = mobile_code(browser, google, info)
-    refresh = exchange(client, mobile_code(browser, google, info)).json()["refresh_token"]
     set_status(db, info["email"], AccountStatus[status_name])
     response = exchange(client, code)
-    refreshed = client.post("/auth/refresh-token", json={"refresh_token": refresh})
-    assert response.status_code == refreshed.status_code == 401
-    assert response.json() == refreshed.json()
+    assert response.status_code == 401
+    assert response.json() == {"detail": "Invalid or expired code"}
 
 
 def test_exchange_rejects_code_after_token_version_bump(browser, client, db, google):

@@ -47,6 +47,9 @@ async def mobile_callback(request: Request, db: Session) -> RedirectResponse:
         logger.warning("Google OAuth token exchange failed for mobile")
         reason = "access_denied" if exc.error == "access_denied" else "oauth_failed"
         return mobile_redirect(error=reason)
+    except Exception:
+        logger.exception("Google OAuth callback failed for mobile")
+        return mobile_redirect(error="oauth_failed")
 
     user_info = token.get("userinfo") or {}
 
@@ -63,6 +66,9 @@ async def mobile_callback(request: Request, db: Session) -> RedirectResponse:
             "account_inactive" if exc.status_code == status.HTTP_403_FORBIDDEN else "oauth_failed"
         )
         return mobile_redirect(error=reason)
+    except Exception:
+        logger.exception("Google user lookup failed for mobile")
+        return mobile_redirect(error="oauth_failed")
 
     return mobile_redirect(code=issue_google_mobile_code(user))
 
@@ -116,4 +122,10 @@ def google_mobile_exchange(body: GoogleMobileCodeExchangeRequest, db: Session = 
     payload = decode_token(body.code, GOOGLE_MOBILE_CODE_TYPE)
     if not payload:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid or expired code")
-    return issue_tokens(get_active_user_by_id(db, payload.get("id"), payload.get("ver", 0)))
+    try:
+        user = get_active_user_by_id(db, payload.get("id"), payload.get("ver", 0))
+    except HTTPException as exc:
+        if exc.status_code != status.HTTP_401_UNAUTHORIZED:
+            raise
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid or expired code") from None
+    return issue_tokens(user)
