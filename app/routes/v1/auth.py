@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
+from app.configs.config import settings
 from app.core.security import REFRESH_TOKEN_TYPE, decode_token
 from app.db.database import get_db
 from app.schemas.auth import RefreshTokenRequest, Token, UserLogin, UserRegister
@@ -31,4 +32,9 @@ def refresh_token(request: RefreshTokenRequest, db: Session = Depends(get_db)):
 
 @router.post("/register", response_model=Token, status_code=status.HTTP_201_CREATED)
 def register_user(request: UserRegister, db: Session = Depends(get_db)):
+    if not settings.EMAIL_SIGNUP_ENABLED:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Email sign-up is disabled. Continue with Google.",
+        )
     return issue_tokens(register(db, request))

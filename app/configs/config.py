@@ -20,6 +20,7 @@ class Settings(BaseSettings):
     SESSION_SECRET_KEY: SecretStr
 
     DEBUG: bool = False
+    EMAIL_SIGNUP_ENABLED: bool = False
     FRONTEND_OAUTH_REDIRECT: str
     CORS_ORIGINS: Annotated[list[str], NoDecode] = ["http://localhost:5173"]
     BASE_DIR: Path = Path(__file__).parent.parent.parent

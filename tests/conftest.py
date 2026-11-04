@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 
 TEST_DB_NAME = f"upfler_test_{uuid.uuid4().hex[:8]}"
 os.environ["DATABASE_URL"] = ADMIN_URL.rsplit("/", 1)[0] + f"/{TEST_DB_NAME}"
+os.environ["EMAIL_SIGNUP_ENABLED"] = "true"
 os.environ.setdefault("SECRET_KEY", "test-secret")
 os.environ.setdefault("SESSION_SECRET_KEY", "test-session")
 os.environ.setdefault("GOOGLE_OAUTH_CLIENT_ID", "test")
