@@ -450,3 +450,53 @@ def test_habit_log_snapshot_uses_effective_streak(client, auth_headers, habit, d
     )
     assert response.status_code == 201, response.text
     assert response.json()["attachments"][0]["snapshot_data"]["streak_days"] == 0
+
+
+def search_ids(client, q, headers=None):
+    response = client.get("/social/feed", params={"q": q, "size": 100}, headers=headers or {})
+    assert response.status_code == 200, response.text
+    return {item["id"] for item in response.json()["items"]}
+
+
+def test_feed_search_matches_title_and_content_case_insensitively(client):
+    _, author = register(client)
+    token = uuid.uuid4().hex
+    by_title = make_post(client, author, title=f"Marathon-{token}", content="x")
+    by_content = make_post(client, author, content=f"Training for a MARATHON-{token} soon")
+    make_post(client, author, content="unrelated")
+    assert search_ids(client, f"marathon-{token}") == {by_title, by_content}
+    assert search_ids(client, f"  MARATHON-{token}  ") == {by_title, by_content}
+
+
+def test_feed_search_no_match_is_empty(client):
+    _, author = register(client)
+    make_post(client, author, content="hello")
+    assert search_ids(client, uuid.uuid4().hex) == set()
+
+
+def test_feed_search_blank_query_returns_regular_feed(client):
+    _, author = register(client)
+    post_id = make_post(client, author)
+    assert post_id in search_ids(client, "   ")
+
+
+def test_feed_search_never_returns_private_posts_of_others(client):
+    _, owner = register(client)
+    _, viewer = register(client)
+    token = uuid.uuid4().hex
+    private_id = make_post(client, owner, "PRIVATE", content=f"secret {token}")
+    public_id = make_post(client, owner, content=f"open {token}")
+    assert search_ids(client, token, viewer) == {public_id}
+    assert search_ids(client, token) == {public_id}
+    assert search_ids(client, token, owner) == {public_id, private_id}
+
+
+def test_feed_search_treats_wildcards_literally(client):
+    _, author = register(client)
+    token = uuid.uuid4().hex[:8]
+    literal = make_post(client, author, content=f"{token} 100% done_now")
+    make_post(client, author, content=f"{token} 100 percent doneXnow")
+    assert search_ids(client, f"{token} 100%") == {literal}
+    assert search_ids(client, "done_now") == {literal}
+    assert search_ids(client, "%") >= {literal}
+    assert search_ids(client, f"{token}%done") == set()

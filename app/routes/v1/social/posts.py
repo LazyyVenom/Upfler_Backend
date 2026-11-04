@@ -23,11 +23,12 @@ def get_feed(
     filter_type: posts_service.FeedFilter = Query("all", alias="filter"),
     page: int = Query(1, ge=1),
     size: int = Query(20, ge=1, le=100),
+    q: str | None = Query(None, max_length=100),
     db: Session = Depends(get_db),
     user: User | None = Depends(get_optional_current_user),
 ):
     return posts_service.get_feed(
-        db, current_user=user, filter_type=filter_type, page=page, size=size
+        db, current_user=user, filter_type=filter_type, page=page, size=size, q=q
     )
 
 
