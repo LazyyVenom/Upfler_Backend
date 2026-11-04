@@ -267,9 +267,18 @@ def get_feed(
     filter_type: FeedFilter = "all",
     page: int = 1,
     size: int = 20,
+    q: str | None = None,
 ) -> FeedListResponse:
     viewer_id = current_user.id if current_user else None
     query = _post_loader(db).filter(visible_post_clause(viewer_id))
+
+    term = (q or "").strip()
+    if term:
+        escaped = term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        pattern = f"%{escaped}%"
+        query = query.filter(
+            or_(Post.title.ilike(pattern, escape="\\"), Post.content.ilike(pattern, escape="\\"))
+        )
 
     if filter_type in ("my_logs", "following") and viewer_id is None:
         return FeedListResponse(items=[], total=0)
