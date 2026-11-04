@@ -10,6 +10,7 @@ from app.configs.config import settings
 from app.configs.logger_config import logger
 from app.core.security import (
     create_access_token,
+    create_google_mobile_code,
     create_refresh_token,
     hash_password,
     verify_password,
@@ -54,6 +55,10 @@ def issue_tokens(user: User) -> dict:
         "refresh_token": create_refresh_token(payload),
         "token_type": "bearer",
     }
+
+
+def issue_google_mobile_code(user: User) -> str:
+    return create_google_mobile_code({"id": str(user.id), "ver": user.token_version or 0})
 
 
 def email_matches(email: str):
