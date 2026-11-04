@@ -20,6 +20,7 @@ def create_learning(
         title=data.title,
         takeaway=data.takeaway,
         category=data.category,
+        publishing_type=data.publishing_type,
     )
     db.add(learning)
     db.flush()
@@ -27,6 +28,14 @@ def create_learning(
     db.commit()
     db.refresh(learning)
     return learning, rewards
+
+
+def get_profile_learnings(db: Session, user_id: UUID):
+    return (
+        db.query(Learning)
+        .filter(Learning.user_id == user_id, Learning.deleted_at.is_(None))
+        .order_by(Learning.created_at.desc(), Learning.id)
+    )
 
 
 def get_user_learnings(
@@ -61,6 +70,8 @@ def update_learning(db: Session, user: User, learning_id: UUID, data: LearningUp
         learning.takeaway = data.takeaway
     if data.category is not None:
         learning.category = data.category
+    if data.publishing_type is not None:
+        learning.publishing_type = data.publishing_type
 
     db.commit()
     db.refresh(learning)

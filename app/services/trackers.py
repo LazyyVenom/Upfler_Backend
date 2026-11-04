@@ -31,6 +31,14 @@ def list_trackers(db: Session, user: User) -> list[ProgressTracker]:
     )
 
 
+def get_profile_trackers(db: Session, user_id: UUID):
+    return (
+        db.query(ProgressTracker)
+        .filter(ProgressTracker.user_id == user_id)
+        .order_by(ProgressTracker.created_at, ProgressTracker.id)
+    )
+
+
 def create_tracker(db: Session, user: User, data: TrackerCreate) -> ProgressTracker:
     tracker = ProgressTracker(user_id=user.id, **data.model_dump())
     db.add(tracker)

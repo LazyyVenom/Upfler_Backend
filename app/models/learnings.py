@@ -1,7 +1,8 @@
-from sqlalchemy import Column, DateTime, ForeignKey, Text, Uuid, func, text
+from sqlalchemy import Column, DateTime, Enum, ForeignKey, Text, Uuid, func, text
 from sqlalchemy.orm import relationship
 
 from app.db.database import Base
+from app.models.enums import PublishingType
 
 
 class Learning(Base):
@@ -12,6 +13,12 @@ class Learning(Base):
     title = Column(Text, nullable=False)
     takeaway = Column(Text, nullable=False)
     category = Column(Text, nullable=True, index=True)
+    publishing_type = Column(
+        Enum(PublishingType),
+        nullable=False,
+        default=PublishingType.PRIVATE,
+        server_default=PublishingType.PRIVATE.name,
+    )
     created_at = Column(DateTime(timezone=True), server_default=text("now()"), nullable=False)
     updated_at = Column(
         DateTime(timezone=True),
