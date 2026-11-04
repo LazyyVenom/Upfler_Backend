@@ -12,6 +12,8 @@ REFRESH_TOKEN_EXPIRE_DAYS = settings.REFRESH_TOKEN_EXPIRE_DAYS
 
 ACCESS_TOKEN_TYPE = "access"
 REFRESH_TOKEN_TYPE = "refresh"
+GOOGLE_MOBILE_CODE_TYPE = "google_mobile_code"
+GOOGLE_MOBILE_CODE_EXPIRE_SECONDS = 120
 
 
 def hash_password(password: str) -> str:
@@ -50,6 +52,14 @@ def create_refresh_token(data: dict) -> str:
         data,
         timedelta(days=REFRESH_TOKEN_EXPIRE_DAYS),
         REFRESH_TOKEN_TYPE,
+    )
+
+
+def create_google_mobile_code(data: dict) -> str:
+    return create_token(
+        data,
+        timedelta(seconds=GOOGLE_MOBILE_CODE_EXPIRE_SECONDS),
+        GOOGLE_MOBILE_CODE_TYPE,
     )
 
 

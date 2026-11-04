@@ -1,3 +1,5 @@
+from urllib.parse import urlencode
+
 from authlib.integrations.starlette_client import OAuth, OAuthError
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.responses import RedirectResponse
@@ -5,15 +7,21 @@ from sqlalchemy.orm import Session
 
 from app.configs.config import settings
 from app.configs.logger_config import logger
+from app.core.security import GOOGLE_MOBILE_CODE_TYPE, decode_token
 from app.db.database import get_db
-from app.schemas.auth import GoogleMobileLoginRequest, Token
+from app.schemas.auth import GoogleMobileCodeExchangeRequest, GoogleMobileLoginRequest, Token
 from app.services.auth import (
+    get_active_user_by_id,
     get_or_create_google_user,
+    issue_google_mobile_code,
     issue_tokens,
     verify_google_id_token,
 )
 
 router = APIRouter(prefix="/auth/google", tags=["Google Authentication"])
+
+MOBILE_PLATFORM = "mobile"
+PLATFORM_SESSION_KEY = "google_oauth_platform"
 
 oauth = OAuth()
 oauth.register(
@@ -25,13 +33,54 @@ oauth.register(
 )
 
 
+def mobile_redirect(**params: str) -> RedirectResponse:
+    return RedirectResponse(
+        url=f"{settings.MOBILE_OAUTH_REDIRECT}?{urlencode(params)}",
+        status_code=status.HTTP_302_FOUND,
+    )
+
+
+async def mobile_callback(request: Request, db: Session) -> RedirectResponse:
+    try:
+        token = await oauth.google.authorize_access_token(request)
+    except OAuthError as exc:
+        logger.warning("Google OAuth token exchange failed for mobile")
+        reason = "access_denied" if exc.error == "access_denied" else "oauth_failed"
+        return mobile_redirect(error=reason)
+
+    user_info = token.get("userinfo") or {}
+
+    if not user_info.get("email"):
+        return mobile_redirect(error="no_email")
+
+    if not user_info.get("email_verified"):
+        return mobile_redirect(error="email_not_verified")
+
+    try:
+        user = get_or_create_google_user(db, user_info)
+    except HTTPException as exc:
+        reason = (
+            "account_inactive" if exc.status_code == status.HTTP_403_FORBIDDEN else "oauth_failed"
+        )
+        return mobile_redirect(error=reason)
+
+    return mobile_redirect(code=issue_google_mobile_code(user))
+
+
 @router.get("")
-async def auth_google(request: Request):
+async def auth_google(request: Request, platform: str | None = None):
+    if platform == MOBILE_PLATFORM:
+        request.session[PLATFORM_SESSION_KEY] = MOBILE_PLATFORM
+    else:
+        request.session.pop(PLATFORM_SESSION_KEY, None)
     return await oauth.google.authorize_redirect(request, redirect_uri=settings.GOOGLE_REDIRECT_URL)
 
 
 @router.get("/callback")
 async def google_callback(request: Request, db: Session = Depends(get_db)):
+    if request.session.pop(PLATFORM_SESSION_KEY, None) == MOBILE_PLATFORM:
+        return await mobile_callback(request, db)
+
     try:
         token = await oauth.google.authorize_access_token(request)
     except OAuthError:
@@ -60,3 +109,11 @@ async def google_callback(request: Request, db: Session = Depends(get_db)):
 @router.post("/mobile", response_model=Token)
 def google_mobile_login(body: GoogleMobileLoginRequest, db: Session = Depends(get_db)):
     return issue_tokens(get_or_create_google_user(db, verify_google_id_token(body.id_token)))
+
+
+@router.post("/mobile/exchange", response_model=Token)
+def google_mobile_exchange(body: GoogleMobileCodeExchangeRequest, db: Session = Depends(get_db)):
+    payload = decode_token(body.code, GOOGLE_MOBILE_CODE_TYPE)
+    if not payload:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid or expired code")
+    return issue_tokens(get_active_user_by_id(db, payload.get("id"), payload.get("ver", 0)))

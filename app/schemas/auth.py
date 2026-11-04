@@ -48,3 +48,7 @@ class RefreshTokenRequest(BaseModel):
 
 class GoogleMobileLoginRequest(BaseModel):
     id_token: str = Field(min_length=1, max_length=4096)
+
+
+class GoogleMobileCodeExchangeRequest(BaseModel):
+    code: str = Field(min_length=1, max_length=4096)
