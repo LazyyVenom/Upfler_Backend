@@ -175,9 +175,10 @@ def test_log_handler_attached_once(exported):
         assert handler not in target.handlers
 
 
-def test_uvicorn_error_exported_once(exported):
+def test_uvicorn_error_exported_once(exported, monkeypatch):
     _, exporter = exported
-    logging.getLogger("uvicorn").setLevel(logging.INFO)
+    uvicorn_logger = logging.getLogger("uvicorn")
+    monkeypatch.setattr(uvicorn_logger, "level", logging.INFO)
     logging.getLogger("uvicorn.error").info("started")
     bodies = [r.log_record.body for r in exporter.get_finished_logs()]
     assert bodies.count("started") == 1
