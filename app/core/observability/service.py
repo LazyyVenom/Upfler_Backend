@@ -3,7 +3,7 @@ from posthog import Posthog
 from app.configs.config import settings
 from app.configs.logger_config import logger
 from app.core.observability import common
-from app.core.observability.logs import LogExport
+from app.core.observability.log_export import LogExport
 from app.core.observability.metrics import (
     build_exporting_provider,
     build_instruments,
