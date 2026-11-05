@@ -7,7 +7,7 @@ from opentelemetry.sdk._logs.export import InMemoryLogExporter, SimpleLogRecordP
 from opentelemetry.sdk.metrics.export import InMemoryMetricReader
 from opentelemetry.sdk.resources import Resource
 
-from app.core.observability import Observability, common, logs, metrics, observability
+from app.core.observability import Observability, common, log_export, metrics, observability
 from app.core.security import create_access_token
 
 ROUTE = "/_obs/{item_id}"
@@ -157,7 +157,7 @@ def exported():
     exporter = InMemoryLogExporter()
     provider = LoggerProvider()
     provider.add_log_record_processor(SimpleLogRecordProcessor(exporter))
-    export = logs.LogExport()
+    export = log_export.LogExport()
     export.attach(provider)
     yield export, exporter
     export.stop()
@@ -166,12 +166,12 @@ def exported():
 def test_log_handler_attached_once(exported):
     export, _ = exported
     export.attach(LoggerProvider())
-    for target in logs.handler_loggers():
+    for target in log_export.handler_loggers():
         assert target.handlers.count(export.handler) == 1
     assert export.handler.level == logging.INFO
     handler = export.handler
     export.stop()
-    for target in logs.handler_loggers():
+    for target in log_export.handler_loggers():
         assert handler not in target.handlers
 
 
