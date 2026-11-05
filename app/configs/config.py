@@ -24,6 +24,9 @@ class Settings(BaseSettings):
     FRONTEND_OAUTH_REDIRECT: str
     MOBILE_OAUTH_REDIRECT: str = "upfler://auth/callback"
     CORS_ORIGINS: Annotated[list[str], NoDecode] = ["http://localhost:5173"]
+    POSTHOG_API_KEY: str = ""
+    POSTHOG_HOST: str = "https://us.i.posthog.com"
+    POSTHOG_ENVIRONMENT: str = "development"
     BASE_DIR: Path = Path(__file__).parent.parent.parent
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")

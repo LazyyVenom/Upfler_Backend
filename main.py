@@ -1,3 +1,5 @@
+from contextlib import asynccontextmanager
+
 from fastapi import Depends, FastAPI, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
@@ -7,6 +9,11 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from app.configs.config import settings
 from app.configs.logger_config import logger
+from app.core.error_tracking import (
+    capture_server_error,
+    init_error_tracking,
+    shutdown_error_tracking,
+)
 from app.core.request_guards import json_safe, reject_unsafe_input
 from app.routes.v1 import (
     auth,
@@ -33,7 +40,18 @@ from app.routes.v1.bff import users_profile
 from app.routes.v1.habits import habit_logs, templates, user_habits
 from app.routes.v1.social import follows, posts
 
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    init_error_tracking()
+    try:
+        yield
+    finally:
+        shutdown_error_tracking()
+
+
 app = FastAPI(
+    lifespan=lifespan,
     title="UpFler - API",
     version="0.1.0",
     dependencies=[Depends(reject_unsafe_input)],
@@ -66,6 +84,7 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
 @app.exception_handler(Exception)
 async def unhandled_exception_handler(request: Request, exc: Exception):
     logger.exception("Unhandled error on %s %s", request.method, request.url.path)
+    capture_server_error(request, exc)
     headers = {}
     origin = request.headers.get("origin")
     if origin and origin in settings.CORS_ORIGINS:
