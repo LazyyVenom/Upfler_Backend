@@ -15,6 +15,7 @@ from app.core.error_tracking import (
     shutdown_error_tracking,
 )
 from app.core.request_guards import json_safe, reject_unsafe_input
+from app.core.telemetry import MetricsMiddleware, init_telemetry, shutdown_telemetry
 from app.routes.v1 import (
     auth,
     avatars,
@@ -44,9 +45,11 @@ from app.routes.v1.social import follows, posts
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     init_error_tracking()
+    init_telemetry()
     try:
         yield
     finally:
+        shutdown_telemetry()
         shutdown_error_tracking()
 
 
@@ -56,6 +59,8 @@ app = FastAPI(
     version="0.1.0",
     dependencies=[Depends(reject_unsafe_input)],
 )
+
+app.add_middleware(MetricsMiddleware)
 
 app.add_middleware(
     SessionMiddleware,

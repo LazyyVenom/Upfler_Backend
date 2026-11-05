@@ -27,6 +27,7 @@ class Settings(BaseSettings):
     POSTHOG_API_KEY: str = ""
     POSTHOG_HOST: str = "https://us.i.posthog.com"
     POSTHOG_ENVIRONMENT: str = "development"
+    POSTHOG_OTEL_ENABLED: bool = True
     BASE_DIR: Path = Path(__file__).parent.parent.parent
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
