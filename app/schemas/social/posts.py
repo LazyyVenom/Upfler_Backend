@@ -6,6 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from app.models.enums import PublishingType
 from app.models.posts import AttachmentType, ReactionType
 from app.schemas.learnings import LearningCreate
+from app.schemas.social.author import AuthorInfo
 
 
 class PostAttachmentCreate(BaseModel):
@@ -44,14 +45,6 @@ class PostAttachmentResponse(BaseModel):
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
-
-
-class AuthorInfo(BaseModel):
-    username: str
-    name: str
-    avatar_url: str | None = None
-    level: int = 1
-    tier_name: str = "Stray"
 
 
 class ReactionsSummary(BaseModel):
