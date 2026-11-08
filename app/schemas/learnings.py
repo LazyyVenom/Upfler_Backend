@@ -5,6 +5,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.models.enums import PublishingType
 from app.schemas.rewards import RewardSummary
+from app.schemas.social.author import AuthorInfo
 
 
 class LearningBase(BaseModel):
@@ -41,3 +42,11 @@ class LearningResponse(LearningBase):
 class LearningListResponse(BaseModel):
     items: list[LearningResponse]
     total: int
+
+
+class LearningDetailResponse(LearningBase):
+    id: UUID
+    created_at: datetime
+    updated_at: datetime
+    author: AuthorInfo
+    is_owner: bool

@@ -7,6 +7,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, joinedload, selectinload
 
+from app.models.enums import PublishingType
 from app.models.follows import Follow
 from app.models.goals import Goal
 from app.models.habits.habit_loggings import HabitLogging
@@ -55,6 +56,22 @@ class _LevelLookup:
             return 0, LevelCategory.STRAY.value.title()
         level = self._levels[index]
         return level.level_number, level.level_category.value.title()
+
+
+def author_info(author: User, level_of: _LevelLookup) -> AuthorInfo:
+    avatar = author.user_avatar
+    level, tier = level_of(author.xp_points)
+    return AuthorInfo(
+        username=author.username,
+        name=author.name,
+        avatar_url=avatar.svg_data if avatar and avatar.svg_data else None,
+        level=level,
+        tier_name=tier,
+    )
+
+
+def build_author_info(db: Session, author: User) -> AuthorInfo:
+    return author_info(author, _LevelLookup(db))
 
 
 def _reaction_state(
@@ -118,8 +135,6 @@ def _build_post_responses(
     responses = []
     for post in posts:
         author = post.author
-        avatar = author.user_avatar
-        level, tier = level_of(author.xp_points)
         reactions, user_reactions = _summaries(counts[post.id], mine[post.id])
         responses.append(
             PostResponse(
@@ -133,13 +148,7 @@ def _build_post_responses(
                 attachments=[
                     PostAttachmentResponse.model_validate(att) for att in post.attachments
                 ],
-                author=AuthorInfo(
-                    username=author.username,
-                    name=author.name,
-                    avatar_url=avatar.svg_data if avatar and avatar.svg_data else None,
-                    level=level,
-                    tier_name=tier,
-                ),
+                author=author_info(author, level_of),
                 reactions=reactions,
                 user_reactions=user_reactions,
                 is_bookmarked=post.id in bookmarked_ids,
@@ -201,7 +210,11 @@ def _habit_log_snapshot(db: Session, user: User, log: HabitLogging) -> dict:
 
 
 def _build_attachment(
-    db: Session, user: User, post_id: UUID, data: PostAttachmentCreate
+    db: Session,
+    user: User,
+    post_id: UUID,
+    data: PostAttachmentCreate,
+    publishing_type: PublishingType,
 ) -> PostAttachment:
     attachment = PostAttachment(post_id=post_id, attachment_type=data.attachment_type)
     if data.attachment_type == AttachmentType.HABIT_LOG:
@@ -215,6 +228,7 @@ def _build_attachment(
                 title=data.new_learning.title,
                 takeaway=data.new_learning.takeaway,
                 category=data.new_learning.category,
+                publishing_type=publishing_type,
             )
             db.add(learning)
             db.flush()
@@ -255,7 +269,7 @@ def create_post(db: Session, current_user: User, data: PostCreate) -> PostRespon
     db.flush()
 
     for att_data in data.attachments:
-        db.add(_build_attachment(db, current_user, post.id, att_data))
+        db.add(_build_attachment(db, current_user, post.id, att_data, data.publishing_type))
 
     db.commit()
     return get_post_by_id(db, post.id, current_user)
