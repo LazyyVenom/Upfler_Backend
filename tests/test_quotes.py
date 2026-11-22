@@ -130,3 +130,20 @@ def test_seed_quotes_idempotent(db):
         assert sum(item.category == category for item in QUOTES) >= 30
     assert all(len(item.text) <= 280 for item in QUOTES)
     assert all(item.author is None or len(item.author) <= 100 for item in QUOTES)
+
+
+def test_seed_quotes_deactivates_retired_quotes(db):
+    from app.db.seed import seed_quotes
+    from app.models.quotes import Quote
+
+    retired = Quote(text="Retired quote kept only for this test.", author=None, category="GENERAL")
+    db.add(retired)
+    db.commit()
+    try:
+        seed_quotes(db)
+        db.refresh(retired)
+        assert retired.is_active is False
+        assert db.query(Quote).filter(Quote.is_active.is_(False)).count() == 1
+    finally:
+        db.delete(retired)
+        db.commit()

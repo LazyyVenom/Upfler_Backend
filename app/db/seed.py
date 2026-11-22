@@ -161,6 +161,9 @@ def seed_quotes(db: Session) -> int:
             set_={"author": statement.excluded.author, "category": statement.excluded.category},
         )
     )
+    db.query(Quote).filter(Quote.text.notin_([q.text for q in QUOTES])).update(
+        {"is_active": False}, synchronize_session=False
+    )
     db.commit()
     return sum(q.text not in existing for q in QUOTES)
 

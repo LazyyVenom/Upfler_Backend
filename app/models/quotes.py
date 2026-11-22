@@ -8,8 +8,8 @@ from sqlalchemy import (
     String,
     UniqueConstraint,
     Uuid,
-    text,
 )
+from sqlalchemy import text as sa_text
 
 from app.db.database import Base
 
@@ -23,7 +23,7 @@ class QuoteCategory(enum.StrEnum):
 class Quote(Base):
     __tablename__ = "quotes"
 
-    id = Column(Uuid, primary_key=True, server_default=text("gen_random_uuid()"))
+    id = Column(Uuid, primary_key=True, server_default=sa_text("gen_random_uuid()"))
     text = Column(String(280), nullable=False)
     author = Column(String(100), nullable=True)
     category = Column(String(16), nullable=False, index=True)

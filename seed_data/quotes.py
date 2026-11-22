@@ -16,25 +16,33 @@ class QuoteSeed:
 
 QUOTES: list[QuoteSeed] = [
     QuoteSeed("The unexamined life is not worth living.", "Socrates", WISDOM),
-    QuoteSeed("We suffer more often in imagination than in reality.", "Seneca", WISDOM),
-    QuoteSeed("As long as you live, keep learning how to live.", "Seneca", WISDOM),
-    QuoteSeed("No man was ever wise by chance.", "Seneca", WISDOM),
-    QuoteSeed("If a man knows not to which port he sails, no wind is favorable.", "Seneca", WISDOM),
-    QuoteSeed("The soul becomes dyed with the color of its thoughts.", "Marcus Aurelius", WISDOM),
-    QuoteSeed("Very little is needed to make a happy life.", "Marcus Aurelius", WISDOM),
+    QuoteSeed("We suffer more from imagination than from reality.", "Seneca", WISDOM),
+    QuoteSeed("Learning is a lifelong habit, not a phase you grow out of.", None, WISDOM),
+    QuoteSeed("Wisdom is rarely luck. It is mostly practice.", None, WISDOM),
     QuoteSeed(
-        "Loss is nothing else but change, and change is Nature's delight.",
+        "If one does not know to which port one is sailing, no wind is favorable.", "Seneca", WISDOM
+    ),
+    QuoteSeed(
+        "Such as are thy habitual thoughts, such also will be the character of thy mind; for the soul is dyed by the thoughts.",
         "Marcus Aurelius",
         WISDOM,
     ),
     QuoteSeed(
-        "It is impossible for a man to learn what he thinks he already knows.",
+        "Very little indeed is necessary for living a happy life.", "Marcus Aurelius", WISDOM
+    ),
+    QuoteSeed(
+        "Loss is nothing else than change. But the universal nature delights in change.",
+        "Marcus Aurelius",
+        WISDOM,
+    ),
+    QuoteSeed(
+        "It is impossible for a man to begin to learn that which he thinks that he knows.",
         "Epictetus",
         WISDOM,
     ),
     QuoteSeed("No man is free who is not master of himself.", "Epictetus", WISDOM),
     QuoteSeed(
-        "To know what you know and to know what you do not know, that is true knowledge.",
+        "When you know a thing, to hold that you know it; and when you do not know a thing, to allow that you do not know it; this is knowledge.",
         "Confucius",
         WISDOM,
     ),
@@ -44,7 +52,11 @@ QUOTES: list[QuoteSeed] = [
         WISDOM,
     ),
     QuoteSeed("When we see men of worth, we should think of equaling them.", "Confucius", WISDOM),
-    QuoteSeed("Knowing others is wisdom; knowing yourself is enlightenment.", "Lao Tzu", WISDOM),
+    QuoteSeed(
+        "He who knows other men is discerning; he who knows himself is intelligent.",
+        "Lao Tzu",
+        WISDOM,
+    ),
     QuoteSeed("The roots of education are bitter, but the fruit is sweet.", "Aristotle", WISDOM),
     QuoteSeed(
         "For the things we have to learn before we can do them, we learn by doing them.",
@@ -54,21 +66,17 @@ QUOTES: list[QuoteSeed] = [
     QuoteSeed("The years teach much which the days never know.", "Ralph Waldo Emerson", WISDOM),
     QuoteSeed("Things do not change; we change.", "Henry David Thoreau", WISDOM),
     QuoteSeed(
-        "Our life is frittered away by detail. Simplify, simplify.",
-        "Henry David Thoreau",
-        WISDOM,
+        "Our life is frittered away by detail. Simplify, simplify.", "Henry David Thoreau", WISDOM
     ),
     QuoteSeed(
         "Talent is formed in stillness, character in the stream of the world.",
         "Johann Wolfgang von Goethe",
         WISDOM,
     ),
+    QuoteSeed("Read something old today. Old ideas have survived for a reason.", None, WISDOM),
     QuoteSeed(
-        "To be ignorant of what occurred before you were born is to remain always a child.",
-        "Cicero",
-        WISDOM,
+        "You are not the same person who started this habit. That is the point.", None, WISDOM
     ),
-    QuoteSeed("No man ever steps in the same river twice.", "Heraclitus", WISDOM),
     QuoteSeed(
         "There is no greatness where there is not simplicity, goodness, and truth.",
         "Leo Tolstoy",
@@ -93,8 +101,10 @@ QUOTES: list[QuoteSeed] = [
     QuoteSeed("Knowledge compounds, just like good habits do.", None, WISDOM),
     QuoteSeed("Be a beginner on purpose. It is where all experts started.", None, WISDOM),
     QuoteSeed("Clarity comes from writing things down, not from thinking harder.", None, WISDOM),
-    QuoteSeed("A journey of a thousand miles begins with a single step.", "Lao Tzu", SPIRIT),
-    QuoteSeed("He who overcomes himself is mighty.", "Lao Tzu", SPIRIT),
+    QuoteSeed("The journey of a thousand li commences with a single step.", "Lao Tzu", SPIRIT),
+    QuoteSeed(
+        "He who overcomes others is strong; he who overcomes himself is mighty.", "Lao Tzu", SPIRIT
+    ),
     QuoteSeed(
         "First say to yourself what you would be; and then do what you have to do.",
         "Epictetus",
@@ -106,29 +116,26 @@ QUOTES: list[QuoteSeed] = [
         SPIRIT,
     ),
     QuoteSeed(
-        "Waste no more time arguing about what a good man should be. Be one.",
+        "No longer talk at all about the kind of man that a good man ought to be, but be such.",
         "Marcus Aurelius",
         SPIRIT,
     ),
     QuoteSeed(
-        "At dawn, when you have trouble getting out of bed, tell yourself: "
-        "I have to go to work, as a human being.",
+        "In the morning when thou risest unwillingly, let this thought be present: "
+        "I am rising to the work of a human being.",
         "Marcus Aurelius",
         SPIRIT,
     ),
     QuoteSeed("While we are postponing, life speeds by.", "Seneca", SPIRIT),
     QuoteSeed(
-        "Begin at once to live, and count each separate day as a separate life.",
-        "Seneca",
-        SPIRIT,
+        "Begin at once to live, and count each separate day as a separate life.", "Seneca", SPIRIT
     ),
     QuoteSeed(
-        "We become just by doing just acts, temperate by doing temperate acts, "
-        "brave by doing brave acts.",
+        "We become just by doing just acts, temperate by doing temperate acts, brave by doing brave acts.",
         "Aristotle",
         SPIRIT,
     ),
-    QuoteSeed("The beginning is the most important part of the work.", "Plato", SPIRIT),
+    QuoteSeed("The beginning is the most important part of any work.", "Plato", SPIRIT),
     QuoteSeed("He who has begun has half done. Dare to be wise; begin!", "Horace", SPIRIT),
     QuoteSeed("They can because they think they can.", "Virgil", SPIRIT),
     QuoteSeed("Dripping water hollows out a stone.", "Ovid", SPIRIT),
@@ -138,34 +145,32 @@ QUOTES: list[QuoteSeed] = [
     QuoteSeed("Nothing great was ever achieved without enthusiasm.", "Ralph Waldo Emerson", SPIRIT),
     QuoteSeed("Do the thing, and you shall have the power.", "Ralph Waldo Emerson", SPIRIT),
     QuoteSeed(
-        "Knowing is not enough; we must apply. Willing is not enough; we must do.",
+        "It is not enough to know, we must also apply; it is not enough to will, we must also do.",
         "Johann Wolfgang von Goethe",
         SPIRIT,
     ),
     QuoteSeed(
-        "Habit is habit, and not to be flung out of the window by any man, "
-        "but coaxed down-stairs a step at a time.",
+        "Habit is habit, and not to be flung out of the window by any man, but coaxed down-stairs a step at a time.",
         "Mark Twain",
         SPIRIT,
     ),
     QuoteSeed(
-        "Courage is resistance to fear, mastery of fear, not absence of fear.",
-        "Mark Twain",
-        SPIRIT,
+        "Courage is resistance to fear, mastery of fear, not absence of fear.", "Mark Twain", SPIRIT
     ),
-    QuoteSeed("The two most powerful warriors are patience and time.", "Leo Tolstoy", SPIRIT),
+    QuoteSeed(
+        "The strongest of all warriors are these two: Time and Patience.", "Leo Tolstoy", SPIRIT
+    ),
     QuoteSeed(
         "Genius is one percent inspiration and ninety-nine percent perspiration.",
         "Thomas Edison",
         SPIRIT,
     ),
     QuoteSeed(
-        "Our doubts are traitors, and make us lose the good we oft might win, "
-        "by fearing to attempt.",
+        "Our doubts are traitors, and make us lose the good we oft might win, by fearing to attempt.",
         "William Shakespeare",
         SPIRIT,
     ),
-    QuoteSeed("Slow and steady wins the race.", "Aesop", SPIRIT),
+    QuoteSeed("Slow and steady wins the race.", None, SPIRIT),
     QuoteSeed("Show up today. Tomorrow will thank you.", None, SPIRIT),
     QuoteSeed("A streak is just a promise you keep one day at a time.", None, SPIRIT),
     QuoteSeed("Small steps still move you forward.", None, SPIRIT),
@@ -193,34 +198,22 @@ QUOTES: list[QuoteSeed] = [
         GENERAL,
     ),
     QuoteSeed("Have you somewhat to do tomorrow, do it today.", "Benjamin Franklin", GENERAL),
-    QuoteSeed("Haste makes waste.", "Benjamin Franklin", GENERAL),
+    QuoteSeed("Haste makes waste.", None, GENERAL),
     QuoteSeed(
         "Hide not your talents. They for use were made. What's a sundial in the shade?",
         "Benjamin Franklin",
         GENERAL,
     ),
     QuoteSeed("Procrastination is the thief of time.", "Edward Young", GENERAL),
-    QuoteSeed(
-        "It is not that we have a short time to live, but that we waste a lot of it.",
-        "Seneca",
-        GENERAL,
-    ),
-    QuoteSeed("Confine yourself to the present.", "Marcus Aurelius", GENERAL),
+    QuoteSeed("Time is not short. It is spent. Spend some of today on purpose.", None, GENERAL),
+    QuoteSeed("Confine thyself to the present.", "Marcus Aurelius", GENERAL),
     QuoteSeed(
         "If it is not right, do not do it; if it is not true, do not say it.",
         "Marcus Aurelius",
         GENERAL,
     ),
-    QuoteSeed(
-        "Make the best use of what is in your power, and take the rest as it happens.",
-        "Epictetus",
-        GENERAL,
-    ),
-    QuoteSeed(
-        "Do the difficult things while they are easy and do the great things while they are small.",
-        "Lao Tzu",
-        GENERAL,
-    ),
+    QuoteSeed("Do your part well and let the rest of the day be what it will be.", None, GENERAL),
+    QuoteSeed("Handle the hard thing while it is still small.", None, GENERAL),
     QuoteSeed(
         "The superior man is modest in his speech, but exceeds in his actions.",
         "Confucius",
@@ -233,9 +226,7 @@ QUOTES: list[QuoteSeed] = [
     ),
     QuoteSeed("Finish every day and be done with it.", "Ralph Waldo Emerson", GENERAL),
     QuoteSeed(
-        "Trust thyself: every heart vibrates to that iron string.",
-        "Ralph Waldo Emerson",
-        GENERAL,
+        "Trust thyself: every heart vibrates to that iron string.", "Ralph Waldo Emerson", GENERAL
     ),
     QuoteSeed(
         "It is not enough to be busy; so are the ants. The question is: what are we busy about?",
@@ -246,8 +237,7 @@ QUOTES: list[QuoteSeed] = [
         "As if you could kill time without injuring eternity.", "Henry David Thoreau", GENERAL
     ),
     QuoteSeed(
-        "If one advances confidently in the direction of his dreams, and endeavors to live "
-        "the life which he has imagined, he will meet with a success unexpected in common hours.",
+        "If one advances confidently in the direction of his dreams, and endeavors to live the life which he has imagined, he will meet with a success unexpected in common hours.",
         "Henry David Thoreau",
         GENERAL,
     ),
@@ -257,9 +247,8 @@ QUOTES: list[QuoteSeed] = [
         GENERAL,
     ),
     QuoteSeed(
-        "One ought, every day at least, to hear a little song, read a good poem, see a fine "
-        "picture, and, if it were possible, to speak a few reasonable words.",
-        "Johann Wolfgang von Goethe",
+        "Make a little room for beauty every day: a song, a poem, a view worth stopping for.",
+        None,
         GENERAL,
     ),
     QuoteSeed("Do not spoil what you have by desiring what you have not.", "Epicurus", GENERAL),
