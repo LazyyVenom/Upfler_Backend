@@ -11,7 +11,7 @@ class CardSeed:
 
 
 PET_CARDS: list[CardSeed] = [
-    CardSeed("pet_dragon", "Shenron Dragon Card", "PET", None, "dragon"),
+    CardSeed("pet_dragon", "Ember Dragon Card", "PET", None, "dragon"),
     CardSeed("pet_owl", "Astral Owl Card", "PET", None, "owl"),
 ]
 
