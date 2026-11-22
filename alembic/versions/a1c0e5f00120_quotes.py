@@ -26,6 +26,12 @@ def upgrade() -> None:
         sa.Column("author", sa.String(length=100), nullable=True),
         sa.Column("category", sa.String(length=16), nullable=False),
         sa.Column("is_active", sa.Boolean(), server_default="true", nullable=False),
+        sa.Column(
+            "created_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
+        ),
         sa.PrimaryKeyConstraint("id"),
         sa.UniqueConstraint("text", name="quote_text_uc"),
     )

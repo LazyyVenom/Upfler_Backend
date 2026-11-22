@@ -151,6 +151,8 @@ def seed_pet_species(db: Session) -> int:
 
 
 def seed_quotes(db: Session) -> int:
+    if not QUOTES:
+        return 0
     existing = {row.text for row in db.query(Quote.text).all()}
     statement = insert(Quote).values(
         [{"text": q.text, "author": q.author, "category": q.category} for q in QUOTES]

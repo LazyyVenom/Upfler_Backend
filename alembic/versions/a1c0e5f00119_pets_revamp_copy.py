@@ -76,17 +76,10 @@ OLD = {
         "A wise nocturnal companion that loves daily reflections and deep learning.",
         "+25% Learnings XP & night focus bonus",
     ),
-    "dragon": (
-        "Shenron Dragon",
-        "The Divine Wish Dragon",
-        "An ancient serpentine dragon summoned through unwavering discipline, granting immense "
-        "momentum and soaring vitality.",
-        "+30% All XP & 7 Dragon Balls celestial aura",
-    ),
 }
 
 
-def _apply(values: dict[str, tuple[str, str, str, str]], dragon_card: str) -> None:
+def _apply(values: dict[str, tuple[str, str, str, str]]) -> None:
     bind = op.get_bind()
     for species_id, (name, title, description, perk) in values.items():
         bind.execute(
@@ -102,15 +95,15 @@ def _apply(values: dict[str, tuple[str, str, str, str]], dragon_card: str) -> No
                 "perk": perk,
             },
         )
-    bind.execute(
-        sa.text("UPDATE collectible_cards SET name = :name WHERE id = 'pet_dragon'"),
-        {"name": dragon_card},
-    )
 
 
 def upgrade() -> None:
-    _apply(NEW, "Ember Dragon Card")
+    _apply(NEW)
+    op.get_bind().execute(
+        sa.text("UPDATE collectible_cards SET name = :name WHERE id = 'pet_dragon'"),
+        {"name": "Ember Dragon Card"},
+    )
 
 
 def downgrade() -> None:
-    _apply(OLD, "Shenron Dragon Card")
+    _apply(OLD)

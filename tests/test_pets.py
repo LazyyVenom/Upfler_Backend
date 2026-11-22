@@ -267,3 +267,17 @@ def test_species_copy_has_no_third_party_names(client, auth_headers, species):
         "owl": "+25% XP from learnings, double pet XP from learnings",
         "dragon": "+10% XP from tasks, habits and focus",
     }
+
+
+def test_repo_text_has_no_third_party_names():
+    import pathlib
+
+    root = pathlib.Path(__file__).resolve().parent.parent
+    offenders = [
+        str(path.relative_to(root))
+        for folder in ("alembic", "app", "seed_data")
+        for path in (root / folder).rglob("*.py")
+        if "__pycache__" not in path.parts
+        and any(term in path.read_text().lower() for term in ("shenron", "dragon ball"))
+    ]
+    assert offenders == []

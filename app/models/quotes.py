@@ -4,6 +4,7 @@ from sqlalchemy import (
     Boolean,
     Column,
     Date,
+    DateTime,
     ForeignKey,
     String,
     UniqueConstraint,
@@ -28,6 +29,7 @@ class Quote(Base):
     author = Column(String(100), nullable=True)
     category = Column(String(16), nullable=False, index=True)
     is_active = Column(Boolean, nullable=False, server_default="true", default=True)
+    created_at = Column(DateTime(timezone=True), server_default=sa_text("now()"), nullable=False)
 
     __table_args__ = (UniqueConstraint("text", name="quote_text_uc"),)
 

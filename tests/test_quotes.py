@@ -147,3 +147,15 @@ def test_seed_quotes_deactivates_retired_quotes(db):
     finally:
         db.delete(retired)
         db.commit()
+
+
+def test_seed_quotes_with_empty_list_changes_nothing(db, monkeypatch):
+    import app.db.seed as seed
+    from app.models.quotes import Quote
+
+    seed.seed_quotes(db)
+    active_before = db.query(Quote).filter(Quote.is_active.is_(True)).count()
+    monkeypatch.setattr(seed, "QUOTES", [])
+    assert seed.seed_quotes(db) == 0
+    db.expire_all()
+    assert db.query(Quote).filter(Quote.is_active.is_(True)).count() == active_before
