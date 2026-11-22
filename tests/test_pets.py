@@ -78,6 +78,29 @@ def test_adopt_with_treats_and_duplicate_is_409(client, auth_headers, species, d
     assert dup.status_code == 409
 
 
+def test_adopt_tabby_for_three_treats(client, auth_headers, species, db):
+    me(client, auth_headers)
+    give_treats(db, 3)
+    adopted = client.post(
+        "/pets", json={"species_id": "tabby", "method": "TREATS"}, headers=auth_headers
+    )
+    assert adopted.status_code == 201
+    assert me(client, auth_headers)["treats"] == 0
+
+
+def test_tabby_species_listing(client, auth_headers, species):
+    listed = client.get("/pets/species", headers=auth_headers).json()
+    assert [s["id"] for s in listed] == ["fox", "kitty", "shiba", "tabby", "owl", "dragon"]
+    tabby = listed[3]
+    assert tabby["name"] == "Tabby Cat"
+    assert tabby["title"] == "The Cozy Hunter"
+    assert tabby["description"] == (
+        "A warm orange tabby who curls up beside you while you focus "
+        "and pounces on every finished session."
+    )
+    assert tabby["starter_available"] is True
+
+
 def test_adopt_without_treats_is_409(client, auth_headers, species, db):
     me(client, auth_headers)
     give_treats(db, 2)
@@ -264,6 +287,7 @@ def test_species_copy_has_no_third_party_names(client, auth_headers, species):
         "fox": "+15% XP from tasks",
         "kitty": "+1 treat per habit completed",
         "shiba": "+1 bond on every feed, pat and visit",
+        "tabby": "+1 treat per focus session",
         "owl": "+25% XP from learnings, double pet XP from learnings",
         "dragon": "+10% XP from tasks, habits and focus",
     }

@@ -45,13 +45,22 @@ PET_SPECIES: list[PetSpeciesSeed] = [
         2,
     ),
     PetSpeciesSeed(
+        "tabby",
+        "Tabby Cat",
+        "The Cozy Hunter",
+        "A warm orange tabby who curls up beside you while you focus and pounces on every finished session.",
+        "+1 treat per focus session",
+        True,
+        3,
+    ),
+    PetSpeciesSeed(
         "owl",
         "Astral Owl",
         "The Cosmic Scholar",
         "A wise nocturnal companion that loves daily reflections and deep learning.",
         "+25% XP from learnings, double pet XP from learnings",
         False,
-        3,
+        4,
     ),
     PetSpeciesSeed(
         "dragon",
@@ -60,6 +69,6 @@ PET_SPECIES: list[PetSpeciesSeed] = [
         "A patient ember-scaled dragon kindled by steady discipline, whose flame grows brighter with every task, habit and focus session.",
         "+10% XP from tasks, habits and focus",
         False,
-        4,
+        5,
     ),
 ]
