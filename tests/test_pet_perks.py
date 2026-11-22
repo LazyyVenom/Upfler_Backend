@@ -99,6 +99,59 @@ def test_shiba_bond_bonus_on_feed_non_primary(client, auth_headers, species, db)
     assert fed.json()["pet"]["bond_points"] == before + 3
 
 
+def test_shiba_bond_bonus_on_interact(client, auth_headers, species, db):
+    from app.services.pets import INTERACT_BOND
+
+    add_pet(db, "fox")
+    shiba = add_pet(db, "shiba", primary=False)
+    db.execute(text("UPDATE user_pets SET last_interacted_at = NULL"))
+    db.commit()
+    before = shiba.bond_points
+    response = client.post(f"/pets/{shiba.id}/interact", headers=auth_headers).json()
+    assert response["rewarded"] is True
+    assert response["pet"]["bond_points"] == before + INTERACT_BOND + 1
+
+
+def test_shiba_bond_bonus_on_daily_visit(client, auth_headers, species, db):
+    from app.services.pets import VISIT_BOND
+
+    shiba = add_pet(db, "shiba")
+    before = shiba.bond_points
+    response = client.post("/pets/daily-visit", headers=auth_headers).json()
+    assert response["rewarded"] is True
+    assert response["pet"]["species_id"] == "shiba"
+    assert response["pet"]["bond_points"] == before + VISIT_BOND + 1
+
+
+@pytest.mark.parametrize(
+    ("species_id", "source"),
+    [
+        ("fox", "LEARNING_CREATE"),
+        ("fox", "HABIT_COMPLETE"),
+        ("kitty", "TASK_COMPLETE"),
+        ("owl", "TASK_COMPLETE"),
+        ("dragon", "LEARNING_CREATE"),
+        ("shiba", "TASK_COMPLETE"),
+        (None, "TASK_COMPLETE"),
+        (None, "LEARNING_CREATE"),
+    ],
+)
+def test_apply_perk_leaves_other_sources_unchanged(species_id, source):
+    from app.models.rewards import RewardSource
+    from app.services.pet_perks import apply_perk
+    from app.services.reward_rules import REWARD_RULES
+
+    base = REWARD_RULES[RewardSource(source)]
+    assert apply_perk(species_id, RewardSource(source), base) == base
+
+
+def test_bond_bonus_only_for_shiba():
+    from app.services.pet_perks import bond_bonus
+
+    assert bond_bonus("shiba") == 1
+    assert [bond_bonus(s) for s in ("fox", "kitty", "owl", "dragon")] == [0, 0, 0, 0]
+
+
 def test_learning_adds_wisdom_for_fox_and_revokes_on_delete(client, auth_headers, species, db):
     fox = add_pet(db, "fox")
     created = client.post(
@@ -130,7 +183,7 @@ def test_perk_respects_daily_cap(client, auth_headers, species, db):
 
     add_pet(db, "fox")
     user = current_user(db)
-    award(db, user, RewardSource.TASK_COMPLETE, "seed", RewardBundle(xp=290))
+    award(db, user, RewardSource.TASK_COMPLETE, "seed", RewardBundle(xp=268))
     summary = award(db, user, RewardSource.TASK_COMPLETE, "partial")
     db.commit()
-    assert summary.xp == 10
+    assert summary.xp == 32
