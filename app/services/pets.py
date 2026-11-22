@@ -17,6 +17,7 @@ from app.schemas.pets import (
     PetSpeciesResponse,
 )
 from app.services.avatars import get_unlocked_card_ids
+from app.services.pet_perks import bond_bonus
 from app.services.reward_effects import apply_pet_xp, primary_pet
 from app.services.reward_rules import RewardBundle
 from app.services.rewards import award, get_wallet, spend_treats
@@ -221,7 +222,7 @@ def feed(db: Session, user: User, pet_id) -> PetActionResponse:
     spend_treats(db, user.id, FEED_COST)
     leveled_up = apply_pet_xp(pet, FEED_XP)
     pet.vitality = min(vitality + FEED_VITALITY, MAX_VITALITY)
-    pet.bond_points += FEED_BOND
+    pet.bond_points += FEED_BOND + bond_bonus(pet.species_id)
     pet.last_fed_at = now
     db.flush()
     return _action(db, user, pet, True, leveled_up)
@@ -236,7 +237,7 @@ def interact(
     if pet.last_interacted_at and now - pet.last_interacted_at < INTERACT_COOLDOWN:
         return _action(db, user, pet, False, False)
     leveled_up = apply_pet_xp(pet, INTERACT_XP)
-    pet.bond_points += INTERACT_BOND
+    pet.bond_points += INTERACT_BOND + bond_bonus(pet.species_id)
     pet.last_interacted_at = now
     if rng.random() < INTERACT_TREAT_CHANCE:
         get_wallet(db, user.id).treats += 1
@@ -259,6 +260,6 @@ def daily_visit(db: Session, user: User) -> PetActionResponse:
     if inserted is None:
         return _action(db, user, pet, False, False)
     leveled_up = apply_pet_xp(pet, VISIT_XP)
-    pet.bond_points += VISIT_BOND
+    pet.bond_points += VISIT_BOND + bond_bonus(pet.species_id)
     db.flush()
     return _action(db, user, pet, True, leveled_up)

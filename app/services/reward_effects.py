@@ -56,7 +56,7 @@ def primary_pet(db: Session, user_id) -> UserPet | None:
 
 def _apply_reward(pet: UserPet, source: RewardSource, pet_xp: int, sign: int) -> None:
     apply_pet_xp(pet, sign * pet_xp)
-    if source == RewardSource.TASK_COMPLETE:
+    if source in (RewardSource.TASK_COMPLETE, RewardSource.LEARNING_CREATE):
         pet.wisdom_points = max(pet.wisdom_points + sign, 0)
     elif source in (RewardSource.HABIT_COMPLETE, RewardSource.FOCUS_SESSION):
         pet.spirit_points = max(pet.spirit_points + sign, 0)
