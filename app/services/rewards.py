@@ -7,9 +7,11 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from app.models.levels import Level
+from app.models.pets import UserPet
 from app.models.rewards import RewardEvent, RewardSource, UserWallet
 from app.models.users import User
 from app.schemas.rewards import RewardSummary
+from app.services.pet_perks import apply_perk
 from app.services.reward_effects import apply_side_effects, revoke_pet_reward
 from app.services.reward_rules import (
     DAILY_XP_CAPS,
@@ -77,6 +79,14 @@ def lock_user(db: Session, user: User) -> None:
     db.refresh(user, with_for_update={"key_share": True})
 
 
+def _primary_species(db: Session, user: User) -> str | None:
+    return (
+        db.query(UserPet.species_id)
+        .filter(UserPet.user_id == user.id, UserPet.is_primary.is_(True))
+        .scalar()
+    )
+
+
 def award(
     db: Session,
     user: User,
@@ -85,7 +95,9 @@ def award(
     bundle: RewardBundle | None = None,
 ) -> RewardSummary | None:
     lock_user(db, user)
-    bundle = _capped(db, user, source, bundle or REWARD_RULES[source])
+    if bundle is None:
+        bundle = apply_perk(_primary_species(db, user), source, REWARD_RULES[source])
+    bundle = _capped(db, user, source, bundle)
     inserted = db.execute(
         insert(RewardEvent)
         .values(

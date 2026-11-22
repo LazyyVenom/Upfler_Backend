@@ -15,7 +15,7 @@ REWARD_RULES: dict[RewardSource, RewardBundle] = {
     RewardSource.TASK_COMPLETE: RewardBundle(xp=30, treats=1, pet_xp=15),
     RewardSource.HABIT_COMPLETE: RewardBundle(xp=50, treats=2, pet_xp=25),
     RewardSource.STREAK_DAY: RewardBundle(xp=20),
-    RewardSource.LEARNING_CREATE: RewardBundle(xp=40),
+    RewardSource.LEARNING_CREATE: RewardBundle(xp=40, pet_xp=5),
     RewardSource.FOCUS_SESSION: RewardBundle(xp=20, treats=2, pet_xp=25),
 }
 

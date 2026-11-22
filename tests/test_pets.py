@@ -251,3 +251,33 @@ def test_nickname_is_stripped(client, auth_headers, species):
     renamed = client.patch(f"/pets/{pet_id}", json={"nickname": "  Mochi  "}, headers=auth_headers)
     assert renamed.status_code == 200
     assert renamed.json()["nickname"] == "Mochi"
+
+
+def test_species_copy_has_no_third_party_names(client, auth_headers, species):
+    body = {s["id"]: s for s in client.get("/pets/species", headers=auth_headers).json()}
+    assert body["dragon"]["name"] == "Ember Dragon"
+    assert body["dragon"]["title"] == "The Steadfast Flame"
+    blob = " ".join(str(v) for s in body.values() for v in s.values()).lower()
+    assert "shenron" not in blob
+    assert "dragon ball" not in blob
+    assert {k: v["perk"] for k, v in body.items()} == {
+        "fox": "+15% XP from tasks",
+        "kitty": "+1 treat per habit completed",
+        "shiba": "+1 bond on every feed, pat and visit",
+        "owl": "+25% XP from learnings, double pet XP from learnings",
+        "dragon": "+10% XP from tasks, habits and focus",
+    }
+
+
+def test_repo_text_has_no_third_party_names():
+    import pathlib
+
+    root = pathlib.Path(__file__).resolve().parent.parent
+    offenders = [
+        str(path.relative_to(root))
+        for folder in ("alembic", "app", "seed_data")
+        for path in (root / folder).rglob("*.py")
+        if "__pycache__" not in path.parts
+        and any(term in path.read_text().lower() for term in ("shenron", "dragon ball"))
+    ]
+    assert offenders == []

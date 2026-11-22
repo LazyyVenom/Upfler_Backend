@@ -4,6 +4,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, StringConstraints
 
+from app.schemas.quotes import QuoteResponse
+
 Nickname = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=40)]
 
 
@@ -40,6 +42,21 @@ class PetsMeResponse(BaseModel):
     pets: list[PetResponse]
     treats: int
     visited_today: bool
+    quote: QuoteResponse | None
+
+
+class QuotePetResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    nickname: str
+    species_id: str
+    level: int
+
+
+class PetQuoteResponse(BaseModel):
+    quote: QuoteResponse | None
+    pet: QuotePetResponse | None
 
 
 class AdoptRequest(BaseModel):

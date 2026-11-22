@@ -9,6 +9,7 @@ from app.models.users import User
 from app.schemas.pets import (
     AdoptRequest,
     PetActionResponse,
+    PetQuoteResponse,
     PetResponse,
     PetsMeResponse,
     PetSpeciesResponse,
@@ -27,6 +28,11 @@ def list_species(db: Session = Depends(get_db), user: User = Depends(get_current
 @router.get("/me", response_model=PetsMeResponse)
 def get_my_pets(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     return service.get_me(db, user)
+
+
+@router.get("/quote", response_model=PetQuoteResponse)
+def get_daily_quote(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    return service.get_quote(db, user)
 
 
 @router.post("", response_model=PetResponse, status_code=status.HTTP_201_CREATED)

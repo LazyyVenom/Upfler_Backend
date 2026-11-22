@@ -14,6 +14,7 @@ from .levels import Level
 from .notifications import Notification, NotificationPreferences, NotificationType
 from .pets import PetDailyVisit, PetSpecies, UserPet
 from .posts import AttachmentType, Post, PostAttachment, PostReaction, ReactionType
+from .quotes import Quote, QuoteCategory, UserDailyQuote
 from .rewards import RewardEvent, RewardSource, UserWallet
 from .social_profiles import SocialProfile
 from .tasks import Task
@@ -64,6 +65,8 @@ __all__ = [
     "ProgressTracker",
     "ProgressTrackerEntry",
     "PostReaction",
+    "Quote",
+    "QuoteCategory",
     "ReactionType",
     "RewardEvent",
     "RewardSource",
@@ -75,6 +78,7 @@ __all__ = [
     "UserAvatar",
     "UserCard",
     "UserChest",
+    "UserDailyQuote",
     "UserFocusSettings",
     "UserHabit",
     "UserInterest",
