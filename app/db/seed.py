@@ -1,4 +1,5 @@
 from sqlalchemy import tuple_
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from app.configs.logger_config import logger
@@ -8,6 +9,7 @@ from app.models.categories import Category
 from app.models.icons import Icon
 from app.models.levels import Level
 from app.models.pets import PetSpecies
+from app.models.quotes import Quote
 from app.models.trackers import TrackerUnit
 from app.models.treasure import CollectibleCard
 from app.models.units import Unit
@@ -17,6 +19,7 @@ from seed_data.collectible_cards import PET_CARDS, USER_SKIN_CARDS
 from seed_data.habit_units import HABIT_UNITS
 from seed_data.levels import seed_levels
 from seed_data.pet_species import PET_SPECIES
+from seed_data.quotes import QUOTES
 from seed_data.tracker_units import default_tracker_units
 
 DEFAULT_ICON_NAME = "default"
@@ -147,6 +150,21 @@ def seed_pet_species(db: Session) -> int:
     return added
 
 
+def seed_quotes(db: Session) -> int:
+    existing = {row.text for row in db.query(Quote.text).all()}
+    statement = insert(Quote).values(
+        [{"text": q.text, "author": q.author, "category": q.category} for q in QUOTES]
+    )
+    db.execute(
+        statement.on_conflict_do_update(
+            index_elements=[Quote.text],
+            set_={"author": statement.excluded.author, "category": statement.excluded.category},
+        )
+    )
+    db.commit()
+    return sum(q.text not in existing for q in QUOTES)
+
+
 def seed_habit_units(db: Session) -> int:
     existing = {row.name for row in db.query(Unit.name).all()}
     added = 0
@@ -195,6 +213,7 @@ def run() -> None:
         avatar_assets_added = seed_avatar_assets_table(db)
         seed_collectible_cards(db)
         seed_pet_species(db)
+        seed_quotes(db)
         seed_tracker_units(db)
         seed_habit_units(db)
         logger.info(

@@ -12,12 +12,16 @@ from app.models.users import User
 from app.schemas.pets import (
     AdoptRequest,
     PetActionResponse,
+    PetQuoteResponse,
     PetResponse,
     PetsMeResponse,
     PetSpeciesResponse,
+    QuotePetResponse,
 )
+from app.schemas.quotes import QuoteResponse
 from app.services.avatars import get_unlocked_card_ids
 from app.services.pet_perks import bond_bonus
+from app.services.quotes import get_daily_quote
 from app.services.reward_effects import apply_pet_xp, primary_pet
 from app.services.reward_rules import RewardBundle
 from app.services.rewards import award, get_wallet, spend_treats
@@ -114,6 +118,11 @@ def list_species(db: Session, user: User) -> list[PetSpeciesResponse]:
     ]
 
 
+def _quote_response(db: Session, user: User) -> QuoteResponse | None:
+    quote = get_daily_quote(db, user)
+    return QuoteResponse.model_validate(quote) if quote else None
+
+
 def get_me(db: Session, user: User) -> PetsMeResponse:
     ensure_starter_pet(db, user)
     treats = get_wallet(db, user.id).treats
@@ -130,6 +139,19 @@ def get_me(db: Session, user: User) -> PetsMeResponse:
         pets=[pet_response(p) for p in _list_pets(db, user.id)],
         treats=treats,
         visited_today=visited,
+        quote=_quote_response(db, user),
+    )
+    db.commit()
+    return response
+
+
+def get_quote(db: Session, user: User) -> PetQuoteResponse:
+    ensure_starter_pet(db, user)
+    quote = _quote_response(db, user)
+    pet = next((p for p in _list_pets(db, user.id) if p.is_primary), None)
+    response = PetQuoteResponse(
+        quote=quote,
+        pet=QuotePetResponse.model_validate(pet) if pet else None,
     )
     db.commit()
     return response
