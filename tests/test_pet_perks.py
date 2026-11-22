@@ -82,6 +82,21 @@ def test_dragon_boosts_focus_xp(client, auth_headers, species, db):
     assert summary.xp == 22
 
 
+def test_tabby_extra_treat_on_focus_session(client, auth_headers, species, db):
+    from app.models.rewards import RewardSource
+    from app.services.pet_perks import apply_perk
+    from app.services.reward_rules import REWARD_RULES
+    from app.services.rewards import award
+
+    base = REWARD_RULES[RewardSource.FOCUS_SESSION]
+    add_pet(db, "tabby")
+    summary = award(db, current_user(db), RewardSource.FOCUS_SESSION, "focus-tabby")
+    db.commit()
+    assert summary.treats == base.treats + 1
+    assert summary.xp == base.xp
+    assert apply_perk("tabby", RewardSource.FOCUS_SESSION, base).treats == base.treats + 1
+
+
 def test_shiba_bond_bonus_on_feed_non_primary(client, auth_headers, species, db):
     from app.models.rewards import UserWallet
     from app.services.rewards import get_wallet
@@ -129,6 +144,9 @@ def test_shiba_bond_bonus_on_daily_visit(client, auth_headers, species, db):
         ("fox", "LEARNING_CREATE"),
         ("fox", "HABIT_COMPLETE"),
         ("kitty", "TASK_COMPLETE"),
+        ("tabby", "TASK_COMPLETE"),
+        ("tabby", "HABIT_COMPLETE"),
+        ("tabby", "LEARNING_CREATE"),
         ("owl", "TASK_COMPLETE"),
         ("dragon", "LEARNING_CREATE"),
         ("shiba", "TASK_COMPLETE"),
@@ -149,7 +167,7 @@ def test_bond_bonus_only_for_shiba():
     from app.services.pet_perks import bond_bonus
 
     assert bond_bonus("shiba") == 1
-    assert [bond_bonus(s) for s in ("fox", "kitty", "owl", "dragon")] == [0, 0, 0, 0]
+    assert [bond_bonus(s) for s in ("fox", "kitty", "tabby", "owl", "dragon")] == [0] * 5
 
 
 def test_learning_adds_wisdom_for_fox_and_revokes_on_delete(client, auth_headers, species, db):
