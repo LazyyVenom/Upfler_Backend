@@ -1,27 +1,13 @@
 from uuid import UUID
 
-from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from app.models.notifications import NotificationType
 from app.models.pets import UserPet
 from app.models.rewards import RewardSource
-from app.models.treasure import ChestTier, UserChest
 from app.models.users import User
 from app.services.notifications import notify
 from app.services.reward_rules import RewardBundle
-
-STARTER_CHESTS = {ChestTier.WOODEN: 3, ChestTier.IRON: 2, ChestTier.GOLD: 1}
-
-
-def grant_chest(db: Session, user_id, tier: str, count: int = 1) -> None:
-    db.execute(
-        insert(UserChest)
-        .values(user_id=user_id, tier=tier, count=count)
-        .on_conflict_do_update(
-            index_elements=["user_id", "tier"], set_={"count": UserChest.count + count}
-        )
-    )
 
 
 def pet_level_threshold(level: int) -> int:
@@ -98,11 +84,6 @@ def apply_side_effects(
     source_id: str | None = None,
 ) -> UUID | None:
     pet_id = None
-    if sign > 0 and source == RewardSource.STARTER_PACK and source_id == "v1":
-        for tier, count in STARTER_CHESTS.items():
-            grant_chest(db, user.id, tier.value, count)
-    if sign > 0 and bundle.chest_tier:
-        grant_chest(db, user.id, bundle.chest_tier)
     if bundle.pet_xp:
         pet_id = apply_reward_to_primary_pet(db, user, source, bundle, sign)
     if sign > 0 and source == RewardSource.LEVEL_UP:

@@ -23,7 +23,6 @@ class AssetTier(enum.StrEnum):
     PREMIUM = "PREMIUM"
     STREAK = "STREAK"
     LEVEL = "LEVEL"
-    CARD = "CARD"
 
 
 class AvatarAsset(Base):

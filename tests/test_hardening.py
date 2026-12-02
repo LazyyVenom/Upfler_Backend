@@ -27,7 +27,7 @@ def test_removing_habit_revokes_rewards_so_retake_cannot_farm(client, auth_heade
     assert log(client, auth_headers, habit, days_ago(0)).json()["rewards"]["xp"] == 50
     assert client.delete(f"/habits/{habit}", headers=auth_headers).status_code == 204
     assert xp(client, auth_headers) == 0
-    assert treats(client, auth_headers) == 0
+    assert treats(client, auth_headers) == 5
     retake = client.post(
         "/habits",
         json={"template_id": habit, "target_value": 5.0, "target_type": "DAILY"},
@@ -36,6 +36,7 @@ def test_removing_habit_revokes_rewards_so_retake_cannot_farm(client, auth_heade
     assert retake.status_code == 201
     log(client, auth_headers, habit, days_ago(0))
     assert xp(client, auth_headers) == 50
+    assert treats(client, auth_headers) == 5 + 2
 
 
 def test_future_habit_log_is_rejected(client, auth_headers, habit):
@@ -74,10 +75,10 @@ def test_capped_award_grants_no_treats_or_pet_xp(client, auth_headers):
     for index in range(10):
         complete_task(client, auth_headers, make_task(client, auth_headers, f"t{index}"))
     assert xp(client, auth_headers) == 300
-    assert treats(client, auth_headers) == 10
+    assert treats(client, auth_headers) == 10 + 4 * 5
     rewards = complete_task(client, auth_headers, make_task(client, auth_headers)).json()["rewards"]
     assert (rewards["xp"], rewards["treats"], rewards["pet_xp"]) == (0, 0, 0)
-    assert treats(client, auth_headers) == 10
+    assert treats(client, auth_headers) == 10 + 4 * 5
 
 
 def test_habit_complete_daily_cap(client, auth_headers, db):
@@ -92,7 +93,7 @@ def test_habit_complete_daily_cap(client, auth_headers, db):
         award(db, user, RewardSource.HABIT_COMPLETE, str(uuid.uuid4()))
     db.commit()
     assert xp(client, auth_headers) == 500
-    assert treats(client, auth_headers) == 20
+    assert treats(client, auth_headers) == 20 + 6 * 5
 
 
 def focus_body(end, seconds=1500, duration=None):
@@ -144,19 +145,16 @@ def test_focus_session_with_inflated_duration_is_422(client, auth_headers):
 def test_pet_xp_revoke_hits_the_pet_that_received_it(client, auth_headers, db):
     from sqlalchemy import text
 
-    from app.db.seed import seed_collectible_cards, seed_pet_species
+    from app.db.seed import seed_pet_species
     from app.models.rewards import UserWallet
     from app.models.users import User
 
-    seed_collectible_cards(db)
     seed_pet_species(db)
     first = client.get("/pets/me", headers=auth_headers).json()["pets"][0]
     user = db.query(User).order_by(User.created_at.desc()).first()
     db.query(UserWallet).filter(UserWallet.user_id == user.id).update({"treats": 3})
     db.commit()
-    second = client.post(
-        "/pets", json={"species_id": "kitty", "method": "TREATS"}, headers=auth_headers
-    ).json()
+    second = client.post("/pets", json={"species_id": "kitty"}, headers=auth_headers).json()
     task_id = make_task(client, auth_headers)
     complete_task(client, auth_headers, task_id)
     client.post(f"/pets/{second['id']}/primary", headers=auth_headers)

@@ -5,9 +5,8 @@ from sqlalchemy import text
 
 @pytest.fixture()
 def species(db):
-    from app.db.seed import seed_collectible_cards, seed_pet_species
+    from app.db.seed import seed_pet_species
 
-    seed_collectible_cards(db)
     seed_pet_species(db)
 
 

@@ -98,10 +98,8 @@ def test_task_xp_daily_cap(client, auth_headers):
 
 
 def test_xp_status_reports_progress_within_level(client, auth_headers, db):
-    from app.db.seed import seed_levels_table
     from app.models.users import User
 
-    seed_levels_table(db)
     user = db.query(User).order_by(User.created_at.desc()).first()
     user.xp_points = 520
     db.commit()
@@ -132,7 +130,7 @@ def test_revoke_twice_subtracts_once(client, auth_headers, db):
     assert revoke(db, user, RewardSource.TASK_COMPLETE, task_id) is False
     db.commit()
     assert user.xp_points == 30
-    assert get_wallet(db, user.id).treats == 1
+    assert get_wallet(db, user.id).treats == 1 + 5
 
 
 def test_concurrent_awards_do_not_lose_xp(client, auth_headers, db):
@@ -149,7 +147,7 @@ def test_concurrent_awards_do_not_lose_xp(client, auth_headers, db):
         codes = list(pool.map(complete, ids))
     assert codes == [200] * 6
     assert xp(client, auth_headers) == 180
-    assert treats(client, auth_headers) == 6
+    assert treats(client, auth_headers) == 6 + 10
 
 
 def test_null_xp_points_is_treated_as_zero(client, auth_headers, db):
@@ -175,3 +173,17 @@ def test_partially_capped_award_scales_treats_and_pet_xp(client, auth_headers, d
     summary = award(db, user, RewardSource.TASK_COMPLETE, "partial")
     db.commit()
     assert (summary.xp, summary.treats, summary.pet_xp) == (10, 0, 5)
+
+
+def test_level_up_awards_five_treats_per_level(client, auth_headers):
+    task_ids = [make_task(client, auth_headers, f"lv{index}") for index in range(4)]
+    for task_id in task_ids:
+        client.patch(f"/tasks/{task_id}", json={"completed": True}, headers=auth_headers)
+    events = client.get("/rewards/me", headers=auth_headers).json()
+    level_ups = {e["source_id"]: e for e in events if e["source_type"] == "LEVEL_UP"}
+    assert set(level_ups) == {"2", "3"}
+    assert all(e["treats"] == 5 and e["xp"] == 0 for e in level_ups.values())
+    assert all("chest_tier" not in e for e in events)
+    assert treats(client, auth_headers) == 4 + 10
+    client.patch(f"/tasks/{task_ids[-1]}", json={"completed": False}, headers=auth_headers)
+    assert treats(client, auth_headers) == 3 + 10

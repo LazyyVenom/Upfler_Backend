@@ -19,15 +19,6 @@ from .rewards import RewardEvent, RewardSource, UserWallet
 from .social_profiles import SocialProfile
 from .tasks import Task
 from .trackers import ProgressTracker, ProgressTrackerEntry, TrackerUnit
-from .treasure import (
-    CardCategory,
-    ChestOpening,
-    ChestTier,
-    CollectibleCard,
-    DailyChestClaim,
-    UserCard,
-    UserChest,
-)
 from .units import Unit
 from .user_interests import UserInterest
 from .users import User
@@ -38,12 +29,7 @@ __all__ = [
     "AvatarAsset",
     "Bookmark",
     "BookmarkTarget",
-    "CardCategory",
     "Category",
-    "ChestOpening",
-    "ChestTier",
-    "CollectibleCard",
-    "DailyChestClaim",
     "FocusKind",
     "FocusMode",
     "FocusSession",
@@ -76,8 +62,6 @@ __all__ = [
     "Unit",
     "User",
     "UserAvatar",
-    "UserCard",
-    "UserChest",
     "UserDailyQuote",
     "UserFocusSettings",
     "UserHabit",

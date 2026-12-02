@@ -5,10 +5,9 @@ import pytest
 
 @pytest.fixture()
 def quotes(db):
-    from app.db.seed import seed_collectible_cards, seed_pet_species, seed_quotes
+    from app.db.seed import seed_pet_species, seed_quotes
     from app.models.quotes import Quote
 
-    seed_collectible_cards(db)
     seed_pet_species(db)
     seed_quotes(db)
     db.query(Quote).update({"is_active": True})

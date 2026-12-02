@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Annotated, Literal
+from typing import Annotated
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, StringConstraints
@@ -16,7 +16,7 @@ class PetSpeciesResponse(BaseModel):
     description: str | None
     perk: str | None
     starter_available: bool
-    unlock_card_id: str | None
+    unlock_level: int | None
     is_unlocked: bool
 
 
@@ -62,7 +62,6 @@ class PetQuoteResponse(BaseModel):
 class AdoptRequest(BaseModel):
     species_id: str
     nickname: Nickname | None = None
-    method: Literal["TREATS", "CARDS"]
 
 
 class RenameRequest(BaseModel):

@@ -26,7 +26,7 @@ class PetSpecies(Base):
     description = Column(Text, nullable=True)
     perk = Column(Text, nullable=True)
     starter_available = Column(Boolean, nullable=False, server_default="false", default=False)
-    unlock_card_id = Column(ForeignKey("collectible_cards.id"), nullable=True)
+    unlock_level = Column(Integer, nullable=True)
     sort_order = Column(Integer, nullable=False, server_default="0", default=0)
 
 

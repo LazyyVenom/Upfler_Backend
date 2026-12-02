@@ -10,10 +10,7 @@ class PetSpeciesSeed:
     perk: str
     starter_available: bool
     sort_order: int
-
-    @property
-    def unlock_card_id(self) -> str | None:
-        return None if self.starter_available else f"pet_{self.id}"
+    unlock_level: int | None = None
 
 
 PET_SPECIES: list[PetSpeciesSeed] = [
@@ -61,6 +58,7 @@ PET_SPECIES: list[PetSpeciesSeed] = [
         "+25% XP from learnings, double pet XP from learnings",
         False,
         4,
+        5,
     ),
     PetSpeciesSeed(
         "dragon",
@@ -70,5 +68,6 @@ PET_SPECIES: list[PetSpeciesSeed] = [
         "+10% XP from tasks, habits and focus",
         False,
         5,
+        10,
     ),
 ]

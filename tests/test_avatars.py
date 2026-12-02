@@ -73,7 +73,7 @@ def test_saving_locked_item_is_rejected(client, auth_headers, db):
     seed_avatar_assets_table(db)
     response = client.put(
         "/avatars/me",
-        json={"loadout": {"skinTone": "deepBronze"}, "svg_data": "data:image/svg+xml,<svg/>"},
+        json={"loadout": {"headwear": "headphones"}, "svg_data": "data:image/svg+xml,<svg/>"},
         headers=auth_headers,
     )
     assert response.status_code == 403
@@ -150,7 +150,7 @@ def test_malformed_or_unknown_loadout_is_rejected(client, auth_headers, loadout)
 
 
 def test_locked_color_is_rejected(client, auth_headers):
-    assert save(client, auth_headers, loadout={"glassesColor": "neon"}).status_code == 403
+    assert save(client, auth_headers, loadout={"headwearColor": "gold"}).status_code == 403
 
 
 def test_inactive_asset_is_rejected(client, auth_headers, db):
@@ -206,3 +206,76 @@ def test_best_streak_uses_longest_streak(client, auth_headers, habit, db):
     db.commit()
     user_id = db.query(UserHabit.user_id).filter(UserHabit.template_id == habit).scalar()
     assert get_best_streak(db, db.get(User, user_id)) == 9
+
+
+def test_only_keep_list_assets_are_gated(client, auth_headers, db):
+    from app.db.seed import seed_avatar_assets_table
+
+    seed_avatar_assets_table(db)
+    slots = client.get("/avatars/manifest", headers=auth_headers).json()["items_by_slot"]
+    gated = {
+        (item["slot"], item["slug"]): (item["tier"], item["required_value"])
+        for items in slots.values()
+        for item in items
+        if item["tier"] != "FREE"
+    }
+    assert gated == {
+        ("headwear", "headphones"): ("LEVEL", 5),
+        ("glasses", "vrVisor"): ("LEVEL", 8),
+        ("headwear", "bandana"): ("STREAK", 7),
+        ("aura", "sparkles"): ("STREAK", 14),
+        ("headwearColor", "gold"): ("PREMIUM", 0),
+    }
+    free = [item for items in slots.values() for item in items if item["tier"] == "FREE"]
+    assert all(item["required_value"] == 0 and item["is_unlocked"] for item in free)
+
+
+def test_previously_gated_items_can_be_saved(client, auth_headers, db):
+    from app.db.seed import seed_avatar_assets_table
+
+    seed_avatar_assets_table(db)
+    response = client.put(
+        "/avatars/me",
+        json={
+            "loadout": {"skinTone": "deepBronze", "glassesColor": "neon", "hairStyle": "spiky"},
+            "svg_data": "data:image/svg+xml,<svg/>",
+        },
+        headers=auth_headers,
+    )
+    assert response.status_code == 200
+
+
+def test_equipped_locked_item_is_grandfathered(client, auth_headers, db):
+    from app.models.avatars import UserAvatar
+    from app.models.users import User
+
+    user = db.query(User).order_by(User.created_at.desc()).first()
+    db.add(UserAvatar(user_id=user.id, loadout={"headwear": "headphones"}, svg_data="<svg/>"))
+    db.commit()
+    kept = client.put(
+        "/avatars/me",
+        json={
+            "loadout": {"headwear": "headphones", "hairStyle": "spiky"},
+            "svg_data": "data:image/svg+xml,<svg/>",
+        },
+        headers=auth_headers,
+    )
+    assert kept.status_code == 200
+    swapped = client.put(
+        "/avatars/me",
+        json={
+            "loadout": {"headwear": "bandana", "hairStyle": "spiky"},
+            "svg_data": "data:image/svg+xml,<svg/>",
+        },
+        headers=auth_headers,
+    )
+    assert swapped.status_code == 403
+    newly = client.put(
+        "/avatars/me",
+        json={
+            "loadout": {"headwear": "headphones", "glasses": "vrVisor"},
+            "svg_data": "data:image/svg+xml,<svg/>",
+        },
+        headers=auth_headers,
+    )
+    assert newly.status_code == 403
