@@ -106,9 +106,6 @@ def _is_species_unlocked(species: PetSpecies, level: int) -> bool:
 def list_species(db: Session, user: User) -> list[PetSpeciesResponse]:
     rows = db.query(PetSpecies).order_by(PetSpecies.sort_order, PetSpecies.id).all()
     level = get_user_level(db, user)
-    owned = {
-        row.species_id for row in db.query(UserPet.species_id).filter(UserPet.user_id == user.id)
-    }
     return [
         PetSpeciesResponse(
             id=row.id,
@@ -118,7 +115,7 @@ def list_species(db: Session, user: User) -> list[PetSpeciesResponse]:
             perk=row.perk,
             starter_available=row.starter_available,
             unlock_level=row.unlock_level,
-            is_unlocked=row.id in owned or _is_species_unlocked(row, level),
+            is_unlocked=_is_species_unlocked(row, level),
         )
         for row in rows
     ]
