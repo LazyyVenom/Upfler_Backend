@@ -8,9 +8,8 @@ class PetSpeciesSeed:
     title: str
     description: str
     perk: str
-    starter_available: bool
+    adopt_cost: int
     sort_order: int
-    unlock_level: int | None = None
 
 
 PET_SPECIES: list[PetSpeciesSeed] = [
@@ -20,7 +19,7 @@ PET_SPECIES: list[PetSpeciesSeed] = [
         "The Focus Spark",
         "A nimble flame-tailed fox that thrives on task momentum and deep concentration.",
         "+15% XP from tasks",
-        True,
+        3,
         0,
     ),
     PetSpeciesSeed(
@@ -29,7 +28,7 @@ PET_SPECIES: list[PetSpeciesSeed] = [
         "The Streak Sentinel",
         "A sharp, cybernetic feline obsessed with daily routine and habit completion.",
         "+1 treat per habit completed",
-        True,
+        3,
         1,
     ),
     PetSpeciesSeed(
@@ -38,7 +37,7 @@ PET_SPECIES: list[PetSpeciesSeed] = [
         "The Loyal Guardian",
         "A cheerful, resolute pup whose loyalty protects your streaks and spirits.",
         "+1 bond on every feed, pat and visit",
-        True,
+        3,
         2,
     ),
     PetSpeciesSeed(
@@ -47,7 +46,7 @@ PET_SPECIES: list[PetSpeciesSeed] = [
         "The Cozy Hunter",
         "A warm orange tabby who curls up beside you while you focus and pounces on every finished session.",
         "+1 treat per focus session",
-        True,
+        3,
         3,
     ),
     PetSpeciesSeed(
@@ -56,9 +55,8 @@ PET_SPECIES: list[PetSpeciesSeed] = [
         "The Cosmic Scholar",
         "A wise nocturnal companion that loves daily reflections and deep learning.",
         "+25% XP from learnings, double pet XP from learnings",
-        False,
-        4,
         5,
+        4,
     ),
     PetSpeciesSeed(
         "dragon",
@@ -66,8 +64,7 @@ PET_SPECIES: list[PetSpeciesSeed] = [
         "The Steadfast Flame",
         "A patient ember-scaled dragon kindled by steady discipline, whose flame grows brighter with every task, habit and focus session.",
         "+10% XP from tasks, habits and focus",
-        False,
-        5,
         10,
+        5,
     ),
 ]

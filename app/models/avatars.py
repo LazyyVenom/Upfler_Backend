@@ -1,5 +1,3 @@
-import enum
-
 from sqlalchemy import (
     Boolean,
     Column,
@@ -18,13 +16,6 @@ from sqlalchemy.orm import relationship
 from app.db.database import Base
 
 
-class AssetTier(enum.StrEnum):
-    FREE = "FREE"
-    PREMIUM = "PREMIUM"
-    STREAK = "STREAK"
-    LEVEL = "LEVEL"
-
-
 class AvatarAsset(Base):
     __tablename__ = "avatar_assets"
     __table_args__ = (UniqueConstraint("slot", "slug", name="uq_avatar_asset_slot_slug"),)
@@ -33,9 +24,6 @@ class AvatarAsset(Base):
     slot = Column(String(32), nullable=False, index=True)
     slug = Column(String(64), nullable=False, index=True)
     name = Column(String(100), nullable=False)
-
-    tier = Column(String(20), default=AssetTier.FREE.value, server_default="FREE", nullable=False)
-    required_value = Column(Integer, default=0, server_default="0", nullable=False)
 
     color_channel = Column(String(32), nullable=True)
 

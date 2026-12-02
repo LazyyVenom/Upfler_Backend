@@ -1,14 +1,12 @@
 from collections import defaultdict
-from dataclasses import dataclass
 
 from fastapi import HTTPException, status
 from sqlalchemy import func, tuple_
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from app.models.avatars import AssetTier, AvatarAsset, UserAvatar
-from app.models.habits.user_habits import UserHabit
-from app.models.users import AccountType, User
+from app.models.avatars import AvatarAsset, UserAvatar
+from app.models.users import User
 from app.schemas.avatars import (
     AvatarAssetResponse,
     AvatarManifestResponse,
@@ -16,62 +14,15 @@ from app.schemas.avatars import (
     UserAvatarResponse,
 )
 from app.services.visibility import active_user_clause
-from app.services.xp import get_xp_status
 
 
-@dataclass(frozen=True)
-class UnlockContext:
-    level: int
-    is_premium: bool
-    best_streak: int
-
-
-def get_user_level(db: Session, user: User) -> int:
-    return get_xp_status(db, user.xp_points or 0).get("level", 0)
-
-
-def is_user_premium(user: User) -> bool:
-    return user.account_type in (AccountType.ADMIN, AccountType.MOD)
-
-
-def get_best_streak(db: Session, user: User) -> int:
-    return (
-        db.query(func.max(UserHabit.longest_streak_count))
-        .filter(UserHabit.user_id == user.id)
-        .scalar()
-        or 0
-    )
-
-
-def build_unlock_context(db: Session, user: User) -> UnlockContext:
-    return UnlockContext(
-        level=get_user_level(db, user),
-        is_premium=is_user_premium(user),
-        best_streak=get_best_streak(db, user),
-    )
-
-
-def evaluate_asset_unlocked(asset: AvatarAsset, context: UnlockContext) -> bool:
-    tier = asset.tier
-    if tier == AssetTier.FREE.value:
-        return True
-    if tier == AssetTier.PREMIUM.value:
-        return context.is_premium
-    if tier == AssetTier.LEVEL.value:
-        return context.level >= asset.required_value
-    if tier == AssetTier.STREAK.value:
-        return context.best_streak >= asset.required_value
-    return False
-
-
-def get_avatar_manifest(db: Session, user: User) -> AvatarManifestResponse:
+def get_avatar_manifest(db: Session) -> AvatarManifestResponse:
     assets = (
         db.query(AvatarAsset)
         .filter(AvatarAsset.is_active.is_(True))
-        .order_by(AvatarAsset.required_value.asc(), AvatarAsset.name.asc())
+        .order_by(AvatarAsset.name.asc())
         .all()
     )
-    context = build_unlock_context(db, user)
     items_by_slot: dict[str, list[AvatarAssetResponse]] = defaultdict(list)
 
     for asset in assets:
@@ -80,10 +31,7 @@ def get_avatar_manifest(db: Session, user: User) -> AvatarManifestResponse:
                 slug=asset.slug,
                 slot=asset.slot,
                 name=asset.name,
-                tier=asset.tier,
-                required_value=asset.required_value,
                 color_channel=asset.color_channel,
-                is_unlocked=evaluate_asset_unlocked(asset, context),
             )
         )
 
@@ -102,7 +50,7 @@ def get_user_avatar(db: Session, user: User) -> UserAvatarResponse:
     )
 
 
-def _check_loadout(db: Session, user: User, loadout: dict[str, str | None]) -> None:
+def _check_loadout(db: Session, loadout: dict[str, str | None]) -> None:
     equipped = [(slot, value) for slot, value in loadout.items() if value is not None]
     if not equipped:
         return
@@ -129,17 +77,10 @@ def _check_loadout(db: Session, user: User, loadout: dict[str, str | None]) -> N
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail=f"Unknown item: {slot}/{value}",
         )
-    context = build_unlock_context(db, user)
-    for (slot, value), asset in known.items():
-        if not evaluate_asset_unlocked(asset, context):
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail=f"Locked item: {slot}/{value}",
-            )
 
 
 def save_user_avatar(db: Session, user: User, payload: AvatarSaveRequest) -> UserAvatarResponse:
-    _check_loadout(db, user, payload.loadout)
+    _check_loadout(db, payload.loadout)
     statement = insert(UserAvatar).values(
         user_id=user.id,
         loadout=payload.loadout,

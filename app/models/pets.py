@@ -25,8 +25,7 @@ class PetSpecies(Base):
     title = Column(String(100), nullable=True)
     description = Column(Text, nullable=True)
     perk = Column(Text, nullable=True)
-    starter_available = Column(Boolean, nullable=False, server_default="false", default=False)
-    unlock_level = Column(Integer, nullable=True)
+    adopt_cost = Column(Integer, nullable=False)
     sort_order = Column(Integer, nullable=False, server_default="0", default=0)
 
 

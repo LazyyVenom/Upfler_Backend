@@ -726,22 +726,13 @@ def _seed_pets(db: Session, user: User):
     db.commit()
     owned = {row.species_id for row in db.query(UserPet).filter(UserPet.user_id == user.id)}
     if len(owned) < 2:
-        target = next(
-            (
-                s
-                for s in pets.list_species(db, user)
-                if s.id not in owned and s.is_unlocked and not s.starter_available
-            ),
-            None,
-        )
-        try:
-            if target:
+        target = next((s for s in pets.list_species(db) if s.id not in owned), None)
+        if target:
+            try:
                 pets.adopt(db, user, AdoptRequest(species_id=target.id))
-            else:
-                pets.adopt(db, user, AdoptRequest(species_id="kitty", nickname="Byte"))
-            db.commit()
-        except HTTPException:
-            db.rollback()
+                db.commit()
+            except HTTPException:
+                db.rollback()
     primary = (
         db.query(UserPet).filter(UserPet.user_id == user.id, UserPet.is_primary.is_(True)).first()
     )

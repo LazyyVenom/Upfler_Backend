@@ -91,7 +91,6 @@ def test_tabby_species_listing(client, auth_headers, species):
         "A warm orange tabby who curls up beside you while you focus "
         "and pounces on every finished session."
     )
-    assert tabby["starter_available"] is True
 
 
 def test_adopt_without_treats_is_409(client, auth_headers, species, db):
@@ -102,54 +101,32 @@ def test_adopt_without_treats_is_409(client, auth_headers, species, db):
     assert len(me(client, auth_headers)["pets"]) == 1
 
 
-def set_xp(db, xp):
-    from app.models.users import User
-
-    user = db.query(User).order_by(User.created_at.desc()).first()
-    user.xp_points = xp
-    db.commit()
-
-
-def test_species_unlock_levels(client, auth_headers, species):
-    listed = {s["id"]: s for s in client.get("/pets/species", headers=auth_headers).json()}
-    assert {k: v["unlock_level"] for k, v in listed.items()} == {
-        "fox": None,
-        "kitty": None,
-        "shiba": None,
-        "tabby": None,
+def test_any_species_can_be_adopted_for_its_cost(client, auth_headers, species, db):
+    me(client, auth_headers)
+    give_treats(db, 15)
+    listed = client.get("/pets/species", headers=auth_headers).json()
+    assert set(listed[0]) == {"id", "name", "title", "description", "perk", "adopt_cost"}
+    assert {s["id"]: s["adopt_cost"] for s in listed} == {
+        "fox": 3,
+        "kitty": 3,
+        "shiba": 3,
+        "tabby": 3,
         "owl": 5,
         "dragon": 10,
     }
-    assert listed["owl"]["is_unlocked"] is False
-    assert listed["dragon"]["is_unlocked"] is False
-    assert listed["fox"]["is_unlocked"] is True
-
-
-def test_level_gated_species_is_403_below_level(client, auth_headers, species, db):
-    me(client, auth_headers)
-    set_xp(db, 200)
-    give_treats(db, 10)
-    response = client.post("/pets", json={"species_id": "owl"}, headers=auth_headers)
-    assert response.status_code == 403
-    assert response.json()["detail"] == "Reach level 5 to adopt"
+    assert client.post("/pets", json={"species_id": "owl"}, headers=auth_headers).status_code == 201
     assert me(client, auth_headers)["treats"] == 10
-
-
-def test_level_gated_species_adopted_with_treats_at_level(client, auth_headers, species, db):
-    me(client, auth_headers)
-    set_xp(db, 300)
-    give_treats(db, 10)
-    response = client.post("/pets", json={"species_id": "owl"}, headers=auth_headers)
-    assert response.status_code == 201
-    assert me(client, auth_headers)["treats"] == 7
-    unlocked = {
-        s["id"]: s["is_unlocked"] for s in client.get("/pets/species", headers=auth_headers).json()
-    }
-    assert unlocked["owl"] is True
-    assert unlocked["dragon"] is False
     dragon = client.post("/pets", json={"species_id": "dragon"}, headers=auth_headers)
-    assert dragon.status_code == 403
-    assert dragon.json()["detail"] == "Reach level 10 to adopt"
+    assert dragon.status_code == 201
+    assert me(client, auth_headers)["treats"] == 0
+
+
+def test_adopt_with_too_few_treats_for_species_is_409(client, auth_headers, species, db):
+    me(client, auth_headers)
+    give_treats(db, 9)
+    response = client.post("/pets", json={"species_id": "dragon"}, headers=auth_headers)
+    assert response.status_code == 409
+    assert me(client, auth_headers)["treats"] == 9
 
 
 def test_adopt_ignores_legacy_method_field(client, auth_headers, species, db):

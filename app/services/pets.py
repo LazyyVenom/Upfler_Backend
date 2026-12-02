@@ -18,7 +18,6 @@ from app.schemas.pets import (
     QuotePetResponse,
 )
 from app.schemas.quotes import QuoteResponse
-from app.services.avatars import get_user_level
 from app.services.pet_perks import bond_bonus
 from app.services.quotes import get_daily_quote
 from app.services.reward_effects import apply_pet_xp, primary_pet
@@ -29,7 +28,6 @@ STARTER_SPECIES_ID = "fox"
 STARTER_NICKNAME = "Kitsune"
 STARTER_VITALITY = 70
 STARTER_BOND = 10
-ADOPT_COST = 3
 FEED_COST = 1
 FEED_XP = 50
 FEED_VITALITY = 35
@@ -97,15 +95,8 @@ def pet_response(pet: UserPet) -> PetResponse:
     return response
 
 
-def _is_species_unlocked(species: PetSpecies, level: int) -> bool:
-    if species.starter_available:
-        return True
-    return species.unlock_level is not None and level >= species.unlock_level
-
-
-def list_species(db: Session, user: User) -> list[PetSpeciesResponse]:
+def list_species(db: Session) -> list[PetSpeciesResponse]:
     rows = db.query(PetSpecies).order_by(PetSpecies.sort_order, PetSpecies.id).all()
-    level = get_user_level(db, user)
     return [
         PetSpeciesResponse(
             id=row.id,
@@ -113,9 +104,7 @@ def list_species(db: Session, user: User) -> list[PetSpeciesResponse]:
             title=row.title,
             description=row.description,
             perk=row.perk,
-            starter_available=row.starter_available,
-            unlock_level=row.unlock_level,
-            is_unlocked=_is_species_unlocked(row, level),
+            adopt_cost=row.adopt_cost,
         )
         for row in rows
     ]
@@ -171,13 +160,7 @@ def adopt(db: Session, user: User, payload: AdoptRequest) -> PetResponse:
         .first()
     ):
         raise HTTPException(status.HTTP_409_CONFLICT, "Pet already adopted")
-    if not _is_species_unlocked(species, get_user_level(db, user)):
-        if species.unlock_level is None:
-            raise HTTPException(status.HTTP_403_FORBIDDEN, "Species not available")
-        raise HTTPException(
-            status.HTTP_403_FORBIDDEN, f"Reach level {species.unlock_level} to adopt"
-        )
-    spend_treats(db, user.id, ADOPT_COST)
+    spend_treats(db, user.id, species.adopt_cost)
     pet = UserPet(
         user_id=user.id,
         species_id=species.id,
