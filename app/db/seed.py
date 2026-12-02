@@ -82,8 +82,6 @@ def seed_avatar_assets_table(db: Session) -> int:
                 slot=item.slot,
                 slug=item.slug,
                 name=item.name,
-                tier=item.tier,
-                required_value=item.required_value,
                 color_channel=item.color_channel,
                 is_active=True,
             )
@@ -108,8 +106,7 @@ def seed_pet_species(db: Session) -> int:
                 title=species.title,
                 description=species.description,
                 perk=species.perk,
-                starter_available=species.starter_available,
-                unlock_level=species.unlock_level,
+                adopt_cost=species.adopt_cost,
                 sort_order=species.sort_order,
             )
         )

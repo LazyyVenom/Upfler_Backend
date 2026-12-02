@@ -140,6 +140,5 @@ def test_upgrade_tolerates_legacy_schema_drift(scratch_url):
             column["name"]: column["default"] for column in inspector.get_columns("avatar_assets")
         }
         assert defaults["is_active"] == "true"
-        assert defaults["required_value"] == "0"
     finally:
         engine.dispose()

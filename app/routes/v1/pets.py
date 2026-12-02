@@ -20,9 +20,13 @@ from app.services import pets as service
 router = APIRouter(prefix="/pets", tags=["Pets"])
 
 
-@router.get("/species", response_model=list[PetSpeciesResponse])
-def list_species(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
-    return service.list_species(db, user)
+@router.get(
+    "/species",
+    response_model=list[PetSpeciesResponse],
+    dependencies=[Depends(get_current_user)],
+)
+def list_species(db: Session = Depends(get_db)):
+    return service.list_species(db)
 
 
 @router.get("/me", response_model=PetsMeResponse)

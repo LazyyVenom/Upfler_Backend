@@ -89,10 +89,7 @@ class AvatarAssetResponse(BaseModel):
     slug: str
     slot: str
     name: str
-    tier: str
-    required_value: int = 0
     color_channel: str | None = None
-    is_unlocked: bool = True
 
 
 class AvatarManifestResponse(BaseModel):

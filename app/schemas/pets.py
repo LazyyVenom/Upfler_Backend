@@ -15,9 +15,7 @@ class PetSpeciesResponse(BaseModel):
     title: str | None
     description: str | None
     perk: str | None
-    starter_available: bool
-    unlock_level: int | None
-    is_unlocked: bool
+    adopt_cost: int
 
 
 class PetResponse(BaseModel):

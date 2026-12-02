@@ -20,8 +20,12 @@ def test_avatar_manifest_authenticated(client, auth_headers):
     assert "skinTone" in slots
 
     trainer_hair = next((item for item in slots["hairStyle"] if item["slug"] == "trainer"), None)
-    assert trainer_hair is not None
-    assert trainer_hair["is_unlocked"] is True
+    assert trainer_hair == {
+        "slug": "trainer",
+        "slot": "hairStyle",
+        "name": "Classic Trainer",
+        "color_channel": None,
+    }
 
 
 def test_user_avatar_lifecycle(client, auth_headers):
@@ -67,16 +71,22 @@ def test_user_avatar_lifecycle(client, auth_headers):
     assert res_profile.json()["avatar_url"] == payload["svg_data"]
 
 
-def test_saving_locked_item_is_rejected(client, auth_headers, db):
+def test_formerly_gated_items_are_open(client, auth_headers, db):
     from app.db.seed import seed_avatar_assets_table
 
     seed_avatar_assets_table(db)
+    loadout = {
+        "headwear": "headphones",
+        "headwearColor": "gold",
+        "glasses": "vrVisor",
+        "aura": "sparkles",
+    }
     response = client.put(
         "/avatars/me",
-        json={"loadout": {"headwear": "headphones"}, "svg_data": "data:image/svg+xml,<svg/>"},
+        json={"loadout": loadout, "svg_data": "data:image/svg+xml,<svg/>"},
         headers=auth_headers,
     )
-    assert response.status_code == 403
+    assert response.status_code == 200
 
 
 SAFE_SVG = (
@@ -149,10 +159,6 @@ def test_malformed_or_unknown_loadout_is_rejected(client, auth_headers, loadout)
     assert save(client, auth_headers, loadout=loadout).status_code == 422
 
 
-def test_locked_color_is_rejected(client, auth_headers):
-    assert save(client, auth_headers, loadout={"headwearColor": "gold"}).status_code == 403
-
-
 def test_inactive_asset_is_rejected(client, auth_headers, db):
     from app.models.avatars import AvatarAsset
 
@@ -193,41 +199,6 @@ def test_suspended_users_avatar_is_not_served(client, auth_headers, db):
     user.account_status = AccountStatus.SUSPENDED
     db.commit()
     assert client.get(f"/avatars/{username}.svg").status_code == 404
-
-
-def test_best_streak_uses_longest_streak(client, auth_headers, habit, db):
-    from app.models.habits.user_habits import UserHabit
-    from app.models.users import User
-    from app.services.avatars import get_best_streak
-
-    db.query(UserHabit).filter(UserHabit.template_id == habit).update(
-        {"current_streak_count": 0, "longest_streak_count": 9}
-    )
-    db.commit()
-    user_id = db.query(UserHabit.user_id).filter(UserHabit.template_id == habit).scalar()
-    assert get_best_streak(db, db.get(User, user_id)) == 9
-
-
-def test_only_keep_list_assets_are_gated(client, auth_headers, db):
-    from app.db.seed import seed_avatar_assets_table
-
-    seed_avatar_assets_table(db)
-    slots = client.get("/avatars/manifest", headers=auth_headers).json()["items_by_slot"]
-    gated = {
-        (item["slot"], item["slug"]): (item["tier"], item["required_value"])
-        for items in slots.values()
-        for item in items
-        if item["tier"] != "FREE"
-    }
-    assert gated == {
-        ("headwear", "headphones"): ("LEVEL", 5),
-        ("glasses", "vrVisor"): ("LEVEL", 8),
-        ("headwear", "bandana"): ("STREAK", 7),
-        ("aura", "sparkles"): ("STREAK", 14),
-        ("headwearColor", "gold"): ("PREMIUM", 0),
-    }
-    free = [item for items in slots.values() for item in items if item["tier"] == "FREE"]
-    assert all(item["required_value"] == 0 and item["is_unlocked"] for item in free)
 
 
 def test_previously_gated_items_can_be_saved(client, auth_headers, db):
