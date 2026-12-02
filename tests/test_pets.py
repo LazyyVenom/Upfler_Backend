@@ -316,3 +316,33 @@ def test_repo_text_has_no_third_party_names():
         and any(term in path.read_text().lower() for term in ("shenron", "dragon ball"))
     ]
     assert offenders == []
+
+
+def test_owned_species_is_unlocked_below_level(client, auth_headers, species, db):
+    from app.models.pets import UserPet
+    from app.models.users import User
+
+    me(client, auth_headers)
+    user = db.query(User).order_by(User.created_at.desc()).first()
+    db.add(UserPet(user_id=user.id, species_id="owl", nickname="Hoot", vitality=70))
+    db.commit()
+    unlocked = {
+        s["id"]: s["is_unlocked"] for s in client.get("/pets/species", headers=auth_headers).json()
+    }
+    assert unlocked["owl"] is True
+    assert unlocked["dragon"] is False
+
+
+def test_concurrent_first_visits_create_one_starter_pet(client, auth_headers, species, db):
+    from concurrent.futures import ThreadPoolExecutor
+
+    from app.models.pets import UserPet
+    from app.models.users import User
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        codes = list(
+            pool.map(lambda _: client.get("/pets/me", headers=auth_headers).status_code, range(4))
+        )
+    assert codes == [200] * 4
+    user = db.query(User).order_by(User.created_at.desc()).first()
+    assert db.query(UserPet).filter(UserPet.user_id == user.id).count() == 1

@@ -129,8 +129,11 @@ def _check_loadout(db: Session, user: User, loadout: dict[str, str | None]) -> N
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail=f"Unknown item: {slot}/{value}",
         )
+    stored = db.query(UserAvatar.loadout).filter(UserAvatar.user_id == user.id).scalar() or {}
     context = build_unlock_context(db, user)
     for (slot, value), asset in known.items():
+        if stored.get(slot) == value:
+            continue
         if not evaluate_asset_unlocked(asset, context):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,

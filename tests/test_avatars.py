@@ -237,9 +237,45 @@ def test_previously_gated_items_can_be_saved(client, auth_headers, db):
     response = client.put(
         "/avatars/me",
         json={
-            "loadout": {"skinTone": "deepBronze", "glassesColor": "neon", "eyes": "wink"},
+            "loadout": {"skinTone": "deepBronze", "glassesColor": "neon", "hairStyle": "spiky"},
             "svg_data": "data:image/svg+xml,<svg/>",
         },
         headers=auth_headers,
     )
     assert response.status_code == 200
+
+
+def test_equipped_locked_item_is_grandfathered(client, auth_headers, db):
+    from app.models.avatars import UserAvatar
+    from app.models.users import User
+
+    user = db.query(User).order_by(User.created_at.desc()).first()
+    db.add(UserAvatar(user_id=user.id, loadout={"headwear": "headphones"}, svg_data="<svg/>"))
+    db.commit()
+    kept = client.put(
+        "/avatars/me",
+        json={
+            "loadout": {"headwear": "headphones", "hairStyle": "spiky"},
+            "svg_data": "data:image/svg+xml,<svg/>",
+        },
+        headers=auth_headers,
+    )
+    assert kept.status_code == 200
+    swapped = client.put(
+        "/avatars/me",
+        json={
+            "loadout": {"headwear": "bandana", "hairStyle": "spiky"},
+            "svg_data": "data:image/svg+xml,<svg/>",
+        },
+        headers=auth_headers,
+    )
+    assert swapped.status_code == 403
+    newly = client.put(
+        "/avatars/me",
+        json={
+            "loadout": {"headwear": "headphones", "glasses": "vrVisor"},
+            "svg_data": "data:image/svg+xml,<svg/>",
+        },
+        headers=auth_headers,
+    )
+    assert newly.status_code == 403
