@@ -4,9 +4,8 @@ from sqlalchemy import text
 
 @pytest.fixture()
 def species(db):
-    from app.db.seed import seed_collectible_cards, seed_pet_species
+    from app.db.seed import seed_pet_species
 
-    seed_collectible_cards(db)
     seed_pet_species(db)
 
 
@@ -67,23 +66,17 @@ def test_feed_at_full_vitality_is_409(client, auth_headers, species, db):
 def test_adopt_with_treats_and_duplicate_is_409(client, auth_headers, species, db):
     me(client, auth_headers)
     give_treats(db, 10)
-    adopted = client.post(
-        "/pets", json={"species_id": "kitty", "method": "TREATS"}, headers=auth_headers
-    )
+    adopted = client.post("/pets", json={"species_id": "kitty"}, headers=auth_headers)
     assert adopted.status_code == 201
     assert me(client, auth_headers)["treats"] == 7
-    dup = client.post(
-        "/pets", json={"species_id": "kitty", "method": "TREATS"}, headers=auth_headers
-    )
+    dup = client.post("/pets", json={"species_id": "kitty"}, headers=auth_headers)
     assert dup.status_code == 409
 
 
 def test_adopt_tabby_for_three_treats(client, auth_headers, species, db):
     me(client, auth_headers)
     give_treats(db, 3)
-    adopted = client.post(
-        "/pets", json={"species_id": "tabby", "method": "TREATS"}, headers=auth_headers
-    )
+    adopted = client.post("/pets", json={"species_id": "tabby"}, headers=auth_headers)
     assert adopted.status_code == 201
     assert me(client, auth_headers)["treats"] == 0
 
@@ -104,49 +97,69 @@ def test_tabby_species_listing(client, auth_headers, species):
 def test_adopt_without_treats_is_409(client, auth_headers, species, db):
     me(client, auth_headers)
     give_treats(db, 2)
-    response = client.post(
-        "/pets", json={"species_id": "kitty", "method": "TREATS"}, headers=auth_headers
-    )
+    response = client.post("/pets", json={"species_id": "kitty"}, headers=auth_headers)
     assert response.status_code == 409
     assert len(me(client, auth_headers)["pets"]) == 1
 
 
-def test_card_adoption_requires_unlock(client, auth_headers, species, db):
-    me(client, auth_headers)
-    response = client.post(
-        "/pets", json={"species_id": "dragon", "method": "CARDS"}, headers=auth_headers
-    )
-    assert response.status_code == 403
+def set_xp(db, xp):
+    from app.models.users import User
+
+    user = db.query(User).order_by(User.created_at.desc()).first()
+    user.xp_points = xp
+    db.commit()
 
 
-def test_card_gated_species_cannot_be_bought_with_treats(client, auth_headers, species, db):
+def test_species_unlock_levels(client, auth_headers, species):
+    listed = {s["id"]: s for s in client.get("/pets/species", headers=auth_headers).json()}
+    assert {k: v["unlock_level"] for k, v in listed.items()} == {
+        "fox": None,
+        "kitty": None,
+        "shiba": None,
+        "tabby": None,
+        "owl": 5,
+        "dragon": 10,
+    }
+    assert listed["owl"]["is_unlocked"] is False
+    assert listed["dragon"]["is_unlocked"] is False
+    assert listed["fox"]["is_unlocked"] is True
+
+
+def test_level_gated_species_is_403_below_level(client, auth_headers, species, db):
     me(client, auth_headers)
+    set_xp(db, 200)
     give_treats(db, 10)
-    response = client.post(
-        "/pets", json={"species_id": "owl", "method": "TREATS"}, headers=auth_headers
-    )
+    response = client.post("/pets", json={"species_id": "owl"}, headers=auth_headers)
     assert response.status_code == 403
+    assert response.json()["detail"] == "Reach level 5 to adopt"
     assert me(client, auth_headers)["treats"] == 10
 
 
-def test_card_adoption_with_unlock(client, auth_headers, species, db):
-    from app.models.treasure import UserCard
-    from app.models.users import User
-
+def test_level_gated_species_adopted_with_treats_at_level(client, auth_headers, species, db):
     me(client, auth_headers)
-    user = db.query(User).order_by(User.created_at.desc()).first()
-    db.add(UserCard(user_id=user.id, card_id="pet_owl", count=4))
-    db.commit()
-    response = client.post(
-        "/pets", json={"species_id": "owl", "method": "CARDS"}, headers=auth_headers
-    )
+    set_xp(db, 300)
+    give_treats(db, 10)
+    response = client.post("/pets", json={"species_id": "owl"}, headers=auth_headers)
     assert response.status_code == 201
+    assert me(client, auth_headers)["treats"] == 7
     unlocked = {
         s["id"]: s["is_unlocked"] for s in client.get("/pets/species", headers=auth_headers).json()
     }
     assert unlocked["owl"] is True
     assert unlocked["dragon"] is False
-    assert unlocked["fox"] is True
+    dragon = client.post("/pets", json={"species_id": "dragon"}, headers=auth_headers)
+    assert dragon.status_code == 403
+    assert dragon.json()["detail"] == "Reach level 10 to adopt"
+
+
+def test_adopt_ignores_legacy_method_field(client, auth_headers, species, db):
+    me(client, auth_headers)
+    give_treats(db, 3)
+    response = client.post(
+        "/pets", json={"species_id": "kitty", "method": "CARDS"}, headers=auth_headers
+    )
+    assert response.status_code == 201
+    assert me(client, auth_headers)["treats"] == 0
 
 
 def test_task_completion_feeds_primary_pet(client, auth_headers, species):
@@ -174,9 +187,7 @@ def test_interact_cooldown(client, auth_headers, species):
 def test_set_primary_keeps_single_primary(client, auth_headers, species, db):
     me(client, auth_headers)
     give_treats(db, 3)
-    new_id = client.post(
-        "/pets", json={"species_id": "kitty", "method": "TREATS"}, headers=auth_headers
-    ).json()["id"]
+    new_id = client.post("/pets", json={"species_id": "kitty"}, headers=auth_headers).json()["id"]
     client.post(f"/pets/{new_id}/primary", headers=auth_headers)
     pets = me(client, auth_headers)["pets"]
     assert [p["id"] for p in pets if p["is_primary"]] == [new_id]
@@ -220,9 +231,9 @@ def test_other_users_pet_is_404(client, auth_headers, species):
 def test_set_primary_back_and_forth(client, auth_headers, species, db):
     first_id = me(client, auth_headers)["pets"][0]["id"]
     give_treats(db, 3)
-    second_id = client.post(
-        "/pets", json={"species_id": "kitty", "method": "TREATS"}, headers=auth_headers
-    ).json()["id"]
+    second_id = client.post("/pets", json={"species_id": "kitty"}, headers=auth_headers).json()[
+        "id"
+    ]
     for target in (second_id, first_id, second_id):
         assert client.post(f"/pets/{target}/primary", headers=auth_headers).status_code == 200
         pets = me(client, auth_headers)["pets"]
@@ -263,7 +274,7 @@ def test_blank_nickname_rejected_on_rename_and_adopt(client, auth_headers, speci
     give_treats(db, 10)
     adopted = client.post(
         "/pets",
-        json={"species_id": "kitty", "method": "TREATS", "nickname": nickname},
+        json={"species_id": "kitty", "nickname": nickname},
         headers=auth_headers,
     )
     assert adopted.status_code == 422

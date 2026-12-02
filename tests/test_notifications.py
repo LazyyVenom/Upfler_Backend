@@ -67,9 +67,6 @@ def test_mark_read_read_all_delete(client):
 
 
 def test_level_up_notifies(client, auth_headers, db):
-    from app.db.seed import seed_levels_table
-
-    seed_levels_table(db)
     for index in range(4):
         task = client.post("/tasks", json={"title": f"lv{index}"}, headers=auth_headers).json()
         client.patch(f"/tasks/{task['id']}", json={"completed": True}, headers=auth_headers)

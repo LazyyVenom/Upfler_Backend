@@ -7,7 +7,6 @@ class RewardSummary(BaseModel):
     xp: int
     treats: int
     pet_xp: int
-    chest_tier: str | None = None
     leveled_up: bool = False
     new_level: int | None = None
 
@@ -20,7 +19,6 @@ class RewardEventResponse(BaseModel):
     xp: int
     treats: int
     pet_xp: int
-    chest_tier: str | None = None
     created_at: datetime
 
 

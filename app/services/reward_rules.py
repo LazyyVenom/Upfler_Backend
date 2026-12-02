@@ -8,7 +8,6 @@ class RewardBundle:
     xp: int = 0
     treats: int = 0
     pet_xp: int = 0
-    chest_tier: str | None = None
 
 
 REWARD_RULES: dict[RewardSource, RewardBundle] = {
@@ -27,9 +26,4 @@ DAILY_XP_CAPS: dict[RewardSource, int] = {
 }
 
 
-def level_up_chest_tier(level: int) -> str:
-    if level >= 20:
-        return "GOLD"
-    if level >= 10:
-        return "IRON"
-    return "WOODEN"
+LEVEL_UP_BUNDLE = RewardBundle(treats=5)

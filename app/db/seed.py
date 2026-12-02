@@ -1,4 +1,3 @@
-from sqlalchemy import tuple_
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -11,11 +10,9 @@ from app.models.levels import Level
 from app.models.pets import PetSpecies
 from app.models.quotes import Quote
 from app.models.trackers import TrackerUnit
-from app.models.treasure import CollectibleCard
 from app.models.units import Unit
 from seed_data.avatar_assets import seed_avatar_assets
 from seed_data.categories import seed_categories
-from seed_data.collectible_cards import PET_CARDS, USER_SKIN_CARDS
 from seed_data.habit_units import HABIT_UNITS
 from seed_data.levels import seed_levels
 from seed_data.pet_species import PET_SPECIES
@@ -97,34 +94,6 @@ def seed_avatar_assets_table(db: Session) -> int:
     return added
 
 
-def seed_collectible_cards(db: Session) -> int:
-    existing = {row.id for row in db.query(CollectibleCard.id).all()}
-    added = 0
-
-    for card in [*PET_CARDS, *USER_SKIN_CARDS]:
-        if card.id in existing:
-            continue
-        db.add(
-            CollectibleCard(
-                id=card.id,
-                name=card.name,
-                category=card.category,
-                slot=card.slot,
-                target_value=card.target_value,
-            )
-        )
-        added += 1
-
-    db.flush()
-    db.query(AvatarAsset).filter(
-        tuple_(AvatarAsset.slot, AvatarAsset.slug).in_(
-            [(card.slot, card.target_value) for card in USER_SKIN_CARDS]
-        )
-    ).update({"tier": "CARD", "required_value": 4}, synchronize_session=False)
-    db.commit()
-    return added
-
-
 def seed_pet_species(db: Session) -> int:
     existing = {row.id for row in db.query(PetSpecies.id).all()}
     added = 0
@@ -140,7 +109,7 @@ def seed_pet_species(db: Session) -> int:
                 description=species.description,
                 perk=species.perk,
                 starter_available=species.starter_available,
-                unlock_card_id=species.unlock_card_id,
+                unlock_level=species.unlock_level,
                 sort_order=species.sort_order,
             )
         )
@@ -216,7 +185,6 @@ def run() -> None:
         levels_added = seed_levels_table(db)
         categories_added = seed_categories_table(db, icon)
         avatar_assets_added = seed_avatar_assets_table(db)
-        seed_collectible_cards(db)
         seed_pet_species(db)
         seed_quotes(db)
         seed_tracker_units(db)

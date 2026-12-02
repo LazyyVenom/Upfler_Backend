@@ -26,7 +26,6 @@ from app.models.posts import AttachmentType, Post, PostReaction, ReactionType
 from app.models.social_profiles import SocialProfile
 from app.models.tasks import Task
 from app.models.trackers import ProgressTracker
-from app.models.treasure import ChestOpening, ChestTier, CollectibleCard, UserChest
 from app.models.units import Unit
 from app.models.user_interests import UserInterest
 from app.models.users import AccountStatus, User
@@ -38,7 +37,7 @@ from app.schemas.pets import AdoptRequest
 from app.schemas.social.posts import PostAttachmentCreate, PostCreate
 from app.schemas.tasks import TaskCreationRequest, TaskUpdateRequest
 from app.schemas.trackers import TrackerCreate, UnitCreate
-from app.services import bookmarks, pets, social, trackers, treasure
+from app.services import bookmarks, pets, social, trackers
 from app.services.account import replace_social_profiles
 from app.services.categories import add_user_interest
 from app.services.focus import create_session
@@ -722,63 +721,24 @@ def _seed_interests_and_profiles(db: Session, user: User, interests, profiles):
         )
 
 
-def _seed_treasure(db: Session, user: User):
-    treasure.get_progress(db, user)
-    db.commit()
-    if db.query(ChestOpening).filter(ChestOpening.user_id == user.id).first():
-        return
-    rng = random.Random(2024)
-    pet_cards = {
-        row.id for row in db.query(CollectibleCard).filter(CollectibleCard.category == "PET")
-    }
-    skin_cards = {
-        row.id for row in db.query(CollectibleCard).filter(CollectibleCard.category == "SKIN")
-    }
-    for attempt in range(40):
-        owned = set(treasure.get_progress(db, user).unlocked_card_ids)
-        if attempt >= 3 and owned & pet_cards and owned & skin_cards:
-            break
-        tier = next(
-            (
-                t
-                for t in (ChestTier.GOLD, ChestTier.IRON, ChestTier.WOODEN)
-                if db.query(UserChest)
-                .filter(
-                    UserChest.user_id == user.id, UserChest.tier == t.value, UserChest.count > 0
-                )
-                .first()
-            ),
-            None,
-        )
-        if tier is None:
-            treasure.grant_chest(db, user.id, ChestTier.WOODEN.value, 1)
-            tier = ChestTier.WOODEN
-        treasure.open_chest(db, user, tier, rng)
-        db.commit()
-
-
 def _seed_pets(db: Session, user: User):
     pets.ensure_starter_pet(db, user)
     db.commit()
     owned = {row.species_id for row in db.query(UserPet).filter(UserPet.user_id == user.id)}
     if len(owned) < 2:
-        progress = treasure.get_progress(db, user)
-        unlocked = set(progress.unlocked_card_ids)
         target = next(
             (
                 s
                 for s in pets.list_species(db, user)
-                if s.id not in owned and s.unlock_card_id in unlocked
+                if s.id not in owned and s.is_unlocked and not s.starter_available
             ),
             None,
         )
         try:
             if target:
-                pets.adopt(db, user, AdoptRequest(species_id=target.id, method="CARDS"))
+                pets.adopt(db, user, AdoptRequest(species_id=target.id))
             else:
-                pets.adopt(
-                    db, user, AdoptRequest(species_id="kitty", nickname="Byte", method="TREATS")
-                )
+                pets.adopt(db, user, AdoptRequest(species_id="kitty", nickname="Byte"))
             db.commit()
         except HTTPException:
             db.rollback()
@@ -1026,7 +986,6 @@ def run_demo(db: Session) -> dict:
     if demo_posts or other_posts:
         _seed_reactions_and_bookmarks(db, demo, others, demo_posts, other_posts)
 
-    _seed_treasure(db, demo)
     _seed_pets(db, demo)
     for user in others[:3]:
         _seed_pets(db, user)

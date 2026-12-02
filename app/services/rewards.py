@@ -15,9 +15,9 @@ from app.services.pet_perks import apply_perk
 from app.services.reward_effects import apply_side_effects, revoke_pet_reward
 from app.services.reward_rules import (
     DAILY_XP_CAPS,
+    LEVEL_UP_BUNDLE,
     REWARD_RULES,
     RewardBundle,
-    level_up_chest_tier,
 )
 from app.utils.dates import utc_today
 
@@ -107,7 +107,6 @@ def award(
             xp=bundle.xp,
             treats=bundle.treats,
             pet_xp=bundle.pet_xp,
-            chest_tier=bundle.chest_tier,
         )
         .on_conflict_do_nothing(constraint="reward_event_source_uc")
         .returning(RewardEvent.id)
@@ -126,19 +125,12 @@ def award(
     leveled_up = after > before
     if leveled_up:
         for level in range(before + 1, after + 1):
-            award(
-                db,
-                user,
-                RewardSource.LEVEL_UP,
-                str(level),
-                RewardBundle(chest_tier=level_up_chest_tier(level)),
-            )
+            award(db, user, RewardSource.LEVEL_UP, str(level), LEVEL_UP_BUNDLE)
 
     return RewardSummary(
         xp=bundle.xp,
         treats=bundle.treats,
         pet_xp=bundle.pet_xp,
-        chest_tier=bundle.chest_tier,
         leveled_up=leveled_up,
         new_level=after if leveled_up else None,
     )

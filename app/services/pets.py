@@ -7,7 +7,6 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.models.pets import PetDailyVisit, PetSpecies, UserPet
-from app.models.rewards import RewardSource
 from app.models.users import User
 from app.schemas.pets import (
     AdoptRequest,
@@ -19,13 +18,11 @@ from app.schemas.pets import (
     QuotePetResponse,
 )
 from app.schemas.quotes import QuoteResponse
-from app.services.avatars import get_unlocked_card_ids
+from app.services.avatars import get_user_level
 from app.services.pet_perks import bond_bonus
 from app.services.quotes import get_daily_quote
 from app.services.reward_effects import apply_pet_xp, primary_pet
-from app.services.reward_rules import RewardBundle
-from app.services.rewards import award, get_wallet, spend_treats
-from app.services.treasure import has_card_unlock
+from app.services.rewards import get_wallet, lock_user, spend_treats
 from app.utils.dates import utc_today
 
 STARTER_SPECIES_ID = "fox"
@@ -70,7 +67,8 @@ def _get_pet(db: Session, user_id, pet_id, lock: bool = True) -> UserPet:
 def ensure_starter_pet(db: Session, user: User) -> None:
     if db.query(UserPet.id).filter(UserPet.user_id == user.id).first():
         return
-    if award(db, user, RewardSource.STARTER_PACK, "pet_v1", RewardBundle()) is None:
+    lock_user(db, user)
+    if db.query(UserPet.id).filter(UserPet.user_id == user.id).first():
         return
     db.add(
         UserPet(
@@ -99,9 +97,15 @@ def pet_response(pet: UserPet) -> PetResponse:
     return response
 
 
+def _is_species_unlocked(species: PetSpecies, level: int) -> bool:
+    if species.starter_available:
+        return True
+    return species.unlock_level is not None and level >= species.unlock_level
+
+
 def list_species(db: Session, user: User) -> list[PetSpeciesResponse]:
     rows = db.query(PetSpecies).order_by(PetSpecies.sort_order, PetSpecies.id).all()
-    unlocked_cards = get_unlocked_card_ids(db, user)
+    level = get_user_level(db, user)
     return [
         PetSpeciesResponse(
             id=row.id,
@@ -110,9 +114,8 @@ def list_species(db: Session, user: User) -> list[PetSpeciesResponse]:
             description=row.description,
             perk=row.perk,
             starter_available=row.starter_available,
-            unlock_card_id=row.unlock_card_id,
-            is_unlocked=row.starter_available
-            or (bool(row.unlock_card_id) and row.unlock_card_id in unlocked_cards),
+            unlock_level=row.unlock_level,
+            is_unlocked=_is_species_unlocked(row, level),
         )
         for row in rows
     ]
@@ -168,13 +171,13 @@ def adopt(db: Session, user: User, payload: AdoptRequest) -> PetResponse:
         .first()
     ):
         raise HTTPException(status.HTTP_409_CONFLICT, "Pet already adopted")
-    if payload.method == "CARDS":
-        if not species.unlock_card_id or not has_card_unlock(db, user.id, species.unlock_card_id):
-            raise HTTPException(status.HTTP_403_FORBIDDEN, "Card not unlocked")
-    else:
-        if not species.starter_available:
-            raise HTTPException(status.HTTP_403_FORBIDDEN, "Species requires cards")
-        spend_treats(db, user.id, ADOPT_COST)
+    if not _is_species_unlocked(species, get_user_level(db, user)):
+        if species.unlock_level is None:
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "Species not available")
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN, f"Reach level {species.unlock_level} to adopt"
+        )
+    spend_treats(db, user.id, ADOPT_COST)
     pet = UserPet(
         user_id=user.id,
         species_id=species.id,

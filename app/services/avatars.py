@@ -8,7 +8,6 @@ from sqlalchemy.orm import Session
 
 from app.models.avatars import AssetTier, AvatarAsset, UserAvatar
 from app.models.habits.user_habits import UserHabit
-from app.models.treasure import CollectibleCard, UserCard
 from app.models.users import AccountType, User
 from app.schemas.avatars import (
     AvatarAssetResponse,
@@ -25,7 +24,6 @@ class UnlockContext:
     level: int
     is_premium: bool
     best_streak: int
-    card_ids: frozenset[str]
 
 
 def get_user_level(db: Session, user: User) -> int:
@@ -45,22 +43,11 @@ def get_best_streak(db: Session, user: User) -> int:
     )
 
 
-def get_unlocked_card_ids(db: Session, user: User) -> frozenset[str]:
-    rows = (
-        db.query(UserCard.card_id)
-        .join(CollectibleCard, CollectibleCard.id == UserCard.card_id)
-        .filter(UserCard.user_id == user.id, UserCard.count >= CollectibleCard.required_count)
-        .all()
-    )
-    return frozenset(row.card_id for row in rows)
-
-
 def build_unlock_context(db: Session, user: User) -> UnlockContext:
     return UnlockContext(
         level=get_user_level(db, user),
         is_premium=is_user_premium(user),
         best_streak=get_best_streak(db, user),
-        card_ids=get_unlocked_card_ids(db, user),
     )
 
 
@@ -74,8 +61,6 @@ def evaluate_asset_unlocked(asset: AvatarAsset, context: UnlockContext) -> bool:
         return context.level >= asset.required_value
     if tier == AssetTier.STREAK.value:
         return context.best_streak >= asset.required_value
-    if tier == AssetTier.CARD.value:
-        return f"{asset.slot}:{asset.slug}" in context.card_ids
     return False
 
 

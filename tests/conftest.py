@@ -30,10 +30,11 @@ def app():
     Base.metadata.create_all(engine)
 
     from app.db.database import SessionLocal
-    from app.db.seed import seed_avatar_assets_table
+    from app.db.seed import seed_avatar_assets_table, seed_levels_table
 
     with SessionLocal() as session:
         seed_avatar_assets_table(session)
+        seed_levels_table(session)
 
     import main
 
