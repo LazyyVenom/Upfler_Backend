@@ -284,33 +284,33 @@ def test_exchange_rejects_out_of_bounds_body(client, code):
 
 
 def test_exchange_rejects_expired_code(browser, client, google):
-    from jose import jwt
+    import jwt
 
     from app.core.security import GOOGLE_MOBILE_CODE_TYPE, create_token
 
-    claims = jwt.get_unverified_claims(mobile_code(browser, google))
+    claims = jwt.decode(options={"verify_signature": False}, jwt=mobile_code(browser, google))
     expired = create_token(
         {"id": claims["id"], "ver": claims["ver"]}, timedelta(seconds=-1), GOOGLE_MOBILE_CODE_TYPE
     )
-    assert jwt.get_unverified_claims(expired)["type"] == GOOGLE_MOBILE_CODE_TYPE
+    assert jwt.decode(options={"verify_signature": False}, jwt=expired)["type"] == GOOGLE_MOBILE_CODE_TYPE
     response = exchange(client, expired)
     assert response.status_code == 401
     assert response.json()["detail"] == INVALID_CODE
 
 
 def test_code_expires_after_120_seconds(browser, google):
-    from jose import jwt
+    import jwt
 
-    claims = jwt.get_unverified_claims(mobile_code(browser, google))
+    claims = jwt.decode(options={"verify_signature": False}, jwt=mobile_code(browser, google))
     assert claims["exp"] - claims["iat"] == 120
     assert claims["type"] == "google_mobile_code"
     assert set(claims) == {"id", "ver", "type", "exp", "iat"}
 
 
 def test_exchange_rejects_code_signed_with_other_key(browser, client, google):
-    from jose import jwt
+    import jwt
 
-    claims = jwt.get_unverified_claims(mobile_code(browser, google))
+    claims = jwt.decode(options={"verify_signature": False}, jwt=mobile_code(browser, google))
     forged = jwt.encode(claims, "not-the-secret", algorithm="HS256")
     response = exchange(client, forged)
     assert response.status_code == 401

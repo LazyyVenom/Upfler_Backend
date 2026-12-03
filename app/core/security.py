@@ -1,7 +1,7 @@
 from datetime import UTC, datetime, timedelta
 
 import bcrypt
-from jose import JWTError, jwt
+import jwt
 
 from app.configs.config import settings
 
@@ -66,7 +66,7 @@ def create_google_mobile_code(data: dict) -> str:
 def decode_token(token: str, expected_type: str) -> dict | None:
     try:
         payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
-    except JWTError:
+    except jwt.PyJWTError:
         return None
     if payload.get("type") != expected_type:
         return None
