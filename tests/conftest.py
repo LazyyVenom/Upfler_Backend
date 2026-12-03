@@ -176,3 +176,11 @@ def minutes_habit(client, auth_headers, habit_fixtures, db):
     )
     assert taken.status_code == 201, taken.text
     return template_id
+
+
+@pytest.fixture(autouse=True)
+def rate_limits_off(monkeypatch):
+    from app.core.rate_limit import limiter
+
+    limiter.reset()
+    monkeypatch.setattr(limiter, "enabled", False)

@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.configs.config import settings
 from app.configs.logger_config import logger
+from app.core.rate_limit import GOOGLE_IP, limit_ip
 from app.db.database import get_db
 from app.schemas.auth import GoogleCodeExchangeRequest, Token
 from app.services.google_auth import create_google_code, exchange_google_code
@@ -44,7 +45,7 @@ def _pop_flow(request: Request) -> dict | None:
     return flow
 
 
-@router.get("/login")
+@router.get("/login", dependencies=[limit_ip(GOOGLE_IP)])
 async def google_login(
     request: Request,
     platform: Platform,
@@ -89,6 +90,6 @@ async def google_callback(request: Request, db: Session = Depends(get_db)):
     return client_redirect(platform, code=code)
 
 
-@router.post("/exchange", response_model=Token)
+@router.post("/exchange", response_model=Token, dependencies=[limit_ip(GOOGLE_IP)])
 def google_exchange(body: GoogleCodeExchangeRequest, db: Session = Depends(get_db)):
     return exchange_google_code(db, body.code, body.code_verifier)

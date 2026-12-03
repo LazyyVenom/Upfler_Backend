@@ -6,6 +6,7 @@ from fastapi_pagination.ext.sqlalchemy import paginate
 from sqlalchemy.orm import Session
 
 from app.core.dependencies import get_current_user, get_current_user_token
+from app.core.rate_limit import SENSITIVE, limit_user, limiter
 from app.db.database import get_db
 from app.models.users import User
 from app.schemas.account import (
@@ -48,6 +49,7 @@ def update_my_details(
     db: Session = Depends(get_db),
 ):
     if changes_email(user, request):
+        limiter.hit(SENSITIVE, str(user.id))
         require_reauth(user, request.current_password, token.auth_time)
     return serialize_user(db, update_user(db, user, request))
 
@@ -78,7 +80,11 @@ def put_social_profiles(
     return replace_social_profiles(db, user, request)
 
 
-@router.post("/me/password", status_code=status.HTTP_204_NO_CONTENT)
+@router.post(
+    "/me/password",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[limit_user(SENSITIVE)],
+)
 def update_password(
     request: PasswordChange,
     user: User = Depends(get_current_user),
@@ -91,7 +97,9 @@ def update_password(
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
-@router.delete("/me", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "/me", status_code=status.HTTP_204_NO_CONTENT, dependencies=[limit_user(SENSITIVE)]
+)
 def delete_my_account(
     request: AccountDelete | None = None,
     user: User = Depends(get_current_user),
