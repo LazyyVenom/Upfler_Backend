@@ -1,4 +1,5 @@
-from typing import Annotated
+from typing import Annotated, Literal
+from uuid import UUID
 
 from pydantic import AfterValidator, BaseModel, EmailStr, Field
 
@@ -24,9 +25,9 @@ class Token(BaseModel):
 
 
 class TokenData(BaseModel):
-    id: str
-    role: str
-    ver: int = 0
+    sub: UUID
+    sid: UUID
+    auth_time: int
 
 
 class UserLogin(BaseModel):
@@ -43,12 +44,13 @@ class UserRegister(BaseModel):
 
 
 class RefreshTokenRequest(BaseModel):
-    refresh_token: str = Field(min_length=1)
+    refresh_token: str
 
 
-class GoogleMobileLoginRequest(BaseModel):
-    id_token: str = Field(min_length=1, max_length=4096)
+class DeviceTokenRequest(BaseModel):
+    client: Literal["watch"]
 
 
-class GoogleMobileCodeExchangeRequest(BaseModel):
-    code: str = Field(min_length=1, max_length=4096)
+class GoogleCodeExchangeRequest(BaseModel):
+    code: str = Field(min_length=1, max_length=256)
+    code_verifier: str = Field(pattern=r"^[A-Za-z0-9._~-]{43,128}$")

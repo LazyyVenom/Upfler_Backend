@@ -1,11 +1,13 @@
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
-from app.core.security import ACCESS_TOKEN_TYPE, decode_token
+from app.core.security import decode_access_token
 from app.db.database import get_db
 from app.models.users import AccountStatus, User
 from app.schemas.auth import TokenData
+from app.services.auth import family_is_active
 
 bearer_scheme = HTTPBearer(auto_error=False)
 
@@ -19,12 +21,12 @@ CREDENTIALS_ERROR = HTTPException(
 def _token_data(credentials: HTTPAuthorizationCredentials | None) -> TokenData | None:
     if credentials is None:
         return None
-    payload = decode_token(credentials.credentials, ACCESS_TOKEN_TYPE)
+    payload = decode_access_token(credentials.credentials)
     if not payload:
         return None
     try:
         return TokenData(**payload)
-    except ValueError:
+    except (ValidationError, TypeError):
         return None
 
 
@@ -37,12 +39,19 @@ def get_current_user_token(
     return token_data
 
 
+def _session_user(db: Session, token_data: TokenData) -> User | None:
+    user = db.query(User).filter(User.id == token_data.sub).first()
+    if user is None or not family_is_active(db, user.id, token_data.sid):
+        return None
+    return user
+
+
 def get_current_user(
     token_data: TokenData = Depends(get_current_user_token),
     db: Session = Depends(get_db),
 ) -> User:
-    user = db.query(User).filter(User.id == token_data.id).first()
-    if not user or user.token_version != token_data.ver:
+    user = _session_user(db, token_data)
+    if user is None:
         raise CREDENTIALS_ERROR
     if user.account_status != AccountStatus.ACTIVE:
         raise HTTPException(
@@ -59,12 +68,7 @@ def get_optional_current_user(
     token_data = _token_data(credentials)
     if token_data is None:
         return None
-    return (
-        db.query(User)
-        .filter(
-            User.id == token_data.id,
-            User.token_version == token_data.ver,
-            User.account_status == AccountStatus.ACTIVE,
-        )
-        .first()
-    )
+    user = _session_user(db, token_data)
+    if user is None or user.account_status != AccountStatus.ACTIVE:
+        return None
+    return user

@@ -15,7 +15,6 @@ os.environ.setdefault("SESSION_SECRET_KEY", "test-session-key-that-is-long-enoug
 os.environ.setdefault("GOOGLE_OAUTH_CLIENT_ID", "test")
 os.environ.setdefault("GOOGLE_OAUTH_CLIENT_SECRET", "test")
 os.environ.setdefault("GOOGLE_REDIRECT_URL", "http://localhost:8000/auth/google/callback")
-os.environ.setdefault("FRONTEND_OAUTH_REDIRECT", "http://localhost:5173/google-callback")
 
 
 @pytest.fixture(scope="session")

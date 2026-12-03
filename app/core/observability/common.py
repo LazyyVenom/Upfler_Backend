@@ -3,7 +3,7 @@ from importlib.metadata import PackageNotFoundError, version
 from opentelemetry.sdk.resources import Resource
 
 from app.configs.config import settings
-from app.core.security import ACCESS_TOKEN_TYPE, decode_token
+from app.core.security import decode_access_token
 
 SERVICE_NAME = "upfler-api"
 ANONYMOUS_DISTINCT_ID = "backend-anonymous"
@@ -47,9 +47,9 @@ def distinct_id(request) -> str:
     scheme, _, token = header.partition(" ")
     if scheme.lower() == "bearer" and token:
         try:
-            payload = decode_token(token, ACCESS_TOKEN_TYPE)
+            payload = decode_access_token(token)
         except Exception:
             payload = None
-        if payload and payload.get("id"):
-            return str(payload["id"])
+        if payload and payload.get("sub"):
+            return str(payload["sub"])
     return ANONYMOUS_DISTINCT_ID

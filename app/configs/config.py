@@ -16,15 +16,12 @@ class Settings(BaseSettings):
     GOOGLE_OAUTH_CLIENT_ID: str
     GOOGLE_OAUTH_CLIENT_SECRET: SecretStr
     GOOGLE_REDIRECT_URL: str
-    GOOGLE_MOBILE_CLIENT_IDS: str = ""
     SESSION_SECRET_KEY: SecretStr
 
     DEBUG: bool = False
     EMAIL_SIGNUP_ENABLED: bool = False
     WEB_GOOGLE_REDIRECT: str = "https://upfler.com/google-callback"
     MOBILE_GOOGLE_REDIRECT: str = "upfler://auth"
-    FRONTEND_OAUTH_REDIRECT: str = "http://localhost:5173/google-callback"
-    MOBILE_OAUTH_REDIRECT: str = "upfler://auth/callback"
     CORS_ORIGINS: Annotated[list[str], NoDecode] = ["http://localhost:5173"]
     TRUSTED_HOSTS: Annotated[list[str], NoDecode] = ["*"]
     POSTHOG_API_KEY: str = ""
@@ -56,10 +53,6 @@ class Settings(BaseSettings):
         if self.DEBUG:
             raise ValueError("DEBUG must be off in production")
         return self
-
-    @property
-    def google_mobile_client_ids(self) -> list[str]:
-        return [item.strip() for item in self.GOOGLE_MOBILE_CLIENT_IDS.split(",") if item.strip()]
 
     @property
     def is_production(self) -> bool:
