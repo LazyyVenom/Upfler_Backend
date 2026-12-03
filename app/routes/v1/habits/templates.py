@@ -5,7 +5,7 @@ from fastapi_pagination import Page
 from fastapi_pagination.ext.sqlalchemy import paginate
 from sqlalchemy.orm import Session
 
-from app.core.dependencies import get_current_user
+from app.core.dependencies import get_current_user, get_optional_current_user
 from app.db.database import get_db
 from app.models.users import User
 from app.schemas.habits import (
@@ -28,9 +28,9 @@ def list_habit_templates(
     category_id: UUID | None = Query(None),
     search_query: str | None = Query(None, min_length=1, max_length=100),
     db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
+    user: User | None = Depends(get_optional_current_user),
 ):
-    return paginate(search_templates(db, user.id, category_id, search_query))
+    return paginate(search_templates(db, user.id if user else None, category_id, search_query))
 
 
 @router.post("", response_model=HabitTemplatePostResponse, status_code=status.HTTP_201_CREATED)
@@ -51,6 +51,6 @@ def list_my_habit_templates(db: Session = Depends(get_db), user: User = Depends(
 def get_habit_template(
     template_id: UUID = Path(..., description="ID of the habit template"),
     db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
+    user: User | None = Depends(get_optional_current_user),
 ):
-    return get_template_or_404(db, template_id, user.id)
+    return get_template_or_404(db, template_id, user.id if user else None)

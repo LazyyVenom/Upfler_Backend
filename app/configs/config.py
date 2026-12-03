@@ -29,6 +29,7 @@ class Settings(BaseSettings):
     POSTHOG_ENVIRONMENT: str = "development"
     POSTHOG_OTEL_ENABLED: bool = True
     BASE_DIR: Path = Path(__file__).parent.parent.parent
+    WEB_INDEX_HTML: Path = Path("/var/www/upfler/shell.html")
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 

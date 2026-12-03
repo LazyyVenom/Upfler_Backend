@@ -26,6 +26,7 @@ from app.routes.v1 import (
     notifications,
     pets,
     rewards,
+    seo,
     tasks,
     trackers,
     users,
@@ -72,6 +73,7 @@ ROUTERS = (
     trackers.router,
     leaderboards.router,
     pets.router,
+    seo.router,
 )
 
 SESSION_MAX_AGE_SECONDS = 600

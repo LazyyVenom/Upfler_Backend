@@ -1,7 +1,7 @@
 from uuid import UUID
 
 from fastapi import HTTPException, status
-from sqlalchemy import and_, exists, func, or_
+from sqlalchemy import and_, exists, false, func, or_
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session, aliased
 
@@ -49,7 +49,9 @@ def display_name():
     return func.concat_ws(" ", User.first_name, func.nullif(User.last_name, ""))
 
 
-def viewer_relationship(viewer_id: UUID):
+def viewer_relationship(viewer_id: UUID | None):
+    if viewer_id is None:
+        return false().label("you_follow"), false().label("follows_you")
     outgoing = aliased(Follow)
     incoming = aliased(Follow)
     return (
@@ -62,7 +64,7 @@ def viewer_relationship(viewer_id: UUID):
     )
 
 
-def build_followers_query(db: Session, target_user_id: UUID, current_user_id: UUID):
+def build_followers_query(db: Session, target_user_id: UUID, current_user_id: UUID | None):
     return (
         db.query(
             User.username.label("username"),
@@ -79,7 +81,7 @@ def build_followers_query(db: Session, target_user_id: UUID, current_user_id: UU
     )
 
 
-def build_following_query(db: Session, target_user_id: UUID, current_user_id: UUID):
+def build_following_query(db: Session, target_user_id: UUID, current_user_id: UUID | None):
     return (
         db.query(
             User.username.label("username"),

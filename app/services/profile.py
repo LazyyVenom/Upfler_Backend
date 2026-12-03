@@ -35,9 +35,14 @@ def get_follow_counts(db: Session, user_id: UUID) -> dict:
     return {"following": following, "followers": followers}
 
 
-def build_user_profile(db: Session, viewer: User, target: User) -> dict:
-    mine = viewer.id == target.id
-    follow_status = users_follow_status(db, viewer.id, target.id)
+ANONYMOUS_FOLLOW_STATUS = {"you_follow": False, "follows_you": False, "friends": False}
+
+
+def build_user_profile(db: Session, viewer: User | None, target: User) -> dict:
+    mine = viewer is not None and viewer.id == target.id
+    follow_status = (
+        users_follow_status(db, viewer.id, target.id) if viewer else ANONYMOUS_FOLLOW_STATUS
+    )
     is_friend = follow_status["friends"] or mine
 
     avatar = target.user_avatar

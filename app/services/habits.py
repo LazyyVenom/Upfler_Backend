@@ -140,7 +140,9 @@ def build_template_query(db: Session) -> RowReturningQuery:
     )
 
 
-def visible_templates(db: Session, user_id: UUID) -> RowReturningQuery:
+def visible_templates(db: Session, user_id: UUID | None) -> RowReturningQuery:
+    if user_id is None:
+        return build_template_query(db).filter(HabitTemplate.is_approved.is_(True))
     return build_template_query(db).filter(
         or_(HabitTemplate.is_approved.is_(True), HabitTemplate.creator_id == user_id)
     )
@@ -397,7 +399,7 @@ def delete_habit_log(db: Session, user: User, log_id: UUID) -> None:
 
 def search_templates(
     db: Session,
-    user_id: UUID,
+    user_id: UUID | None,
     category_id: UUID | None = None,
     search_query: str | None = None,
 ) -> RowReturningQuery:
@@ -413,7 +415,7 @@ def search_templates(
     return query.order_by(HabitTemplate.name)
 
 
-def get_template_or_404(db: Session, template_id: UUID, user_id: UUID):
+def get_template_or_404(db: Session, template_id: UUID, user_id: UUID | None):
     template = visible_templates(db, user_id).filter(HabitTemplate.id == template_id).first()
     if not template:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Habit template not found")

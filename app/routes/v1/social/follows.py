@@ -3,7 +3,7 @@ from fastapi_pagination import Page
 from fastapi_pagination.ext.sqlalchemy import paginate
 from sqlalchemy.orm import Session
 
-from app.core.dependencies import get_current_user
+from app.core.dependencies import get_current_user, get_optional_current_user
 from app.core.rate_limit import SOCIAL_TOGGLE, limit_user
 from app.db.database import get_db
 from app.models.users import User
@@ -36,20 +36,20 @@ def get_suggested_users(
 def get_followers_by_username(
     username: str = Path(...),
     db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
+    user: User | None = Depends(get_optional_current_user),
 ):
     target = get_user_by_username(db, username)
-    return paginate(build_followers_query(db, target.id, user.id))
+    return paginate(build_followers_query(db, target.id, user.id if user else None))
 
 
 @router.get("/{username}/following", response_model=Page[ShortFollowingResponse])
 def get_following_by_username(
     username: str = Path(...),
     db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
+    user: User | None = Depends(get_optional_current_user),
 ):
     target = get_user_by_username(db, username)
-    return paginate(build_following_query(db, target.id, user.id))
+    return paginate(build_following_query(db, target.id, user.id if user else None))
 
 
 @router.put("/me/following/{username}", dependencies=[limit_user(SOCIAL_TOGGLE)])
