@@ -65,7 +65,7 @@ def test_deleted_users_excluded(client):
     a = register(client, "lbdel")
     viewer = register(client, "lbview")
     complete_tasks(client, a, 1)
-    client.request("DELETE", "/users/me", json={"password": "password123"}, headers=a)
+    client.request("DELETE", "/users/me", json={"current_password": "password123"}, headers=a)
     names = [row["username"] for row in board(client, viewer, category="XP", period="ALL")["items"]]
     assert not any(name.startswith("lbdel") or name.startswith("deleted_") for name in names)
 

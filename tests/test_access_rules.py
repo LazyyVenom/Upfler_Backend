@@ -123,8 +123,8 @@ def test_parallel_password_changes_apply_once(client):
         thread.start()
     for thread in threads:
         thread.join()
-    assert sorted(results)[0] == 200
-    assert results.count(200) == 1, results
+    assert results.count(204) == 1, results
+    assert sorted(results) == [204, 403, 403, 403]
 
 
 def test_learnings_are_paginated(client, auth_headers):

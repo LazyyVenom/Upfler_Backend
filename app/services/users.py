@@ -62,8 +62,12 @@ def get_user_by_username(db: Session, username: str) -> User:
     return user
 
 
+def changes_email(user: User, request: UserPatch) -> bool:
+    return request.email is not None and request.email != user.email.lower()
+
+
 def update_user(db: Session, user: User, request: UserPatch) -> User:
-    updates = request.model_dump(exclude_unset=True)
+    updates = request.model_dump(exclude_unset=True, exclude={"current_password"})
 
     username = updates.get("username")
     if username and username != user.username and username_exists(db, username):

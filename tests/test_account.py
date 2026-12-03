@@ -81,13 +81,13 @@ def test_change_password(client, auth_headers):
         json={"current_password": "nope", "new_password": "newpassword1"},
         headers=auth_headers,
     )
-    assert wrong.status_code == 400
+    assert wrong.status_code == 403
     ok = client.post(
         "/users/me/password",
         json={"current_password": "password123", "new_password": "newpassword1"},
         headers=auth_headers,
     )
-    assert ok.status_code == 200
+    assert ok.status_code == 204
     login = client.post(
         "/auth/login", json={"identifier": me_body["username"], "password": "newpassword1"}
     )
@@ -102,7 +102,7 @@ def test_delete_account_blocks_access_and_frees_username(client, auth_headers, d
     row = db.query(User).filter(User.username == username).one()
     user_id = row.id
     deleted = client.request(
-        "DELETE", "/users/me", json={"password": "password123"}, headers=auth_headers
+        "DELETE", "/users/me", json={"current_password": "password123"}, headers=auth_headers
     )
     assert deleted.status_code == 204
     db.expire_all()
@@ -131,6 +131,8 @@ def test_deleted_user_cannot_refresh(client):
         },
     ).json()
     headers = {"Authorization": f"Bearer {tokens['access_token']}"}
-    client.request("DELETE", "/users/me", json={"password": "password123"}, headers=headers)
+    client.request(
+        "DELETE", "/users/me", json={"current_password": "password123"}, headers=headers
+    )
     refreshed = client.post("/auth/refresh-token", json={"refresh_token": tokens["refresh_token"]})
     assert refreshed.status_code == 401
