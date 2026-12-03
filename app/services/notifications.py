@@ -1,7 +1,8 @@
+from datetime import timedelta
 from uuid import UUID
 
 from fastapi import HTTPException, status
-from sqlalchemy import func, or_
+from sqlalchemy import case, func, or_
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -46,6 +47,9 @@ def update_preferences(
     db.commit()
     db.refresh(prefs)
     return prefs
+
+
+REPEAT_WINDOW = timedelta(hours=24)
 
 
 def _entity_key(entity_id) -> str:
@@ -108,10 +112,15 @@ def notify(
         entity_key=key,
         payload=payload,
     )
+    recent = Notification.created_at > func.now() - REPEAT_WINDOW
     db.execute(
         statement.on_conflict_do_update(
             constraint="notification_dedupe_uc",
-            set_={"payload": statement.excluded.payload, "read_at": None, "created_at": func.now()},
+            set_={
+                "payload": statement.excluded.payload,
+                "read_at": case((recent, Notification.read_at), else_=None),
+                "created_at": case((recent, Notification.created_at), else_=func.now()),
+            },
         )
     )
 
@@ -124,6 +133,7 @@ def retract(
         Notification.actor_id == actor_id,
         Notification.type == type.value,
         Notification.entity_key == _entity_key(entity_id),
+        Notification.read_at.is_(None),
     ).delete(synchronize_session=False)
 
 

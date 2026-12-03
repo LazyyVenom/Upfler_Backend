@@ -117,7 +117,7 @@ def test_deleted_users_reactions_are_not_counted(client):
     bob, _ = register(client, "dbob")
     post_id = make_post(client, bob)
     client.post(f"/social/posts/{post_id}/react", json={"reaction_type": "FIRE"}, headers=alice)
-    client.request("DELETE", "/users/me", json={"password": "password123"}, headers=alice)
+    client.request("DELETE", "/users/me", json={"current_password": "password123"}, headers=alice)
     post = client.get(f"/social/posts/{post_id}", headers=bob).json()
     assert post["reactions"]["fire"] == 0
 

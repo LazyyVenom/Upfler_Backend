@@ -30,6 +30,7 @@ from app.services.streaks import effective_streak, next_period, period_start, re
 from app.utils.dates import local_today
 
 MAX_BACKFILL_DAYS = 30
+MAX_ACTIVE_HABITS = 30
 REWARD_WINDOW_DAYS = 1
 
 
@@ -480,6 +481,20 @@ def _award_window_rewards(
             award(db, user, RewardSource.STREAK_DAY, streak_id)
 
 
+def _ensure_habit_slot(db: Session, user: User) -> None:
+    db.refresh(user, with_for_update={"key_share": True})
+    active = (
+        db.query(func.count(UserHabit.id))
+        .filter(UserHabit.user_id == user.id, UserHabit.is_active.is_(True))
+        .scalar()
+    )
+    if active >= MAX_ACTIVE_HABITS:
+        db.rollback()
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, f"You can have at most {MAX_ACTIVE_HABITS} active habits"
+        )
+
+
 def take_template(db: Session, user: User, request: TakeHabitRequest) -> None:
     get_template_or_404(db, request.template_id, user.id)
     today = local_today(user.timezone)
@@ -494,6 +509,8 @@ def take_template(db: Session, user: User, request: TakeHabitRequest) -> None:
         _revoke_window_rewards(
             db, user, previous, _window_logs(db, user.id, request.template_id, today)
         )
+    else:
+        _ensure_habit_slot(db, user)
     db.execute(
         insert(UserHabit)
         .values(

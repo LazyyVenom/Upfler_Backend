@@ -70,7 +70,7 @@ def test_refresh_token_is_not_accepted_as_access_token(client):
 def test_access_token_is_not_accepted_at_refresh_endpoint(client):
     tokens = register(client).json()
     response = client.post("/auth/refresh-token", json={"refresh_token": tokens["access_token"]})
-    assert response.status_code == 401
+    assert response.status_code == 422
 
 
 def test_refresh_token_rotates_successfully(client):

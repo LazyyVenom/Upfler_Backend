@@ -46,7 +46,7 @@ class User(Base):
     country_code = Column(String(2), index=True)
     email_verified = Column(Boolean, default=False)
     xp_points = Column(Integer, default=0)
-    token_version = Column(Integer, nullable=False, server_default="0", default=0)
+    google_sub = Column(Text, nullable=True, unique=True)
     timezone = Column(Text, nullable=False, server_default="UTC", default="UTC")
     accent_color = Column(String(16), nullable=True)
     theme = Column(String(8), nullable=True)

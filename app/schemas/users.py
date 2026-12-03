@@ -39,6 +39,7 @@ class UserPatch(BaseModel):
     accent_color: AccentId | None = None
     theme: ThemeMode | None = None
     timezone: str | None = None
+    current_password: str | None = Field(default=None, max_length=256)
 
     @field_validator("email", "username", "first_name")
     @classmethod

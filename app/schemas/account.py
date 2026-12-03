@@ -39,7 +39,7 @@ class PasswordChange(BaseModel):
 
 
 class AccountDelete(BaseModel):
-    password: str | None = None
+    current_password: str | None = None
 
 
 class UsernameAvailability(BaseModel):

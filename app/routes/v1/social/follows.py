@@ -4,6 +4,7 @@ from fastapi_pagination.ext.sqlalchemy import paginate
 from sqlalchemy.orm import Session
 
 from app.core.dependencies import get_current_user
+from app.core.rate_limit import SOCIAL_TOGGLE, limit_user
 from app.db.database import get_db
 from app.models.users import User
 from app.schemas.social.follows import (
@@ -51,7 +52,7 @@ def get_following_by_username(
     return paginate(build_following_query(db, target.id, user.id))
 
 
-@router.put("/me/following/{username}")
+@router.put("/me/following/{username}", dependencies=[limit_user(SOCIAL_TOGGLE)])
 def follow(
     username: str = Path(...),
     db: Session = Depends(get_db),
@@ -60,7 +61,11 @@ def follow(
     follow_user(db, user, username)
 
 
-@router.delete("/me/following/{username}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "/me/following/{username}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[limit_user(SOCIAL_TOGGLE)],
+)
 def unfollow(
     username: str = Path(...),
     db: Session = Depends(get_db),

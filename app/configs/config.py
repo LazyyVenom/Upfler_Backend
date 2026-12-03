@@ -1,29 +1,29 @@
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
 
-from pydantic import PostgresDsn, SecretStr, field_validator
+from pydantic import PostgresDsn, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
+
+MIN_PRODUCTION_KEY_LENGTH = 32
 
 
 class Settings(BaseSettings):
+    ENVIRONMENT: Literal["development", "test", "production"]
     DATABASE_URL: PostgresDsn
 
     SECRET_KEY: SecretStr
-    ALGORITHM: str = "HS256"
-    ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
-    REFRESH_TOKEN_EXPIRE_DAYS: int = 5
 
     GOOGLE_OAUTH_CLIENT_ID: str
     GOOGLE_OAUTH_CLIENT_SECRET: SecretStr
     GOOGLE_REDIRECT_URL: str
-    GOOGLE_MOBILE_CLIENT_IDS: str = ""
     SESSION_SECRET_KEY: SecretStr
 
     DEBUG: bool = False
     EMAIL_SIGNUP_ENABLED: bool = False
-    FRONTEND_OAUTH_REDIRECT: str
-    MOBILE_OAUTH_REDIRECT: str = "upfler://auth/callback"
+    WEB_GOOGLE_REDIRECT: str = "https://upfler.com/google-callback"
+    MOBILE_GOOGLE_REDIRECT: str = "upfler://auth"
     CORS_ORIGINS: Annotated[list[str], NoDecode] = ["http://localhost:5173"]
+    TRUSTED_HOSTS: Annotated[list[str], NoDecode] = ["*"]
     POSTHOG_API_KEY: str = ""
     POSTHOG_HOST: str = "https://us.i.posthog.com"
     POSTHOG_ENVIRONMENT: str = "development"
@@ -32,20 +32,31 @@ class Settings(BaseSettings):
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
-    @field_validator("CORS_ORIGINS", mode="before")
+    @field_validator("CORS_ORIGINS", "TRUSTED_HOSTS", mode="before")
     @classmethod
-    def split_origins(cls, value):
+    def split_list(cls, value):
         if isinstance(value, str):
-            return [origin.strip() for origin in value.split(",") if origin.strip()]
+            return [item.strip() for item in value.split(",") if item.strip()]
         return value
 
+    @model_validator(mode="after")
+    def check_production(self):
+        if self.ENVIRONMENT != "production":
+            return self
+        for name in ("SECRET_KEY", "SESSION_SECRET_KEY"):
+            if len(getattr(self, name).get_secret_value()) < MIN_PRODUCTION_KEY_LENGTH:
+                raise ValueError(
+                    f"{name} must be at least {MIN_PRODUCTION_KEY_LENGTH} characters in production"
+                )
+        if not self.TRUSTED_HOSTS or "*" in self.TRUSTED_HOSTS:
+            raise ValueError("TRUSTED_HOSTS must list explicit hosts in production")
+        if self.DEBUG:
+            raise ValueError("DEBUG must be off in production")
+        return self
+
     @property
-    def google_mobile_client_ids(self) -> list[str]:
-        return [
-            client_id.strip()
-            for client_id in self.GOOGLE_MOBILE_CLIENT_IDS.split(",")
-            if client_id.strip()
-        ]
+    def is_production(self) -> bool:
+        return self.ENVIRONMENT == "production"
 
 
 settings = Settings()

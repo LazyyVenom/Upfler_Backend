@@ -47,11 +47,17 @@ def test_patch_email_lowercased_and_conflict(client):
     a, _ = register(client)
     b, b_body = register(client)
     clash = client.patch(
-        "/users/me", json={"email": b_body["email"].upper()}, headers=headers_for(a)
+        "/users/me",
+        json={"email": b_body["email"].upper(), "current_password": "password123"},
+        headers=headers_for(a),
     )
     assert clash.status_code == 409
     new_email = f"New{_suffix()}@Example.com"
-    ok = client.patch("/users/me", json={"email": new_email}, headers=headers_for(a))
+    ok = client.patch(
+        "/users/me",
+        json={"email": new_email, "current_password": "password123"},
+        headers=headers_for(a),
+    )
     assert ok.status_code == 200
     assert ok.json()["email"] == new_email.lower()
 
@@ -107,36 +113,29 @@ def test_password_over_72_bytes_rejected(client):
     assert change.status_code == 422
 
 
-def test_password_change_revokes_old_tokens(client):
+def test_password_change_revokes_other_sessions(client):
     a, body = register(client)
-    old_access = headers_for(a)
-    old_refresh = a.json()["refresh_token"]
+    other = client.post(
+        "/auth/login", json={"identifier": body["username"], "password": body["password"]}
+    )
     change = client.post(
         "/users/me/password",
         json={"current_password": body["password"], "new_password": "brandnewpass1"},
-        headers=old_access,
+        headers=headers_for(a),
     )
-    assert change.status_code == 200
-    new_tokens = change.json()
-    assert set(new_tokens) == {"access_token", "refresh_token", "token_type"}
-    assert new_tokens["token_type"] == "bearer"
-    new_headers = {"Authorization": f"Bearer {new_tokens['access_token']}"}
-    assert client.get("/users/me", headers=new_headers).status_code == 200
+    assert change.status_code == 204
+    assert client.get("/users/me", headers=headers_for(a)).status_code == 200
+    assert client.get("/users/me", headers=headers_for(other)).status_code == 401
     assert (
         client.post(
-            "/auth/refresh-token", json={"refresh_token": new_tokens["refresh_token"]}
+            "/auth/refresh-token", json={"refresh_token": other.json()["refresh_token"]}
         ).status_code
-        == 200
-    )
-    assert client.get("/users/me", headers=old_access).status_code == 401
-    assert (
-        client.post("/auth/refresh-token", json={"refresh_token": old_refresh}).status_code == 401
+        == 401
     )
     login = client.post(
         "/auth/login", json={"identifier": body["username"], "password": "brandnewpass1"}
     )
     assert login.status_code == 200
-    assert client.get("/users/me", headers=headers_for(login)).status_code == 200
 
 
 def test_delete_account_not_blocked_by_username_squatter(client, db):
@@ -151,7 +150,7 @@ def test_delete_account_not_blocked_by_username_squatter(client, db):
     response = client.request(
         "DELETE",
         "/users/me",
-        json={"password": victim_body["password"]},
+        json={"current_password": victim_body["password"]},
         headers=headers_for(victim),
     )
     assert response.status_code == 204
@@ -174,19 +173,6 @@ def test_interest_duplicate_is_409_without_precheck(client, habit_fixtures):
     category_id = str(habit_fixtures["category"].id)
     assert client.post(f"/users/interests/{category_id}", headers=headers_for(a)).status_code == 201
     assert client.post(f"/users/interests/{category_id}", headers=headers_for(a)).status_code == 409
-
-
-def test_google_login_links_existing_password_account(db, client):
-    from app.models.users import User
-    from app.services.auth import get_or_create_google_user
-
-    _, body = register(client)
-    user = get_or_create_google_user(
-        db, {"email": body["email"].upper(), "given_name": "G", "family_name": "U"}
-    )
-    assert user.username == body["username"]
-    assert user.email_verified is True
-    assert db.query(User).filter(User.email == body["email"]).count() == 1
 
 
 def test_follow_lists_hide_suspended_and_trim_names(client, db):
@@ -311,40 +297,6 @@ def test_500_carries_cors_headers(app):
 def test_bearer_scheme_in_openapi(client):
     schemes = client.get("/openapi.json").json()["components"]["securitySchemes"]
     assert any(s.get("scheme") == "bearer" for s in schemes.values())
-
-
-def test_google_link_unverified_account_clears_password(db, client):
-    from app.models.users import User
-    from app.services.auth import get_or_create_google_user
-
-    _, body = register(client)
-    user = db.query(User).filter(User.username == body["username"]).one()
-    linked = get_or_create_google_user(db, {"email": body["email"], "given_name": "G"})
-    db.refresh(linked)
-    assert linked.id == user.id
-    assert linked.email_verified is True
-    assert linked.password_hash is None
-    login = client.post(
-        "/auth/login", json={"identifier": body["username"], "password": body["password"]}
-    )
-    assert login.status_code == 401
-
-
-def test_google_link_verified_account_keeps_password(db, client):
-    from app.models.users import User
-    from app.services.auth import get_or_create_google_user
-
-    _, body = register(client)
-    user = db.query(User).filter(User.username == body["username"]).one()
-    user.email_verified = True
-    db.commit()
-    linked = get_or_create_google_user(db, {"email": body["email"], "given_name": "G"})
-    db.refresh(linked)
-    assert linked.password_hash is not None
-    login = client.post(
-        "/auth/login", json={"identifier": body["username"], "password": body["password"]}
-    )
-    assert login.status_code == 200
 
 
 @pytest.mark.parametrize("code", ["12", "zz", "in", "I1", "IND"])

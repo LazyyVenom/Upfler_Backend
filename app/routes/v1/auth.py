@@ -1,40 +1,97 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.orm import Session
 
 from app.configs.config import settings
-from app.core.security import REFRESH_TOKEN_TYPE, decode_token
+from app.core.dependencies import get_current_user, get_current_user_token
+from app.core.observability import observability
+from app.core.rate_limit import (
+    LOGIN_IDENTIFIER,
+    LOGIN_IP,
+    REFRESH_IP,
+    REGISTER_IP,
+    limit_ip,
+    limiter,
+)
+from app.core.security import run_bcrypt, token_digest, verify_password
 from app.db.database import get_db
-from app.schemas.auth import RefreshTokenRequest, Token, UserLogin, UserRegister
+from app.models.users import User
+from app.schemas.auth import (
+    DeviceTokenRequest,
+    RefreshTokenRequest,
+    Token,
+    TokenData,
+    UserLogin,
+    UserRegister,
+)
 from app.services.auth import (
-    authenticate,
-    get_active_user_by_id,
-    issue_tokens,
+    check_login,
+    find_login_user,
+    issue_device_session,
+    issue_session,
+    login_hash_for,
+    logout,
+    logout_all,
     register,
+    rotate_refresh_token,
 )
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
 
-@router.post("/login", response_model=Token)
-def login(user_in: UserLogin, db: Session = Depends(get_db)):
-    return issue_tokens(authenticate(db, user_in))
+@router.post("/login", response_model=Token, dependencies=[limit_ip(LOGIN_IP)])
+async def login(user_in: UserLogin, db: Session = Depends(get_db)):
+    identifier_key = token_digest(user_in.identifier.strip().lower())
+    limiter.peek(LOGIN_IDENTIFIER, identifier_key)
+    user = await run_in_threadpool(find_login_user, db, user_in.identifier)
+    password_ok = await run_bcrypt(verify_password, user_in.password, login_hash_for(user))
+    if user is None or not user.password_hash or not password_ok:
+        limiter.record(LOGIN_IDENTIFIER, identifier_key)
+    user = check_login(user, password_ok)
+    return await run_in_threadpool(issue_session, db, user)
 
 
-@router.post("/refresh-token", response_model=Token)
+@router.post("/refresh-token", response_model=Token, dependencies=[limit_ip(REFRESH_IP)])
 def refresh_token(request: RefreshTokenRequest, db: Session = Depends(get_db)):
-    payload = decode_token(request.refresh_token, REFRESH_TOKEN_TYPE)
-    if not payload:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid refresh token"
-        )
-    return issue_tokens(get_active_user_by_id(db, payload.get("id"), payload.get("ver", 0)))
+    return rotate_refresh_token(db, request.refresh_token)
 
 
-@router.post("/register", response_model=Token, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/logout", status_code=status.HTTP_204_NO_CONTENT, dependencies=[limit_ip(REFRESH_IP)]
+)
+def logout_session(request: RefreshTokenRequest, db: Session = Depends(get_db)):
+    logout(db, request.refresh_token)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/logout-all", status_code=status.HTTP_204_NO_CONTENT)
+def logout_everywhere(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    logout_all(db, user)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/device-token", response_model=Token, dependencies=[limit_ip(REFRESH_IP)])
+def device_token(
+    request: DeviceTokenRequest,
+    user: User = Depends(get_current_user),
+    token: TokenData = Depends(get_current_user_token),
+    db: Session = Depends(get_db),
+):
+    return issue_device_session(db, user, request.client, token.auth_time, token.sid)
+
+
+@router.post(
+    "/register",
+    response_model=Token,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[limit_ip(REGISTER_IP)],
+)
 def register_user(request: UserRegister, db: Session = Depends(get_db)):
     if not settings.EMAIL_SIGNUP_ENABLED:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Email sign-up is disabled. Continue with Google.",
         )
-    return issue_tokens(register(db, request))
+    user = register(db, request)
+    observability.capture("user_signed_up", str(user.id), {"method": "password"})
+    return issue_session(db, user)

@@ -1,98 +1,280 @@
+import uuid
+from datetime import UTC, datetime, timedelta
+
 from fastapi import HTTPException, status
-from google.auth.exceptions import TransportError
-from google.auth.transport import requests as google_requests
-from google.oauth2 import id_token
-from sqlalchemy import func
+from sqlalchemy import exists, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.configs.config import settings
-from app.configs.logger_config import logger
 from app.core.security import (
+    REFRESH_TOKEN_EXPIRE_DAYS,
     create_access_token,
-    create_google_mobile_code,
-    create_refresh_token,
+    dummy_password_hash,
     hash_password,
-    verify_password,
+    is_opaque_token,
+    new_opaque_token,
+    token_digest,
 )
+from app.models.auth_tokens import RefreshToken
 from app.models.users import AccountStatus, User
-from app.schemas.auth import UserLogin, UserRegister
-from app.services.users import allocate_username
-
-GOOGLE_ISSUERS = ("accounts.google.com", "https://accounts.google.com")
+from app.schemas.auth import UserRegister
 
 INVALID_CREDENTIALS = HTTPException(
     status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid credentials"
 )
-INVALID_GOOGLE_TOKEN = HTTPException(
-    status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid Google token"
-)
-GOOGLE_NOT_CONFIGURED = HTTPException(
-    status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-    detail="Google sign-in is not configured",
-)
-GOOGLE_UNAVAILABLE = HTTPException(
-    status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-    detail="Google sign-in is temporarily unavailable",
+INVALID_REFRESH_TOKEN = HTTPException(
+    status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid refresh token"
 )
 INACTIVE_ACCOUNT = HTTPException(
     status_code=status.HTTP_403_FORBIDDEN, detail="Account is not active"
 )
+DEVICE_FROM_DEVICE = HTTPException(
+    status_code=status.HTTP_403_FORBIDDEN,
+    detail="Device tokens must be requested from the phone",
+)
+REVOKED_RETENTION = timedelta(days=30)
 ALREADY_REGISTERED = HTTPException(
     status_code=status.HTTP_409_CONFLICT,
     detail="Username or email already registered",
 )
 
 
-def issue_tokens(user: User) -> dict:
-    payload = {
-        "id": str(user.id),
-        "role": user.account_type.value,
-        "ver": user.token_version or 0,
-    }
-    return {
-        "access_token": create_access_token(payload),
-        "refresh_token": create_refresh_token(payload),
-        "token_type": "bearer",
-    }
-
-
-def issue_google_mobile_code(user: User) -> str:
-    return create_google_mobile_code({"id": str(user.id), "ver": user.token_version or 0})
+def _now() -> datetime:
+    return datetime.now(UTC)
 
 
 def email_matches(email: str):
     return func.lower(User.email) == email.strip().lower()
 
 
-def authenticate(db: Session, credentials: UserLogin) -> User:
-    identifier = credentials.identifier.strip().lower()
-    user = (
+def find_login_user(db: Session, identifier: str) -> User | None:
+    normalized = identifier.strip().lower()
+    return (
         db.query(User)
-        .filter((User.username == identifier) | email_matches(identifier))
+        .filter((User.username == normalized) | email_matches(normalized))
         .order_by(User.created_at)
         .first()
     )
 
-    if not user or not user.password_hash:
-        raise INVALID_CREDENTIALS
 
-    if not verify_password(credentials.password, user.password_hash):
-        raise INVALID_CREDENTIALS
+def login_hash_for(user: User | None) -> str:
+    if user is None or not user.password_hash:
+        return dummy_password_hash()
+    return user.password_hash
 
+
+def check_login(user: User | None, password_ok: bool) -> User:
+    if user is None or not user.password_hash or not password_ok:
+        raise INVALID_CREDENTIALS
     if user.account_status != AccountStatus.ACTIVE:
         raise INACTIVE_ACCOUNT
-
     return user
 
 
-def get_active_user_by_id(db: Session, user_id: str | None, version: int = 0) -> User:
-    user = db.query(User).filter(User.id == user_id).first()
-    if not user or user.account_status != AccountStatus.ACTIVE or user.token_version != version:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid refresh token"
-        )
-    return user
+def _token_pair(user_id, family_id, auth_time: datetime, refresh_token: str) -> dict:
+    return {
+        "access_token": create_access_token(
+            str(user_id), str(family_id), int(auth_time.timestamp())
+        ),
+        "refresh_token": refresh_token,
+        "token_type": "bearer",
+    }
+
+
+def lock_user_row(db: Session, user_id) -> bool:
+    locked = db.execute(
+        select(User.id).where(User.id == user_id).with_for_update(key_share=True)
+    ).first()
+    return locked is not None
+
+
+def _add_refresh_token(
+    db: Session,
+    user_id,
+    family_id,
+    auth_time: datetime,
+    client: str | None,
+    parent_family_id=None,
+) -> tuple[RefreshToken, str]:
+    raw = new_opaque_token()
+    row = RefreshToken(
+        user_id=user_id,
+        family_id=family_id,
+        parent_family_id=parent_family_id,
+        token_hash=token_digest(raw),
+        auth_time=auth_time,
+        expires_at=_now() + timedelta(days=REFRESH_TOKEN_EXPIRE_DAYS),
+        client=client,
+    )
+    db.add(row)
+    db.flush()
+    return row, raw
+
+
+def _purge_stale(db: Session, user_id) -> None:
+    now = _now()
+    db.query(RefreshToken).filter(
+        RefreshToken.user_id == user_id,
+        or_(
+            RefreshToken.expires_at < now,
+            RefreshToken.revoked_at < now - REVOKED_RETENTION,
+        ),
+    ).delete(synchronize_session=False)
+
+
+def _start_family(
+    db: Session, user: User, client: str | None, auth_time: datetime | None, parent_family_id=None
+) -> dict:
+    lock_user_row(db, user.id)
+    _purge_stale(db, user.id)
+    family_id = uuid.uuid4()
+    auth_time = auth_time or _now()
+    _, raw = _add_refresh_token(db, user.id, family_id, auth_time, client, parent_family_id)
+    return _token_pair(user.id, family_id, auth_time, raw)
+
+
+def issue_session(
+    db: Session, user: User, client: str | None = None, auth_time: datetime | None = None
+) -> dict:
+    pair = _start_family(db, user, client, auth_time)
+    db.commit()
+    return pair
+
+
+def _revoke(db: Session, *conditions) -> None:
+    db.execute(
+        update(RefreshToken)
+        .where(RefreshToken.revoked_at.is_(None), *conditions)
+        .values(revoked_at=_now())
+    )
+
+
+def revoke_family(db: Session, family_id) -> None:
+    _revoke(
+        db,
+        or_(RefreshToken.family_id == family_id, RefreshToken.parent_family_id == family_id),
+    )
+
+
+def revoke_all_families(db: Session, user_id) -> None:
+    _revoke(db, RefreshToken.user_id == user_id)
+
+
+def revoke_other_families(db: Session, user_id, keep_family_id) -> None:
+    _revoke(
+        db,
+        RefreshToken.user_id == user_id,
+        RefreshToken.family_id != keep_family_id,
+        or_(
+            RefreshToken.parent_family_id.is_(None),
+            RefreshToken.parent_family_id != keep_family_id,
+        ),
+    )
+
+
+def _owner_of(db: Session, raw: str):
+    if not is_opaque_token(raw):
+        return None
+    return db.execute(
+        select(RefreshToken.user_id).where(RefreshToken.token_hash == token_digest(raw))
+    ).scalar()
+
+
+def rotate_refresh_token(db: Session, raw: str) -> dict:
+    user_id = _owner_of(db, raw)
+    if user_id is None or not lock_user_row(db, user_id):
+        db.rollback()
+        raise INVALID_REFRESH_TOKEN
+
+    row = (
+        db.query(RefreshToken)
+        .filter(RefreshToken.token_hash == token_digest(raw))
+        .populate_existing()
+        .first()
+    )
+    if row is None:
+        db.rollback()
+        raise INVALID_REFRESH_TOKEN
+
+    if row.revoked_at is not None or row.replaced_by_id is not None:
+        revoke_family(db, row.family_id)
+        db.commit()
+        raise INVALID_REFRESH_TOKEN
+
+    if row.expires_at <= _now():
+        db.rollback()
+        raise INVALID_REFRESH_TOKEN
+
+    user = db.get(User, row.user_id)
+    if user is None or user.account_status != AccountStatus.ACTIVE:
+        revoke_family(db, row.family_id)
+        db.commit()
+        raise INVALID_REFRESH_TOKEN
+
+    new_row, new_raw = _add_refresh_token(
+        db, row.user_id, row.family_id, row.auth_time, row.client, row.parent_family_id
+    )
+    row.replaced_by_id = new_row.id
+    family_id, auth_time = row.family_id, row.auth_time
+    _purge_stale(db, user.id)
+    db.commit()
+    return _token_pair(user.id, family_id, auth_time, new_raw)
+
+
+def logout(db: Session, raw: str) -> None:
+    user_id = _owner_of(db, raw)
+    if user_id is not None and lock_user_row(db, user_id):
+        family_id = db.execute(
+            select(RefreshToken.family_id).where(RefreshToken.token_hash == token_digest(raw))
+        ).scalar()
+        if family_id is not None:
+            revoke_family(db, family_id)
+    db.commit()
+
+
+def logout_all(db: Session, user: User) -> None:
+    lock_user_row(db, user.id)
+    revoke_all_families(db, user.id)
+    db.commit()
+
+
+def _is_device_family(db: Session, family_id) -> bool:
+    return (
+        db.execute(
+            select(RefreshToken.id).where(
+                RefreshToken.family_id == family_id,
+                RefreshToken.parent_family_id.is_not(None),
+            )
+        ).first()
+        is not None
+    )
+
+
+def issue_device_session(
+    db: Session, user: User, client: str, auth_time: int, parent_family_id
+) -> dict:
+    lock_user_row(db, user.id)
+    if _is_device_family(db, parent_family_id):
+        db.rollback()
+        raise DEVICE_FROM_DEVICE
+    _revoke(
+        db,
+        RefreshToken.user_id == user.id,
+        RefreshToken.parent_family_id == parent_family_id,
+    )
+    pair = _start_family(
+        db, user, client, datetime.fromtimestamp(auth_time, UTC), parent_family_id
+    )
+    db.commit()
+    return pair
+
+
+def active_session_clause(user_id_column, family_id):
+    return exists().where(
+        RefreshToken.user_id == user_id_column,
+        RefreshToken.family_id == family_id,
+        RefreshToken.revoked_at.is_(None),
+    )
 
 
 def register(db: Session, request: UserRegister) -> User:
@@ -121,65 +303,3 @@ def register(db: Session, request: UserRegister) -> User:
         raise ALREADY_REGISTERED from None
 
     return user
-
-
-def get_or_create_google_user(db: Session, user_info: dict) -> User:
-    email = user_info["email"].strip().lower()
-
-    user = db.query(User).filter(email_matches(email)).order_by(User.created_at).first()
-
-    if user:
-        if user.account_status != AccountStatus.ACTIVE:
-            raise INACTIVE_ACCOUNT
-        if not user.email_verified:
-            user.password_hash = None
-            user.email_verified = True
-            user.token_version = (user.token_version or 0) + 1
-            db.commit()
-        return user
-
-    first_name = user_info.get("given_name") or "User"
-    last_name = user_info.get("family_name") or ""
-
-    user = User(
-        first_name=first_name,
-        last_name=last_name,
-        username=allocate_username(db, first_name, last_name),
-        email=email,
-        email_verified=True,
-    )
-
-    try:
-        db.add(user)
-        db.commit()
-        db.refresh(user)
-    except IntegrityError:
-        db.rollback()
-        raise HTTPException(status.HTTP_409_CONFLICT, "Could not create account") from None
-
-    return user
-
-
-def verify_google_id_token(raw_token: str) -> dict:
-    client_ids = settings.google_mobile_client_ids
-    if not client_ids:
-        raise GOOGLE_NOT_CONFIGURED
-
-    try:
-        claims = id_token.verify_oauth2_token(raw_token, google_requests.Request(), audience=None)
-    except TransportError:
-        logger.warning("Google certificate fetch failed")
-        raise GOOGLE_UNAVAILABLE from None
-    except ValueError:
-        raise INVALID_GOOGLE_TOKEN from None
-
-    if claims.get("aud") not in client_ids or claims.get("iss") not in GOOGLE_ISSUERS:
-        raise INVALID_GOOGLE_TOKEN
-
-    if not claims.get("email"):
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "No email found")
-
-    if not claims.get("email_verified"):
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Google account email is not verified")
-
-    return claims

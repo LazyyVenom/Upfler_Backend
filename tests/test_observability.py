@@ -94,7 +94,7 @@ def test_500_captured_with_anonymous_id(client, mock_client, obs_routes):
 
 
 def test_500_uses_user_id_from_token(client, mock_client, obs_routes):
-    token = create_access_token({"id": "user-123", "role": "user", "ver": 0})
+    token = create_access_token("user-123", "family-1", 0)
     client.get("/_boom/1", headers={"Authorization": f"Bearer {token}"})
     assert mock_client.capture_exception.call_args.kwargs["distinct_id"] == "user-123"
 

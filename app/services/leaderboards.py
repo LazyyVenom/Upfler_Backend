@@ -1,7 +1,7 @@
 from bisect import bisect_right
 from datetime import date, datetime, time, timedelta
 
-from sqlalchemy import and_, func, or_, select
+from sqlalchemy import Integer, and_, cast, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.models.avatars import UserAvatar
@@ -22,6 +22,8 @@ from app.services.streaks import period_start, previous_period
 from app.services.visibility import active_user_clause
 from app.utils.dates import local_today, resolve_zone
 
+MAX_DAILY_LEADERBOARD_ITEMS = 20
+
 
 def _period_start(period: LeaderboardPeriod, today: date) -> date | None:
     if period == LeaderboardPeriod.WEEK:
@@ -29,6 +31,23 @@ def _period_start(period: LeaderboardPeriod, today: date) -> date | None:
     if period == LeaderboardPeriod.MONTH:
         return today.replace(day=1)
     return None
+
+
+def _daily_capped_count(user_column, id_column, time_column, conditions):
+    day = func.date_trunc("day", time_column)
+    per_day = (
+        select(
+            user_column.label("user_id"),
+            func.least(func.count(id_column), MAX_DAILY_LEADERBOARD_ITEMS).label("capped"),
+        )
+        .where(*conditions)
+        .group_by(user_column, day)
+        .subquery()
+    )
+    return select(
+        per_day.c.user_id.label("user_id"),
+        cast(func.sum(per_day.c.capped), Integer).label("score"),
+    ).group_by(per_day.c.user_id)
 
 
 def _score_query(category: LeaderboardCategory, period: LeaderboardPeriod, user: User):
@@ -49,20 +68,16 @@ def _score_query(category: LeaderboardCategory, period: LeaderboardPeriod, user:
         return query.group_by(RewardEvent.user_id)
 
     if category == LeaderboardCategory.TASKS:
-        query = select(Task.user_id.label("user_id"), func.count(Task.id).label("score")).where(
-            Task.completed.is_(True)
-        )
+        conditions = [Task.completed.is_(True)]
         if start is not None:
-            query = query.where(Task.completed_at >= start)
-        return query.group_by(Task.user_id)
+            conditions.append(Task.completed_at >= start)
+        return _daily_capped_count(Task.user_id, Task.id, Task.completed_at, conditions)
 
     if category == LeaderboardCategory.LEARNINGS:
-        query = select(
-            Learning.user_id.label("user_id"), func.count(Learning.id).label("score")
-        ).where(Learning.deleted_at.is_(None))
+        conditions = [Learning.deleted_at.is_(None)]
         if start is not None:
-            query = query.where(Learning.created_at >= start)
-        return query.group_by(Learning.user_id)
+            conditions.append(Learning.created_at >= start)
+        return _daily_capped_count(Learning.user_id, Learning.id, Learning.created_at, conditions)
 
     fresh = or_(
         *(

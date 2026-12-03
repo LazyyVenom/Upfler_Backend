@@ -10,12 +10,12 @@ from fastapi.testclient import TestClient
 TEST_DB_NAME = f"upfler_test_{uuid.uuid4().hex[:8]}"
 os.environ["DATABASE_URL"] = ADMIN_URL.rsplit("/", 1)[0] + f"/{TEST_DB_NAME}"
 os.environ["EMAIL_SIGNUP_ENABLED"] = "true"
-os.environ.setdefault("SECRET_KEY", "test-secret")
-os.environ.setdefault("SESSION_SECRET_KEY", "test-session")
+os.environ["ENVIRONMENT"] = "test"
+os.environ.setdefault("SECRET_KEY", "test-secret-key-that-is-long-enough-for-hs256-signing")
+os.environ.setdefault("SESSION_SECRET_KEY", "test-session-key-that-is-long-enough-for-cookie-signing")
 os.environ.setdefault("GOOGLE_OAUTH_CLIENT_ID", "test")
 os.environ.setdefault("GOOGLE_OAUTH_CLIENT_SECRET", "test")
 os.environ.setdefault("GOOGLE_REDIRECT_URL", "http://localhost:8000/auth/google/callback")
-os.environ.setdefault("FRONTEND_OAUTH_REDIRECT", "http://localhost:5173/google-callback")
 
 
 @pytest.fixture(scope="session")
@@ -177,3 +177,11 @@ def minutes_habit(client, auth_headers, habit_fixtures, db):
     )
     assert taken.status_code == 201, taken.text
     return template_id
+
+
+@pytest.fixture(autouse=True)
+def rate_limits_off(monkeypatch):
+    from app.core.rate_limit import limiter
+
+    limiter.reset()
+    monkeypatch.setattr(limiter, "enabled", False)

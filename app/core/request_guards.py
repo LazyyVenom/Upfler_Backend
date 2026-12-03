@@ -7,15 +7,26 @@ from fastapi import HTTPException, Request, status
 MAX_PAGE = 10_000
 NUL = "\x00"
 _UNSIGNED_INTEGER = re.compile(r"\s*\+?\d+\s*", re.ASCII)
+_SURROGATE_ESCAPE = re.compile(rb"\\u[dD][89a-fA-F]")
 
 
-def _contains_nul(value) -> bool:
+def _is_bad_string(value: str) -> bool:
+    if NUL in value:
+        return True
+    try:
+        value.encode("utf-8")
+    except UnicodeEncodeError:
+        return True
+    return False
+
+
+def _contains_bad_string(value) -> bool:
     if isinstance(value, str):
-        return NUL in value
+        return _is_bad_string(value)
     if isinstance(value, dict):
-        return any(_contains_nul(k) or _contains_nul(v) for k, v in value.items())
+        return any(_contains_bad_string(k) or _contains_bad_string(v) for k, v in value.items())
     if isinstance(value, list):
-        return any(_contains_nul(item) for item in value)
+        return any(_contains_bad_string(item) for item in value)
     return False
 
 
@@ -48,12 +59,12 @@ async def reject_unsafe_input(request: Request) -> None:
     body = await request.body()
     if b"\x00" in body:
         raise _reject("Request body contains invalid characters")
-    if b"\\u0000" in body:
+    if b"\\u0000" in body or _SURROGATE_ESCAPE.search(body):
         try:
             parsed = json.loads(body)
-        except ValueError:
+        except (ValueError, RecursionError):
             return
-        if _contains_nul(parsed):
+        if _contains_bad_string(parsed):
             raise _reject("Request body contains invalid characters")
 
 
