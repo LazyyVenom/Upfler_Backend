@@ -1,8 +1,7 @@
+from datetime import timedelta
 from uuid import UUID
 
 from fastapi import HTTPException, status
-from datetime import timedelta
-
 from sqlalchemy import case, func, or_
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session

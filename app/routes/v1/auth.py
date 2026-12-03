@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 
 from app.configs.config import settings
 from app.core.dependencies import get_current_user, get_current_user_token
+from app.core.observability import observability
 from app.core.rate_limit import (
     LOGIN_IDENTIFIER,
     LOGIN_IP,
@@ -88,4 +89,6 @@ def register_user(request: UserRegister, db: Session = Depends(get_db)):
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Email sign-up is disabled. Continue with Google.",
         )
-    return issue_session(db, register(db, request))
+    user = register(db, request)
+    observability.capture("user_signed_up", str(user.id), {"method": "password"})
+    return issue_session(db, user)

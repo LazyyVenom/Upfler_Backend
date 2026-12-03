@@ -4,6 +4,7 @@ from fastapi import HTTPException, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.core.observability import observability
 from app.core.security import new_opaque_token, pkce_matches, token_digest
 from app.models.auth_tokens import GoogleAuthCode
 from app.models.users import AccountStatus, User
@@ -95,6 +96,7 @@ def resolve_google_user(db: Session, code: GoogleAuthCode) -> User:
     try:
         db.add(user)
         db.commit()
+        observability.capture("user_signed_up", str(user.id), {"method": "google"})
     except IntegrityError:
         db.rollback()
         user = _find_by_sub(db, code.google_sub)

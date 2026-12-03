@@ -5,6 +5,7 @@ from sqlalchemy import or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.core.observability import observability
 from app.core.security import hash_password, verify_password
 from app.models.avatars import UserAvatar
 from app.models.follows import Follow
@@ -87,3 +88,4 @@ def delete_account(db: Session, user: User, password: str | None, auth_time: int
         raise HTTPException(
             status.HTTP_409_CONFLICT, "Could not delete account, please retry"
         ) from None
+    observability.capture("account_deleted", str(user.id))

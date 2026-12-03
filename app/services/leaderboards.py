@@ -22,7 +22,6 @@ from app.services.streaks import period_start, previous_period
 from app.services.visibility import active_user_clause
 from app.utils.dates import local_today, resolve_zone
 
-
 MAX_DAILY_LEADERBOARD_ITEMS = 20
 
 
