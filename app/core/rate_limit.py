@@ -9,7 +9,6 @@ from fastapi import Depends, HTTPException, Request, status
 from app.core.dependencies import get_current_user
 from app.models.users import User
 
-PROXY_PEERS = frozenset({"127.0.0.1", "::1"})
 SWEEP_EVERY = 1000
 
 
@@ -39,12 +38,7 @@ def too_many_requests(retry_after: int) -> HTTPException:
 
 
 def client_ip(request: Request) -> str:
-    peer = request.client.host if request.client else ""
-    if peer in PROXY_PEERS:
-        forwarded = request.headers.get("x-real-ip", "").strip()
-        if forwarded:
-            return forwarded
-    return peer or "unknown"
+    return request.client.host if request.client and request.client.host else "unknown"
 
 
 class RateLimiter:
@@ -66,7 +60,7 @@ class RateLimiter:
         for key in stale:
             del self._hits[key]
 
-    def hit(self, rule: Rule, subject: str) -> None:
+    def _check(self, rule: Rule, subject: str, record: bool) -> None:
         if not self.enabled:
             return
         key = f"{rule.name}:{subject}"
@@ -81,7 +75,21 @@ class RateLimiter:
             if len(hits) >= rule.limit:
                 retry_after = max(1, math.ceil(hits[0] + rule.window - now))
                 raise too_many_requests(retry_after)
-            hits.append(now)
+            if record:
+                hits.append(now)
+
+    def hit(self, rule: Rule, subject: str) -> None:
+        self._check(rule, subject, record=True)
+
+    def peek(self, rule: Rule, subject: str) -> None:
+        self._check(rule, subject, record=False)
+
+    def record(self, rule: Rule, subject: str) -> None:
+        if not self.enabled:
+            return
+        now = time.monotonic()
+        with self._lock:
+            self._hits.setdefault(f"{rule.name}:{subject}", (rule.window, deque()))[1].append(now)
 
 
 limiter = RateLimiter()

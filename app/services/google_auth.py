@@ -5,7 +5,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.observability import observability
-from app.core.security import new_opaque_token, pkce_matches, token_digest
+from app.core.security import is_opaque_token, new_opaque_token, pkce_matches, token_digest
 from app.models.auth_tokens import GoogleAuthCode
 from app.models.users import AccountStatus, User
 from app.services.auth import INACTIVE_ACCOUNT, email_matches, issue_session
@@ -47,6 +47,8 @@ def create_google_code(db: Session, user_info: dict, platform: str, code_challen
 
 
 def _consume_code(db: Session, raw: str, verifier: str) -> GoogleAuthCode:
+    if not is_opaque_token(raw):
+        raise INVALID_CODE
     row = (
         db.query(GoogleAuthCode)
         .filter(GoogleAuthCode.code_hash == token_digest(raw))

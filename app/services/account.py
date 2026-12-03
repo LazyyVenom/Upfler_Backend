@@ -60,6 +60,7 @@ def change_password(
 
 
 def delete_account(db: Session, user: User, password: str | None, auth_time: int) -> None:
+    _lock_user(db, user)
     require_reauth(user, password, auth_time)
     now = datetime.now(UTC)
     user.account_status = AccountStatus.DELETED

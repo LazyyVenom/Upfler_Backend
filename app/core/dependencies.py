@@ -7,7 +7,7 @@ from app.core.security import decode_access_token
 from app.db.database import get_db
 from app.models.users import AccountStatus, User
 from app.schemas.auth import TokenData
-from app.services.auth import family_is_active
+from app.services.auth import active_session_clause
 
 bearer_scheme = HTTPBearer(auto_error=False)
 
@@ -40,10 +40,11 @@ def get_current_user_token(
 
 
 def _session_user(db: Session, token_data: TokenData) -> User | None:
-    user = db.query(User).filter(User.id == token_data.sub).first()
-    if user is None or not family_is_active(db, user.id, token_data.sid):
-        return None
-    return user
+    return (
+        db.query(User)
+        .filter(User.id == token_data.sub, active_session_clause(User.id, token_data.sid))
+        .first()
+    )
 
 
 def get_current_user(

@@ -13,7 +13,7 @@ from app.core.rate_limit import (
     limit_ip,
     limiter,
 )
-from app.core.security import run_bcrypt, verify_password
+from app.core.security import run_bcrypt, token_digest, verify_password
 from app.db.database import get_db
 from app.models.users import User
 from app.schemas.auth import (
@@ -41,9 +41,12 @@ router = APIRouter(prefix="/auth", tags=["Authentication"])
 
 @router.post("/login", response_model=Token, dependencies=[limit_ip(LOGIN_IP)])
 async def login(user_in: UserLogin, db: Session = Depends(get_db)):
-    limiter.hit(LOGIN_IDENTIFIER, user_in.identifier.strip().lower())
+    identifier_key = token_digest(user_in.identifier.strip().lower())
+    limiter.peek(LOGIN_IDENTIFIER, identifier_key)
     user = await run_in_threadpool(find_login_user, db, user_in.identifier)
     password_ok = await run_bcrypt(verify_password, user_in.password, login_hash_for(user))
+    if user is None or not user.password_hash or not password_ok:
+        limiter.record(LOGIN_IDENTIFIER, identifier_key)
     user = check_login(user, password_ok)
     return await run_in_threadpool(issue_session, db, user)
 
@@ -74,7 +77,7 @@ def device_token(
     token: TokenData = Depends(get_current_user_token),
     db: Session = Depends(get_db),
 ):
-    return issue_device_session(db, user, request.client, token.auth_time)
+    return issue_device_session(db, user, request.client, token.auth_time, token.sid)
 
 
 @router.post(

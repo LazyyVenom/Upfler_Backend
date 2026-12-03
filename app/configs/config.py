@@ -8,7 +8,7 @@ MIN_PRODUCTION_KEY_LENGTH = 32
 
 
 class Settings(BaseSettings):
-    ENVIRONMENT: Literal["development", "test", "production"] = "development"
+    ENVIRONMENT: Literal["development", "test", "production"]
     DATABASE_URL: PostgresDsn
 
     SECRET_KEY: SecretStr

@@ -1,6 +1,7 @@
 import base64
 import hashlib
 import hmac
+import re
 import secrets
 from datetime import UTC, datetime, timedelta
 from functools import cache
@@ -17,15 +18,20 @@ ACCESS_TOKEN_EXPIRE_MINUTES = 15
 REFRESH_TOKEN_EXPIRE_DAYS = 30
 REQUIRED_ACCESS_CLAIMS = ["sub", "sid", "exp", "iat", "auth_time"]
 BCRYPT_CONCURRENCY = 4
+OPAQUE_TOKEN = re.compile(r"[A-Za-z0-9_-]{1,256}")
+
+
+def _password_bytes(password: str) -> bytes:
+    return password.encode("utf-8", "surrogatepass")[:72]
 
 
 def hash_password(password: str) -> str:
-    return bcrypt.hashpw(password.encode()[:72], bcrypt.gensalt()).decode()
+    return bcrypt.hashpw(_password_bytes(password), bcrypt.gensalt()).decode()
 
 
 def verify_password(plain: str, hashed: str) -> bool:
     try:
-        return bcrypt.checkpw(plain.encode()[:72], hashed.encode())
+        return bcrypt.checkpw(_password_bytes(plain), hashed.encode())
     except ValueError:
         return False
 
@@ -77,8 +83,12 @@ def new_opaque_token() -> str:
     return secrets.token_urlsafe(32)
 
 
+def is_opaque_token(value: str) -> bool:
+    return OPAQUE_TOKEN.fullmatch(value) is not None
+
+
 def token_digest(token: str) -> str:
-    return hashlib.sha256(token.encode()).hexdigest()
+    return hashlib.sha256(token.encode("utf-8", "surrogatepass")).hexdigest()
 
 
 def pkce_challenge(verifier: str) -> str:

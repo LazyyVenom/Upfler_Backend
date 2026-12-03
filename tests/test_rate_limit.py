@@ -17,23 +17,25 @@ def limits(monkeypatch):
 
 
 @pytest.fixture()
-def proxied(app):
-    return TestClient(app, client=("127.0.0.1", 50000), raise_server_exceptions=False)
+def at(app):
+    clients = {}
+
+    def client_for(ip):
+        if ip not in clients:
+            clients[ip] = TestClient(app, client=(ip, 50000), raise_server_exceptions=False)
+        return clients[ip]
+
+    return client_for
 
 
-def from_ip(ip):
-    return {"X-Real-IP": ip}
-
-
-def bad_login(client, headers=None, identifier=None):
+def bad_login(client, identifier=None):
     return client.post(
         "/auth/login",
         json={"identifier": identifier or f"nobody{uuid.uuid4().hex[:6]}", "password": "wrong"},
-        headers=headers or {},
     )
 
 
-def register(client, headers=None):
+def register(client):
     suffix = uuid.uuid4().hex[:8]
     return client.post(
         "/auth/register",
@@ -43,73 +45,69 @@ def register(client, headers=None):
             "first_name": "Rate",
             "password": "password123",
         },
-        headers=headers or {},
     )
 
 
-def test_eleventh_login_in_a_minute_is_429(proxied, limits):
-    headers = from_ip("203.0.113.10")
+def test_eleventh_login_in_a_minute_is_429(at, limits):
+    client = at("203.0.113.10")
     for _ in range(10):
-        assert bad_login(proxied, headers).status_code == 401
-    response = bad_login(proxied, headers)
+        assert bad_login(client).status_code == 401
+    response = bad_login(client)
     assert response.status_code == 429
     assert response.json() == TOO_MANY
     assert 1 <= int(response.headers["retry-after"]) <= 60
 
 
-def test_different_ips_are_independent(proxied, limits):
+def test_different_ips_are_independent(at, limits):
     for _ in range(10):
-        bad_login(proxied, from_ip("203.0.113.20"))
-    assert bad_login(proxied, from_ip("203.0.113.20")).status_code == 429
-    assert bad_login(proxied, from_ip("203.0.113.21")).status_code == 401
+        bad_login(at("203.0.113.20"))
+    assert bad_login(at("203.0.113.20")).status_code == 429
+    assert bad_login(at("203.0.113.21")).status_code == 401
 
 
-def test_real_ip_header_ignored_from_non_proxy_peer(app, limits):
-    direct = TestClient(app, client=("198.51.100.7", 50000), raise_server_exceptions=False)
+def test_forwarding_headers_do_not_change_the_key(at, limits):
+    client = at("127.0.0.1")
     for index in range(10):
-        bad_login(direct, from_ip(f"203.0.113.{100 + index}"))
-    assert bad_login(direct, from_ip("203.0.113.250")).status_code == 429
+        client.post(
+            "/auth/login",
+            json={"identifier": f"n{index}", "password": "wrong"},
+            headers={"X-Real-IP": f"203.0.113.{100 + index}"},
+        )
+    assert bad_login(client).status_code == 429
 
 
-def test_login_limited_per_identifier_across_ips(proxied, limits):
+def test_login_limited_per_identifier_across_ips(at, limits):
     identifier = f"target{uuid.uuid4().hex[:6]}"
     for index in range(20):
-        response = bad_login(proxied, from_ip(f"198.18.{index}.1"), identifier)
-        assert response.status_code == 401
-    response = bad_login(proxied, from_ip("198.18.200.1"), identifier.upper())
-    assert response.status_code == 429
+        assert bad_login(at(f"198.18.{index}.1"), identifier).status_code == 401
+    assert bad_login(at("198.18.200.1"), identifier.upper()).status_code == 429
 
 
-def test_register_limited_per_ip(proxied, limits):
-    headers = from_ip("203.0.113.30")
+def test_register_limited_per_ip(at, limits):
+    client = at("203.0.113.30")
     for _ in range(5):
-        assert register(proxied, headers).status_code == 201
-    assert register(proxied, headers).status_code == 429
-    assert register(proxied, from_ip("203.0.113.31")).status_code == 201
+        assert register(client).status_code == 201
+    assert register(client).status_code == 429
+    assert register(at("203.0.113.31")).status_code == 201
 
 
-def test_refresh_limited_per_ip_and_garbage_is_401_before_limit(proxied, limits):
-    headers = from_ip("203.0.113.40")
+def test_refresh_limited_per_ip_and_garbage_is_401_before_limit(at, limits):
+    client = at("203.0.113.40")
     for _ in range(30):
-        response = proxied.post("/auth/refresh-token", json={"refresh_token": "nope"}, headers=headers)
+        response = client.post("/auth/refresh-token", json={"refresh_token": "nope"})
         assert response.status_code == 401
-    response = proxied.post("/auth/refresh-token", json={"refresh_token": "nope"}, headers=headers)
+    response = client.post("/auth/refresh-token", json={"refresh_token": "nope"})
     assert response.status_code == 429
     assert "retry-after" in response.headers
 
 
-def test_google_login_and_exchange_share_limit(proxied, limits):
-    headers = from_ip("203.0.113.50")
+def test_google_login_and_exchange_share_limit(at, limits):
+    client = at("203.0.113.50")
     for _ in range(20):
-        proxied.post(
-            "/auth/google/exchange",
-            json={"code": "x" * 43, "code_verifier": "v" * 64},
-            headers=headers,
-        )
-    response = proxied.get(
+        client.post("/auth/google/exchange", json={"code": "x" * 43, "code_verifier": "v" * 64})
+    response = client.get(
         "/auth/google/login",
         params={"platform": "web", "code_challenge": "c" * 43},
-        headers=headers,
         follow_redirects=False,
     )
     assert response.status_code == 429
@@ -198,6 +196,6 @@ def test_window_expires(limits, monkeypatch):
     limits.hit(rule, "k")
 
 
-def test_disabled_limiter_never_blocks(proxied):
+def test_disabled_limiter_never_blocks(at):
     for _ in range(15):
-        assert bad_login(proxied, from_ip("203.0.113.60")).status_code == 401
+        assert bad_login(at("203.0.113.60")).status_code == 401

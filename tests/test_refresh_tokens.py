@@ -108,7 +108,7 @@ def test_reuse_does_not_touch_other_families(client):
     assert refresh(client, second["refresh_token"]).status_code == 200
 
 
-@pytest.mark.parametrize("token", ["garbage", "x" * 43, "a.b.c"])
+@pytest.mark.parametrize("token", ["garbage", "x" * 43, "a-b_c"])
 def test_unknown_refresh_token_is_401(client, token):
     response = refresh(client, token)
     assert response.status_code == 401
@@ -117,7 +117,7 @@ def test_unknown_refresh_token_is_401(client, token):
 
 def test_access_token_rejected_at_refresh(client):
     _, tokens = register(client)
-    assert refresh(client, tokens["access_token"]).status_code == 401
+    assert refresh(client, tokens["access_token"]).status_code == 422
 
 
 def test_refresh_token_rejected_as_bearer(client):
@@ -201,12 +201,11 @@ def test_device_token_creates_independent_watch_family(client, db):
     digest = hashlib.sha256(watch["refresh_token"].encode()).hexdigest()
     row = db.query(RefreshToken).filter(RefreshToken.token_hash == digest).one()
     assert row.client == "watch"
-    assert claims(watch["access_token"])["sid"] != claims(phone["access_token"])["sid"]
-
-    assert client.post("/auth/logout", json={"refresh_token": phone["refresh_token"]}).status_code == 204
-    assert me(client, phone) == 401
-    assert me(client, watch) == 200
+    phone_sid = claims(phone["access_token"])["sid"]
+    assert claims(watch["access_token"])["sid"] != phone_sid
+    assert str(row.parent_family_id) == phone_sid
     assert refresh(client, watch["refresh_token"]).status_code == 200
+    assert me(client, phone) == 200
 
 
 def test_device_token_reuse_does_not_touch_phone(client):

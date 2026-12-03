@@ -14,6 +14,7 @@ def _within_bcrypt_limit(value: str) -> str:
     return value
 
 
+OpaqueTokenStr = Annotated[str, Field(pattern=r"^[A-Za-z0-9_-]{1,256}$")]
 NormalizedEmail = Annotated[EmailStr, AfterValidator(lambda v: v.lower())]
 PasswordStr = Annotated[str, Field(min_length=8), AfterValidator(_within_bcrypt_limit)]
 
@@ -31,8 +32,8 @@ class TokenData(BaseModel):
 
 
 class UserLogin(BaseModel):
-    identifier: str = Field(min_length=1)
-    password: str = Field(min_length=1)
+    identifier: str = Field(min_length=1, max_length=254)
+    password: str = Field(min_length=1, max_length=256)
 
 
 class UserRegister(BaseModel):
@@ -44,7 +45,7 @@ class UserRegister(BaseModel):
 
 
 class RefreshTokenRequest(BaseModel):
-    refresh_token: str
+    refresh_token: OpaqueTokenStr
 
 
 class DeviceTokenRequest(BaseModel):
@@ -52,5 +53,5 @@ class DeviceTokenRequest(BaseModel):
 
 
 class GoogleCodeExchangeRequest(BaseModel):
-    code: str = Field(min_length=1, max_length=256)
+    code: OpaqueTokenStr
     code_verifier: str = Field(pattern=r"^[A-Za-z0-9._~-]{43,128}$")

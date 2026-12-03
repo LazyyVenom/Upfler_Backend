@@ -2,7 +2,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 
 from fastapi import HTTPException, status
-from sqlalchemy import func, update
+from sqlalchemy import exists, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -11,6 +11,7 @@ from app.core.security import (
     create_access_token,
     dummy_password_hash,
     hash_password,
+    is_opaque_token,
     new_opaque_token,
     token_digest,
 )
@@ -27,6 +28,11 @@ INVALID_REFRESH_TOKEN = HTTPException(
 INACTIVE_ACCOUNT = HTTPException(
     status_code=status.HTTP_403_FORBIDDEN, detail="Account is not active"
 )
+DEVICE_FROM_DEVICE = HTTPException(
+    status_code=status.HTTP_403_FORBIDDEN,
+    detail="Device tokens must be requested from the phone",
+)
+REVOKED_RETENTION = timedelta(days=30)
 ALREADY_REGISTERED = HTTPException(
     status_code=status.HTTP_409_CONFLICT,
     detail="Username or email already registered",
@@ -75,13 +81,26 @@ def _token_pair(user_id, family_id, auth_time: datetime, refresh_token: str) -> 
     }
 
 
+def lock_user_row(db: Session, user_id) -> bool:
+    locked = db.execute(
+        select(User.id).where(User.id == user_id).with_for_update(key_share=True)
+    ).first()
+    return locked is not None
+
+
 def _add_refresh_token(
-    db: Session, user_id, family_id, auth_time: datetime, client: str | None
+    db: Session,
+    user_id,
+    family_id,
+    auth_time: datetime,
+    client: str | None,
+    parent_family_id=None,
 ) -> tuple[RefreshToken, str]:
     raw = new_opaque_token()
     row = RefreshToken(
         user_id=user_id,
         family_id=family_id,
+        parent_family_id=parent_family_id,
         token_hash=token_digest(raw),
         auth_time=auth_time,
         expires_at=_now() + timedelta(days=REFRESH_TOKEN_EXPIRE_DAYS),
@@ -92,21 +111,34 @@ def _add_refresh_token(
     return row, raw
 
 
-def _purge_expired(db: Session, user_id) -> None:
+def _purge_stale(db: Session, user_id) -> None:
+    now = _now()
     db.query(RefreshToken).filter(
-        RefreshToken.user_id == user_id, RefreshToken.expires_at < _now()
+        RefreshToken.user_id == user_id,
+        or_(
+            RefreshToken.expires_at < now,
+            RefreshToken.revoked_at < now - REVOKED_RETENTION,
+        ),
     ).delete(synchronize_session=False)
+
+
+def _start_family(
+    db: Session, user: User, client: str | None, auth_time: datetime | None, parent_family_id=None
+) -> dict:
+    lock_user_row(db, user.id)
+    _purge_stale(db, user.id)
+    family_id = uuid.uuid4()
+    auth_time = auth_time or _now()
+    _, raw = _add_refresh_token(db, user.id, family_id, auth_time, client, parent_family_id)
+    return _token_pair(user.id, family_id, auth_time, raw)
 
 
 def issue_session(
     db: Session, user: User, client: str | None = None, auth_time: datetime | None = None
 ) -> dict:
-    _purge_expired(db, user.id)
-    family_id = uuid.uuid4()
-    auth_time = auth_time or _now()
-    _, raw = _add_refresh_token(db, user.id, family_id, auth_time, client)
+    pair = _start_family(db, user, client, auth_time)
     db.commit()
-    return _token_pair(user.id, family_id, auth_time, raw)
+    return pair
 
 
 def _revoke(db: Session, *conditions) -> None:
@@ -118,7 +150,10 @@ def _revoke(db: Session, *conditions) -> None:
 
 
 def revoke_family(db: Session, family_id) -> None:
-    _revoke(db, RefreshToken.family_id == family_id)
+    _revoke(
+        db,
+        or_(RefreshToken.family_id == family_id, RefreshToken.parent_family_id == family_id),
+    )
 
 
 def revoke_all_families(db: Session, user_id) -> None:
@@ -126,14 +161,35 @@ def revoke_all_families(db: Session, user_id) -> None:
 
 
 def revoke_other_families(db: Session, user_id, keep_family_id) -> None:
-    _revoke(db, RefreshToken.user_id == user_id, RefreshToken.family_id != keep_family_id)
+    _revoke(
+        db,
+        RefreshToken.user_id == user_id,
+        RefreshToken.family_id != keep_family_id,
+        or_(
+            RefreshToken.parent_family_id.is_(None),
+            RefreshToken.parent_family_id != keep_family_id,
+        ),
+    )
+
+
+def _owner_of(db: Session, raw: str):
+    if not is_opaque_token(raw):
+        return None
+    return db.execute(
+        select(RefreshToken.user_id).where(RefreshToken.token_hash == token_digest(raw))
+    ).scalar()
 
 
 def rotate_refresh_token(db: Session, raw: str) -> dict:
+    user_id = _owner_of(db, raw)
+    if user_id is None or not lock_user_row(db, user_id):
+        db.rollback()
+        raise INVALID_REFRESH_TOKEN
+
     row = (
         db.query(RefreshToken)
         .filter(RefreshToken.token_hash == token_digest(raw))
-        .with_for_update()
+        .populate_existing()
         .first()
     )
     if row is None:
@@ -156,44 +212,68 @@ def rotate_refresh_token(db: Session, raw: str) -> dict:
         raise INVALID_REFRESH_TOKEN
 
     new_row, new_raw = _add_refresh_token(
-        db, row.user_id, row.family_id, row.auth_time, row.client
+        db, row.user_id, row.family_id, row.auth_time, row.client, row.parent_family_id
     )
     row.replaced_by_id = new_row.id
     family_id, auth_time = row.family_id, row.auth_time
+    _purge_stale(db, user.id)
     db.commit()
     return _token_pair(user.id, family_id, auth_time, new_raw)
 
 
 def logout(db: Session, raw: str) -> None:
-    family_id = (
-        db.query(RefreshToken.family_id)
-        .filter(RefreshToken.token_hash == token_digest(raw))
-        .scalar()
-    )
-    if family_id is not None:
-        revoke_family(db, family_id)
+    user_id = _owner_of(db, raw)
+    if user_id is not None and lock_user_row(db, user_id):
+        family_id = db.execute(
+            select(RefreshToken.family_id).where(RefreshToken.token_hash == token_digest(raw))
+        ).scalar()
+        if family_id is not None:
+            revoke_family(db, family_id)
     db.commit()
 
 
 def logout_all(db: Session, user: User) -> None:
+    lock_user_row(db, user.id)
     revoke_all_families(db, user.id)
     db.commit()
 
 
-def issue_device_session(db: Session, user: User, client: str, auth_time: int) -> dict:
-    return issue_session(db, user, client=client, auth_time=datetime.fromtimestamp(auth_time, UTC))
-
-
-def family_is_active(db: Session, user_id, family_id) -> bool:
+def _is_device_family(db: Session, family_id) -> bool:
     return (
-        db.query(RefreshToken.id)
-        .filter(
-            RefreshToken.user_id == user_id,
-            RefreshToken.family_id == family_id,
-            RefreshToken.revoked_at.is_(None),
-        )
-        .first()
+        db.execute(
+            select(RefreshToken.id).where(
+                RefreshToken.family_id == family_id,
+                RefreshToken.parent_family_id.is_not(None),
+            )
+        ).first()
         is not None
+    )
+
+
+def issue_device_session(
+    db: Session, user: User, client: str, auth_time: int, parent_family_id
+) -> dict:
+    lock_user_row(db, user.id)
+    if _is_device_family(db, parent_family_id):
+        db.rollback()
+        raise DEVICE_FROM_DEVICE
+    _revoke(
+        db,
+        RefreshToken.user_id == user.id,
+        RefreshToken.parent_family_id == parent_family_id,
+    )
+    pair = _start_family(
+        db, user, client, datetime.fromtimestamp(auth_time, UTC), parent_family_id
+    )
+    db.commit()
+    return pair
+
+
+def active_session_clause(user_id_column, family_id):
+    return exists().where(
+        RefreshToken.user_id == user_id_column,
+        RefreshToken.family_id == family_id,
+        RefreshToken.revoked_at.is_(None),
     )
 
 
