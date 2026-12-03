@@ -21,6 +21,7 @@ REWARD_RULES: dict[RewardSource, RewardBundle] = {
 DAILY_XP_CAPS: dict[RewardSource, int] = {
     RewardSource.TASK_COMPLETE: 300,
     RewardSource.HABIT_COMPLETE: 500,
+    RewardSource.STREAK_DAY: 100,
     RewardSource.LEARNING_CREATE: 200,
     RewardSource.FOCUS_SESSION: 200,
 }
