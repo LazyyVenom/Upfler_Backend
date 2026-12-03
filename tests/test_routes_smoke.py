@@ -7,9 +7,7 @@ GET_ROUTES_REQUIRING_AUTH = [
     "/xp/me",
     "/tasks/me",
     "/goals/me",
-    "/categories",
     "/habits/me",
-    "/habits/templates",
     "/habits/templates/me",
 ]
 
