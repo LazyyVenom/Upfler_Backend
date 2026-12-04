@@ -74,7 +74,7 @@ def meta(html, attr, key):
 
 
 def root(html):
-    match = re.search(r'<div id="root"><main>(.*?)</main>', html, re.S)
+    match = re.search(r'<div id="root"><main data-seo-fallback>(.*?)</main>', html, re.S)
     assert match
     return match.group(1)
 

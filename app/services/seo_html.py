@@ -144,7 +144,7 @@ def _with_root(body: str, content: str) -> str:
 def render_page(shell: str, page: SeoPage) -> str:
     head, rest = _split(shell)
     head = _strip_head(head, robots_only=False)
-    return head + _meta_tags(page) + "\n" + _with_root(rest, f"<main>{page.body}</main>")
+    return head + _meta_tags(page) + "\n" + _with_root(rest, f"<main data-seo-fallback>{page.body}</main>")
 
 
 def render_not_found(shell: str) -> str:
