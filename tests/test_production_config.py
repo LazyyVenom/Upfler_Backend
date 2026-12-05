@@ -18,6 +18,7 @@ def production_settings(**overrides):
         "GOOGLE_REDIRECT_URL": "https://api.upfler.com/auth/google/callback",
         "CORS_ORIGINS": "https://upfler.com",
         "TRUSTED_HOSTS": "api.upfler.com",
+        "APPLE_CLIENT_IDS": "com.upfler.app",
     }
     values.update(overrides)
     return Settings(_env_file=None, **values)
@@ -144,3 +145,17 @@ def test_streamed_body_over_limit_rejected_with_413(client, auth_headers):
 def test_body_under_limit_accepted(client, auth_headers):
     response = client.patch("/users/me", json={"bio": "a" * 400}, headers=auth_headers)
     assert response.status_code == 200
+
+
+def test_apple_client_ids_required_in_production():
+    with pytest.raises(ValidationError, match="APPLE_CLIENT_IDS"):
+        production_settings(APPLE_CLIENT_IDS="")
+
+
+def test_apple_client_ids_are_split():
+    assert production_settings(APPLE_CLIENT_IDS="a.b, c.d").APPLE_CLIENT_IDS == ["a.b", "c.d"]
+
+
+def test_partial_apple_revocation_keys_refused():
+    with pytest.raises(ValidationError, match="APPLE_TEAM_ID"):
+        production_settings(APPLE_TEAM_ID="TEAM123456")

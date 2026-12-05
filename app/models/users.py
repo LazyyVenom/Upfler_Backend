@@ -47,6 +47,8 @@ class User(Base):
     email_verified = Column(Boolean, default=False)
     xp_points = Column(Integer, default=0)
     google_sub = Column(Text, nullable=True, unique=True)
+    apple_sub = Column(Text, nullable=True, unique=True)
+    apple_refresh_token = Column(Text, nullable=True)
     timezone = Column(Text, nullable=False, server_default="UTC", default="UTC")
     accent_color = Column(String(16), nullable=True)
     theme = Column(String(8), nullable=True)

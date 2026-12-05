@@ -13,6 +13,7 @@ from app.models.posts import Post
 from app.models.social_profiles import SocialProfile
 from app.models.users import AccountStatus, User
 from app.schemas.account import SocialProfileItem, SocialProfileResponse
+from app.services.apple_auth import revoke_refresh_token
 from app.services.auth import revoke_all_families, revoke_other_families
 
 REAUTH_WINDOW = timedelta(minutes=10)
@@ -63,6 +64,7 @@ def delete_account(db: Session, user: User, password: str | None, auth_time: int
     _lock_user(db, user)
     require_reauth(user, password, auth_time)
     now = datetime.now(UTC)
+    apple_refresh_token = user.apple_refresh_token
     user.account_status = AccountStatus.DELETED
     user.deleted_at = now
     user.username = f"deleted_{user.id.hex}"
@@ -72,6 +74,8 @@ def delete_account(db: Session, user: User, password: str | None, auth_time: int
     user.bio = None
     user.password_hash = None
     user.google_sub = None
+    user.apple_sub = None
+    user.apple_refresh_token = None
     user.country_code = None
     revoke_all_families(db, user.id)
     db.query(SocialProfile).filter(SocialProfile.user_id == user.id).delete()
@@ -90,3 +94,5 @@ def delete_account(db: Session, user: User, password: str | None, auth_time: int
             status.HTTP_409_CONFLICT, "Could not delete account, please retry"
         ) from None
     observability.capture("account_deleted", str(user.id))
+    if apple_refresh_token:
+        revoke_refresh_token(apple_refresh_token)

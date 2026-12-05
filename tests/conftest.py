@@ -15,6 +15,7 @@ os.environ.setdefault("SECRET_KEY", "test-secret-key-that-is-long-enough-for-hs2
 os.environ.setdefault("SESSION_SECRET_KEY", "test-session-key-that-is-long-enough-for-cookie-signing")
 os.environ.setdefault("GOOGLE_OAUTH_CLIENT_ID", "test")
 os.environ.setdefault("GOOGLE_OAUTH_CLIENT_SECRET", "test")
+os.environ.setdefault("APPLE_CLIENT_IDS", "com.upfler.app")
 os.environ.setdefault("GOOGLE_REDIRECT_URL", "http://localhost:8000/auth/google/callback")
 
 
