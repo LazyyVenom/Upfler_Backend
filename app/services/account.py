@@ -1,20 +1,25 @@
 from datetime import UTC, datetime, timedelta
 
 from fastapi import HTTPException, status
-from sqlalchemy import or_
+from sqlalchemy import and_, delete, exists, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.observability import observability
+from app.core.observability.person_deletion import delete_person
 from app.core.security import hash_password, verify_password
-from app.models.avatars import UserAvatar
-from app.models.follows import Follow
+from app.models.auth_tokens import GoogleAuthCode
+from app.models.bookmarks import Bookmark, BookmarkTarget
+from app.models.habits.habit_loggings import HabitLogging
+from app.models.habits.habit_templates import HabitTemplate
+from app.models.habits.user_habits import UserHabit
+from app.models.moderation import Report, ReportTargetType
 from app.models.posts import Post
 from app.models.social_profiles import SocialProfile
-from app.models.users import AccountStatus, User
+from app.models.users import User
 from app.schemas.account import SocialProfileItem, SocialProfileResponse
 from app.services.apple_auth import revoke_refresh_token
-from app.services.auth import revoke_all_families, revoke_other_families
+from app.services.auth import revoke_other_families
 
 REAUTH_WINDOW = timedelta(minutes=10)
 
@@ -60,39 +65,62 @@ def change_password(
     db.commit()
 
 
+def _private_template_ids(db: Session, user_id) -> list:
+    used_by_others = or_(
+        exists().where(UserHabit.template_id == HabitTemplate.id, UserHabit.user_id != user_id),
+        exists().where(
+            HabitLogging.template_id == HabitTemplate.id, HabitLogging.user_id != user_id
+        ),
+        exists().where(
+            Bookmark.target_type == BookmarkTarget.HABIT_TEMPLATE.value,
+            Bookmark.target_id == HabitTemplate.id,
+            Bookmark.user_id != user_id,
+        ),
+    )
+    rows = db.query(HabitTemplate.id).filter(
+        HabitTemplate.creator_id == user_id,
+        HabitTemplate.is_approved.isnot(True),
+        ~used_by_others,
+    )
+    return [row.id for row in rows]
+
+
+def _purge_user(db: Session, user: User) -> None:
+    post_ids = select(Post.id).where(Post.user_id == user.id).scalar_subquery()
+    db.query(Report).filter(
+        or_(
+            and_(Report.target_type == ReportTargetType.USER, Report.target_id == user.id),
+            and_(Report.target_type == ReportTargetType.POST, Report.target_id.in_(post_ids)),
+        )
+    ).delete(synchronize_session=False)
+    db.query(Bookmark).filter(
+        Bookmark.target_type == BookmarkTarget.POST.value, Bookmark.target_id.in_(post_ids)
+    ).delete(synchronize_session=False)
+    if user.google_sub:
+        db.query(GoogleAuthCode).filter(GoogleAuthCode.google_sub == user.google_sub).delete(
+            synchronize_session=False
+        )
+    template_ids = _private_template_ids(db, user.id)
+    db.execute(delete(User).where(User.id == user.id))
+    if template_ids:
+        db.execute(delete(HabitTemplate).where(HabitTemplate.id.in_(template_ids)))
+
+
 def delete_account(db: Session, user: User, password: str | None, auth_time: int) -> None:
     _lock_user(db, user)
     require_reauth(user, password, auth_time)
-    now = datetime.now(UTC)
+    user_id = str(user.id)
     apple_refresh_token = user.apple_refresh_token
-    user.account_status = AccountStatus.DELETED
-    user.deleted_at = now
-    user.username = f"deleted_{user.id.hex}"
-    user.email = f"deleted+{user.id.hex}@deleted.invalid"
-    user.first_name = "Deleted"
-    user.last_name = None
-    user.bio = None
-    user.password_hash = None
-    user.google_sub = None
-    user.apple_sub = None
-    user.apple_refresh_token = None
-    user.country_code = None
-    revoke_all_families(db, user.id)
-    db.query(SocialProfile).filter(SocialProfile.user_id == user.id).delete()
-    db.query(Follow).filter(
-        or_(Follow.follower_id == user.id, Follow.following_id == user.id)
-    ).delete()
-    db.query(UserAvatar).filter(UserAvatar.user_id == user.id).delete()
-    db.query(Post).filter(Post.user_id == user.id, Post.deleted_at.is_(None)).update(
-        {Post.deleted_at: now}
-    )
     try:
+        _purge_user(db, user)
         db.commit()
     except IntegrityError:
         db.rollback()
         raise HTTPException(
             status.HTTP_409_CONFLICT, "Could not delete account, please retry"
         ) from None
-    observability.capture("account_deleted", str(user.id))
+    db.expunge_all()
     if apple_refresh_token:
         revoke_refresh_token(apple_refresh_token)
+    observability.capture("account_deleted", user_id, {"$process_person_profile": False})
+    delete_person(user_id)

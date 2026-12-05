@@ -106,8 +106,7 @@ def test_delete_account_blocks_access_and_frees_username(client, auth_headers, d
     )
     assert deleted.status_code == 204
     db.expire_all()
-    cleared = db.get(User, user_id)
-    assert cleared.country_code is None
+    assert db.get(User, user_id) is None
     assert client.get("/users/me", headers=auth_headers).status_code in (401, 403)
     assert client.get(f"/users/username-available?username={username}").json()["available"] is True
 

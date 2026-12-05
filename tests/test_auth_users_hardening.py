@@ -138,24 +138,6 @@ def test_password_change_revokes_other_sessions(client):
     assert login.status_code == 200
 
 
-def test_delete_account_not_blocked_by_username_squatter(client, db):
-    from app.models.users import User
-
-    victim, victim_body = register(client)
-    squatter, squatter_body = register(client)
-    victim_user = db.query(User).filter(User.username == victim_body["username"]).one()
-    squatter_user = db.query(User).filter(User.username == squatter_body["username"]).one()
-    squatter_user.username = f"deleted_{victim_user.id.hex[:12]}"
-    db.commit()
-    response = client.request(
-        "DELETE",
-        "/users/me",
-        json={"current_password": victim_body["password"]},
-        headers=headers_for(victim),
-    )
-    assert response.status_code == 204
-
-
 def test_update_username_race_maps_to_409(client, monkeypatch):
     import app.services.users as users_service
 

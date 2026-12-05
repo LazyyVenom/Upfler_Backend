@@ -106,7 +106,10 @@ def test_account_deleted_event(client, db, posthog):
     calls = events(posthog, "account_deleted")
     assert len(calls) == 1
     assert calls[0].kwargs["distinct_id"] == uid
-    assert calls[0].kwargs["properties"] == {"environment": settings.POSTHOG_ENVIRONMENT}
+    assert calls[0].kwargs["properties"] == {
+        "environment": settings.POSTHOG_ENVIRONMENT,
+        "$process_person_profile": False,
+    }
 
 
 def test_posthog_failure_does_not_break_signup(client, posthog):

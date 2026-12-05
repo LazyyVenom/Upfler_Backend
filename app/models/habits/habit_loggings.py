@@ -28,7 +28,7 @@ class HabitLogging(Base):
 
     id = Column(Uuid, primary_key=True, server_default=text("gen_random_uuid()"))
     template_id = Column(ForeignKey("habit_templates.id"), nullable=False, index=True)
-    user_id = Column(ForeignKey("users.id"), nullable=False, index=True)
+    user_id = Column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     status = Column(Enum(Status), default=Status.COMPLETE)
     value = Column(Float, nullable=False)
     date = Column(Date, server_default=text("CURRENT_DATE"), nullable=False)

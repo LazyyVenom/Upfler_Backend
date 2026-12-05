@@ -22,7 +22,7 @@ class UserHabit(Base):
 
     id = Column(Uuid, primary_key=True, server_default=text("gen_random_uuid()"))
     template_id = Column(ForeignKey("habit_templates.id"), nullable=False, index=True)
-    user_id = Column(ForeignKey("users.id"), nullable=False, index=True)
+    user_id = Column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     publishing_type = Column(Enum(PublishingType), default=PublishingType.PUBLIC)
     target_value = Column(Float, nullable=False)
     is_active = Column(Boolean, default=True)

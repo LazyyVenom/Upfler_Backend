@@ -180,7 +180,7 @@ def test_google_user_delete_recent_and_stale(client, db):
     assert response.json() == SIGN_IN_AGAIN
 
     user, fresh = google_user(db, minutes_ago=0)
+    user_id = user.id
     assert delete(client, fresh).status_code == 204
     db.expire_all()
-    db.refresh(user)
-    assert user.google_sub is None
+    assert db.get(type(user), user_id) is None

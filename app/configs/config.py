@@ -32,6 +32,8 @@ class Settings(BaseSettings):
     POSTHOG_HOST: str = "https://us.i.posthog.com"
     POSTHOG_ENVIRONMENT: str = "development"
     POSTHOG_OTEL_ENABLED: bool = True
+    POSTHOG_PERSONAL_API_KEY: SecretStr = SecretStr("")
+    POSTHOG_PROJECT_ID: str = ""
     BASE_DIR: Path = Path(__file__).parent.parent.parent
     WEB_INDEX_HTML: Path = Path("/var/www/upfler/shell.html")
 
@@ -77,6 +79,14 @@ class Settings(BaseSettings):
     @property
     def apple_revocation_enabled(self) -> bool:
         return bool(self.APPLE_TEAM_ID)
+
+    @property
+    def posthog_person_deletion_enabled(self) -> bool:
+        return bool(self.POSTHOG_PERSONAL_API_KEY.get_secret_value() and self.POSTHOG_PROJECT_ID)
+
+    @property
+    def posthog_api_host(self) -> str:
+        return self.POSTHOG_HOST.rstrip("/").replace(".i.posthog.com", ".posthog.com")
 
 
 settings = Settings()
