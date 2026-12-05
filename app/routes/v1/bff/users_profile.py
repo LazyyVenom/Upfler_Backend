@@ -17,5 +17,5 @@ def get_user_profile(
     db: Session = Depends(get_db),
     user: User | None = Depends(get_optional_current_user),
 ):
-    target = get_user_by_username(db, username)
+    target = get_user_by_username(db, username, user)
     return build_user_profile(db, user, target)

@@ -11,6 +11,7 @@ from app.models.rewards import RewardSource
 from app.models.users import User
 from app.schemas.learnings import LearningCreate, LearningDetailResponse, LearningUpdate
 from app.schemas.rewards import RewardSummary
+from app.services.blocks import is_blocked_between
 from app.services.post_visibility import visible_post_clause
 from app.services.posts import build_author_info
 from app.services.rewards import award, revoke
@@ -124,6 +125,8 @@ def get_learning_detail(
     is_owner = viewer_id is not None and owner is not None and owner.id == viewer_id
 
     visible = False
+    if owner is not None and is_blocked_between(db, viewer_id, owner.id):
+        owner = None
     if owner is not None and (is_owner or is_active_user(owner)):
         if is_owner or learning.publishing_type == PublishingType.PUBLIC:
             visible = True

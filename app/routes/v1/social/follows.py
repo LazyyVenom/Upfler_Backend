@@ -38,7 +38,7 @@ def get_followers_by_username(
     db: Session = Depends(get_db),
     user: User | None = Depends(get_optional_current_user),
 ):
-    target = get_user_by_username(db, username)
+    target = get_user_by_username(db, username, user)
     return paginate(build_followers_query(db, target.id, user.id if user else None))
 
 
@@ -48,7 +48,7 @@ def get_following_by_username(
     db: Session = Depends(get_db),
     user: User | None = Depends(get_optional_current_user),
 ):
-    target = get_user_by_username(db, username)
+    target = get_user_by_username(db, username, user)
     return paginate(build_following_query(db, target.id, user.id if user else None))
 
 

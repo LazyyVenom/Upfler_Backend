@@ -18,6 +18,7 @@ from app.schemas.leaderboards import (
     LeaderboardPeriod,
     LeaderboardScope,
 )
+from app.services.blocks import not_blocked_clause
 from app.services.streaks import period_start, previous_period
 from app.services.visibility import active_user_clause
 from app.utils.dates import local_today, resolve_zone
@@ -128,6 +129,7 @@ def get_leaderboard(
         .join(scores, scores.c.user_id == User.id)
         .where(
             active_user_clause(),
+            not_blocked_clause(user.id, User.id),
             scores.c.score > 0,
         )
     )

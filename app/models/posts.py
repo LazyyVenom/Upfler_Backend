@@ -45,6 +45,7 @@ class Post(Base):
     created_at = Column(DateTime(timezone=True), server_default=text("now()"), nullable=False)
     updated_at = Column(DateTime(timezone=True), server_default=text("now()"), onupdate=func.now())
     deleted_at = Column(DateTime(timezone=True), nullable=True)
+    hidden_at = Column(DateTime(timezone=True), nullable=True)
 
     author = relationship("User", foreign_keys=[user_id])
     attachments = relationship(

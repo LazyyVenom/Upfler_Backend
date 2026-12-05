@@ -12,6 +12,7 @@ from .habits.user_habits import UserHabit
 from .icons import Icon
 from .learnings import Learning
 from .levels import Level
+from .moderation import Block, Report, ReportReason, ReportStatus, ReportTargetType
 from .notifications import Notification, NotificationPreferences, NotificationType
 from .pets import PetDailyVisit, PetSpecies, UserPet
 from .posts import AttachmentType, Post, PostAttachment, PostReaction, ReactionType
@@ -27,6 +28,7 @@ from .users import User
 __all__ = [
     "AttachmentType",
     "AvatarAsset",
+    "Block",
     "Bookmark",
     "BookmarkTarget",
     "Category",
@@ -55,6 +57,10 @@ __all__ = [
     "Quote",
     "QuoteCategory",
     "RefreshToken",
+    "Report",
+    "ReportReason",
+    "ReportStatus",
+    "ReportTargetType",
     "ReactionType",
     "RewardEvent",
     "RewardSource",

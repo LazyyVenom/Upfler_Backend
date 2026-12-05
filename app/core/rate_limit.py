@@ -28,6 +28,7 @@ APPLE_IP = Rule("apple-ip", 20, 60)
 SENSITIVE = Rule("sensitive", 5, 3600)
 POSTS = Rule("posts", 20, 3600)
 SOCIAL_TOGGLE = Rule("social-toggle", 120, 60)
+REPORTS = Rule("reports", 30, 3600)
 
 
 def too_many_requests(retry_after: int) -> HTTPException:
