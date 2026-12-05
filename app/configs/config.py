@@ -22,6 +22,10 @@ class Settings(BaseSettings):
     EMAIL_SIGNUP_ENABLED: bool = False
     WEB_GOOGLE_REDIRECT: str = "https://upfler.com/google-callback"
     MOBILE_GOOGLE_REDIRECT: str = "upfler://auth"
+    APPLE_CLIENT_IDS: Annotated[list[str], NoDecode] = []
+    APPLE_TEAM_ID: str = ""
+    APPLE_KEY_ID: str = ""
+    APPLE_PRIVATE_KEY: SecretStr = SecretStr("")
     CORS_ORIGINS: Annotated[list[str], NoDecode] = ["http://localhost:5173"]
     TRUSTED_HOSTS: Annotated[list[str], NoDecode] = ["*"]
     POSTHOG_API_KEY: str = ""
@@ -33,7 +37,7 @@ class Settings(BaseSettings):
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
-    @field_validator("CORS_ORIGINS", "TRUSTED_HOSTS", mode="before")
+    @field_validator("CORS_ORIGINS", "TRUSTED_HOSTS", "APPLE_CLIENT_IDS", mode="before")
     @classmethod
     def split_list(cls, value):
         if isinstance(value, str):
@@ -41,9 +45,20 @@ class Settings(BaseSettings):
         return value
 
     @model_validator(mode="after")
+    def check_apple_revocation(self):
+        parts = (self.APPLE_TEAM_ID, self.APPLE_KEY_ID, self.APPLE_PRIVATE_KEY.get_secret_value())
+        if any(parts) and not all(parts):
+            raise ValueError(
+                "APPLE_TEAM_ID, APPLE_KEY_ID and APPLE_PRIVATE_KEY must be set together"
+            )
+        return self
+
+    @model_validator(mode="after")
     def check_production(self):
         if self.ENVIRONMENT != "production":
             return self
+        if not self.APPLE_CLIENT_IDS:
+            raise ValueError("APPLE_CLIENT_IDS must be set in production")
         for name in ("SECRET_KEY", "SESSION_SECRET_KEY"):
             if len(getattr(self, name).get_secret_value()) < MIN_PRODUCTION_KEY_LENGTH:
                 raise ValueError(
@@ -58,6 +73,10 @@ class Settings(BaseSettings):
     @property
     def is_production(self) -> bool:
         return self.ENVIRONMENT == "production"
+
+    @property
+    def apple_revocation_enabled(self) -> bool:
+        return bool(self.APPLE_TEAM_ID)
 
 
 settings = Settings()

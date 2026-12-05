@@ -14,6 +14,7 @@ from app.core.http_guards import BodySizeLimitMiddleware, SecurityHeadersMiddlew
 from app.core.observability import observability
 from app.core.request_guards import json_safe, reject_unsafe_input
 from app.routes.v1 import (
+    apple_auth,
     auth,
     avatars,
     bookmarks,
@@ -54,6 +55,7 @@ ROUTERS = (
     users_interests.router,
     auth.router,
     google_auth.router,
+    apple_auth.router,
     xp.router,
     rewards.router,
     tasks.router,

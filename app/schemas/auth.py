@@ -55,3 +55,11 @@ class DeviceTokenRequest(BaseModel):
 class GoogleCodeExchangeRequest(BaseModel):
     code: OpaqueTokenStr
     code_verifier: str = Field(pattern=r"^[A-Za-z0-9._~-]{43,128}$")
+
+
+class AppleSignInRequest(BaseModel):
+    identity_token: str = Field(min_length=1, max_length=4096)
+    nonce: str = Field(pattern=r"^[A-Za-z0-9._~-]{32,128}$")
+    authorization_code: str | None = Field(default=None, pattern=r"^[A-Za-z0-9._-]{1,512}$")
+    first_name: str | None = Field(default=None, max_length=50)
+    last_name: str | None = Field(default=None, max_length=50)
