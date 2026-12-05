@@ -33,6 +33,7 @@ from app.schemas.social.posts import (
     ReactionToggleResponse,
     UserReactions,
 )
+from app.services.blocks import not_blocked_clause
 from app.services.bookmarks import get_bookmarked_post_ids
 from app.services.notifications import notify, retract, retract_entity
 from app.services.post_visibility import visible_post_clause
@@ -87,6 +88,7 @@ def _reaction_state(
         .filter(
             PostReaction.post_id.in_(post_ids),
             active_user_clause(),
+            not_blocked_clause(viewer_id, PostReaction.user_id),
         )
         .group_by(PostReaction.post_id, PostReaction.reaction_type)
         .all()
@@ -316,7 +318,15 @@ def get_user_posts(
     exclude_post_id: UUID | None = None,
 ) -> FeedListResponse:
     viewer_id = current_user.id if current_user else None
-    author_id = db.query(User.id).filter(User.username == username, active_user_clause()).scalar()
+    author_id = (
+        db.query(User.id)
+        .filter(
+            User.username == username,
+            active_user_clause(),
+            not_blocked_clause(viewer_id, User.id),
+        )
+        .scalar()
+    )
     if author_id is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "User not found")
 

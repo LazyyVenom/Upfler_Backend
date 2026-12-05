@@ -2,7 +2,7 @@ from datetime import timedelta
 from uuid import UUID
 
 from fastapi import HTTPException, status
-from sqlalchemy import case, func, or_
+from sqlalchemy import and_, case, func, or_
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -16,6 +16,7 @@ from app.models.notifications import (
 )
 from app.models.users import User
 from app.schemas.notifications import NotificationActor, NotificationResponse
+from app.services.blocks import is_blocked_between, not_blocked_clause
 from app.services.visibility import active_user_clause
 
 
@@ -65,6 +66,8 @@ def notify(
     payload: dict | None = None,
 ) -> None:
     if actor_id is not None and actor_id == user_id:
+        return
+    if actor_id is not None and is_blocked_between(db, user_id, actor_id):
         return
     category = CATEGORY_BY_TYPE[type]
     if category == NotificationCategory.SOCIAL:
@@ -145,10 +148,10 @@ def retract_entity(db: Session, user_id: UUID, type: NotificationType, entity_id
     ).delete(synchronize_session=False)
 
 
-def _actor_visible():
+def _actor_visible(user_id: UUID):
     return or_(
         Notification.actor_id.is_(None),
-        active_user_clause(),
+        and_(active_user_clause(), not_blocked_clause(user_id, Notification.actor_id)),
     )
 
 
@@ -159,7 +162,7 @@ def build_notifications_query(
         db.query(Notification, User, UserAvatar.svg_data)
         .outerjoin(User, User.id == Notification.actor_id)
         .outerjoin(UserAvatar, UserAvatar.user_id == Notification.actor_id)
-        .filter(Notification.user_id == user_id, _actor_visible())
+        .filter(Notification.user_id == user_id, _actor_visible(user_id))
     )
     if category:
         query = query.filter(Notification.category == category.value)
@@ -195,7 +198,7 @@ def unread_count(db: Session, user_id: UUID) -> int:
         .filter(
             Notification.user_id == user_id,
             Notification.read_at.is_(None),
-            _actor_visible(),
+            _actor_visible(user_id),
         )
         .scalar()
     )

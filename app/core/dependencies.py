@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.core.security import decode_access_token
 from app.db.database import get_db
-from app.models.users import AccountStatus, User
+from app.models.users import AccountStatus, AccountType, User
 from app.schemas.auth import TokenData
 from app.services.auth import active_session_clause
 
@@ -72,4 +72,10 @@ def get_optional_current_user(
     user = _session_user(db, token_data)
     if user is None or user.account_status != AccountStatus.ACTIVE:
         return None
+    return user
+
+
+def get_admin_user(user: User = Depends(get_current_user)) -> User:
+    if user.account_type != AccountType.ADMIN:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Admin access required")
     return user

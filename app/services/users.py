@@ -1,4 +1,5 @@
 import secrets
+from uuid import UUID
 
 from fastapi import HTTPException, status
 from sqlalchemy import func
@@ -9,6 +10,7 @@ from app.models.avatars import UserAvatar
 from app.models.social_profiles import SocialProfile
 from app.models.users import AccountStatus, User
 from app.schemas.users import UserPatch
+from app.services.blocks import not_blocked_clause
 from app.services.visibility import active_user_clause
 from app.utils.username import (
     USERNAME_MIN_LENGTH,
@@ -48,12 +50,13 @@ def serialize_user(db: Session, user: User) -> dict:
     }
 
 
-def get_user_by_username(db: Session, username: str) -> User:
+def get_user_by_username(db: Session, username: str, viewer: User | None = None) -> User:
     user = (
         db.query(User)
         .filter(
             User.username == username,
             active_user_clause(),
+            not_blocked_clause(viewer.id if viewer else None, User.id),
         )
         .first()
     )
@@ -93,7 +96,7 @@ def update_user(db: Session, user: User, request: UserPatch) -> User:
     return user
 
 
-def search_users(db: Session, query: str | None) -> Query:
+def search_users(db: Session, query: str | None, viewer_id: UUID) -> Query:
     users = (
         db.query(
             User.username,
@@ -102,7 +105,7 @@ def search_users(db: Session, query: str | None) -> Query:
             UserAvatar.svg_data.label("avatar_url"),
         )
         .outerjoin(UserAvatar, User.id == UserAvatar.user_id)
-        .filter(active_user_clause())
+        .filter(active_user_clause(), not_blocked_clause(viewer_id, User.id))
     )
 
     if query:

@@ -7,6 +7,7 @@ from app.models.enums import PublishingType
 from app.models.follows import Follow
 from app.models.posts import Post
 from app.models.users import User
+from app.services.blocks import not_blocked_clause
 from app.services.visibility import active_user_clause
 
 
@@ -25,11 +26,12 @@ def mutual_follow_clause(viewer_id: UUID):
 
 
 def visible_post_clause(viewer_id: UUID | None):
-    base = and_(Post.deleted_at.is_(None), active_author_clause())
+    base = and_(Post.deleted_at.is_(None), Post.hidden_at.is_(None), active_author_clause())
     if viewer_id is None:
         return and_(base, Post.publishing_type == PublishingType.PUBLIC)
     return and_(
         base,
+        not_blocked_clause(viewer_id, Post.user_id),
         or_(
             Post.user_id == viewer_id,
             Post.publishing_type == PublishingType.PUBLIC,

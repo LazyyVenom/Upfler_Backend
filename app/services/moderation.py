@@ -1,0 +1,239 @@
+from uuid import UUID
+
+from fastapi import HTTPException, status
+from sqlalchemy import func
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.orm import Session, aliased
+
+from app.core.observability import observability
+from app.models.moderation import Report, ReportStatus, ReportTargetType
+from app.models.posts import Post
+from app.models.users import AccountStatus, User
+from app.schemas.moderation import ReportCreate, ReportOut, ReportResolveResult
+from app.services.blocks import not_blocked_clause
+from app.services.post_visibility import visible_post_clause
+from app.services.visibility import active_user_clause
+
+AUTO_HIDE_THRESHOLD = 3
+PREVIEW_LIMIT = 280
+
+
+def _open_report_count(db: Session, target_type: ReportTargetType, target_id: UUID) -> int:
+    return (
+        db.query(func.count(func.distinct(Report.reporter_id)))
+        .filter(
+            Report.target_type == target_type,
+            Report.target_id == target_id,
+            Report.status == ReportStatus.OPEN,
+        )
+        .scalar()
+    )
+
+
+def _file_report(
+    db: Session,
+    reporter: User,
+    target_type: ReportTargetType,
+    target_id: UUID,
+    data: ReportCreate,
+) -> UUID | None:
+    return db.execute(
+        insert(Report)
+        .values(
+            reporter_id=reporter.id,
+            target_type=target_type,
+            target_id=target_id,
+            reason=data.reason,
+            details=data.details,
+        )
+        .on_conflict_do_nothing(constraint="report_target_uc")
+        .returning(Report.id)
+    ).scalar()
+
+
+def _announce(
+    reporter: User,
+    report_id: UUID,
+    target_type: ReportTargetType,
+    target_id: UUID,
+    data: ReportCreate,
+    open_reports: int,
+    auto_hidden: bool,
+) -> None:
+    observability.capture(
+        "content_reported",
+        str(reporter.id),
+        {
+            "report_id": str(report_id),
+            "target_type": target_type.value,
+            "target_id": str(target_id),
+            "reason": data.reason.value,
+            "has_details": data.details is not None,
+            "open_reports": open_reports,
+            "auto_hidden": auto_hidden,
+        },
+    )
+
+
+def report_post(db: Session, reporter: User, post_id: UUID, data: ReportCreate) -> None:
+    post = (
+        db.query(Post)
+        .filter(Post.id == post_id, visible_post_clause(reporter.id))
+        .with_for_update()
+        .first()
+    )
+    if post is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Post not found")
+    if post.user_id == reporter.id:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "You can't report your own post")
+
+    report_id = _file_report(db, reporter, ReportTargetType.POST, post.id, data)
+    if report_id is None:
+        db.commit()
+        return
+    open_reports = _open_report_count(db, ReportTargetType.POST, post.id)
+    auto_hidden = open_reports >= AUTO_HIDE_THRESHOLD
+    if auto_hidden:
+        post.hidden_at = func.now()
+    db.commit()
+    _announce(reporter, report_id, ReportTargetType.POST, post.id, data, open_reports, auto_hidden)
+
+
+def report_user(db: Session, reporter: User, username: str, data: ReportCreate) -> None:
+    target = (
+        db.query(User)
+        .filter(
+            User.username == username,
+            active_user_clause(),
+            not_blocked_clause(reporter.id, User.id),
+        )
+        .first()
+    )
+    if target is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "User not found")
+    if target.id == reporter.id:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "You can't report yourself")
+
+    report_id = _file_report(db, reporter, ReportTargetType.USER, target.id, data)
+    db.commit()
+    if report_id is None:
+        return
+    open_reports = _open_report_count(db, ReportTargetType.USER, target.id)
+    _announce(reporter, report_id, ReportTargetType.USER, target.id, data, open_reports, False)
+
+
+def build_reports_query(db: Session, report_status: ReportStatus | None):
+    reporter = aliased(User)
+    target_user = aliased(User)
+    post_author = aliased(User)
+    counts = (
+        db.query(
+            Report.target_type.label("target_type"),
+            Report.target_id.label("target_id"),
+            func.count(func.distinct(Report.reporter_id)).label("total"),
+        )
+        .group_by(Report.target_type, Report.target_id)
+        .subquery()
+    )
+    query = (
+        db.query(
+            Report,
+            reporter.username.label("reporter_username"),
+            target_user.username.label("target_user_username"),
+            Post.content.label("post_content"),
+            Post.hidden_at.label("post_hidden_at"),
+            post_author.username.label("post_author_username"),
+            counts.c.total.label("target_report_count"),
+        )
+        .outerjoin(reporter, reporter.id == Report.reporter_id)
+        .outerjoin(
+            target_user,
+            (Report.target_type == ReportTargetType.USER) & (target_user.id == Report.target_id),
+        )
+        .outerjoin(
+            Post, (Report.target_type == ReportTargetType.POST) & (Post.id == Report.target_id)
+        )
+        .outerjoin(post_author, post_author.id == Post.user_id)
+        .join(
+            counts,
+            (counts.c.target_type == Report.target_type) & (counts.c.target_id == Report.target_id),
+        )
+    )
+    if report_status is not None:
+        query = query.filter(Report.status == report_status)
+    return query.order_by(Report.created_at.asc(), Report.id)
+
+
+def to_report_out(rows) -> list[ReportOut]:
+    items = []
+    for row in rows:
+        report = row.Report
+        is_post = report.target_type == ReportTargetType.POST
+        preview = row.post_content if is_post else None
+        items.append(
+            ReportOut(
+                id=report.id,
+                target_type=report.target_type,
+                target_id=report.target_id,
+                reason=report.reason,
+                details=report.details,
+                status=report.status,
+                created_at=report.created_at,
+                resolved_at=report.resolved_at,
+                reporter_username=row.reporter_username,
+                target_username=row.post_author_username if is_post else row.target_user_username,
+                target_preview=preview[:PREVIEW_LIMIT] if preview else None,
+                target_hidden=is_post and row.post_hidden_at is not None,
+                target_report_count=row.target_report_count,
+            )
+        )
+    return items
+
+
+def _remove_target(db: Session, report: Report) -> None:
+    if report.target_type == ReportTargetType.POST:
+        db.query(Post).filter(Post.id == report.target_id, Post.deleted_at.is_(None)).update(
+            {Post.deleted_at: func.now()}, synchronize_session=False
+        )
+        return
+    db.query(User).filter(User.id == report.target_id).update(
+        {User.account_status: AccountStatus.SUSPENDED}, synchronize_session=False
+    )
+
+
+def _restore_target(db: Session, report: Report) -> None:
+    if report.target_type == ReportTargetType.POST:
+        db.query(Post).filter(Post.id == report.target_id).update(
+            {Post.hidden_at: None}, synchronize_session=False
+        )
+
+
+def resolve_report(db: Session, admin: User, report_id: UUID, action: str) -> ReportResolveResult:
+    report = db.query(Report).filter(Report.id == report_id).with_for_update().first()
+    if report is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Report not found")
+
+    new_status = ReportStatus.REMOVED if action == "remove" else ReportStatus.DISMISSED
+    if new_status == ReportStatus.REMOVED:
+        _remove_target(db, report)
+    else:
+        _restore_target(db, report)
+
+    resolved = (
+        db.query(Report)
+        .filter(
+            Report.target_type == report.target_type,
+            Report.target_id == report.target_id,
+            Report.status == ReportStatus.OPEN,
+        )
+        .update(
+            {
+                Report.status: new_status,
+                Report.resolved_at: func.now(),
+                Report.resolved_by: admin.id,
+            },
+            synchronize_session=False,
+        )
+    )
+    db.commit()
+    return ReportResolveResult(resolved=resolved, status=new_status)

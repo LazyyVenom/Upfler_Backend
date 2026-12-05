@@ -52,7 +52,7 @@ def get_public_user_habit_stats(
     db: Session = Depends(get_db),
     user: User | None = Depends(get_optional_current_user),
 ):
-    target_user = get_user_by_username(db, username)
+    target_user = get_user_by_username(db, username, user)
 
     is_friend = bool(user and is_users_friends(db, user.id, target_user.id))
 

@@ -60,7 +60,7 @@ def fetch_users(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
-    return paginate(search_users(db, query))
+    return paginate(search_users(db, query, user.id))
 
 
 @router.get("/username-available", response_model=UsernameAvailability)

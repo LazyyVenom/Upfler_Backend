@@ -9,6 +9,7 @@ from app.models.avatars import UserAvatar
 from app.models.follows import Follow
 from app.models.notifications import NotificationType
 from app.models.users import User
+from app.services.blocks import is_blocked_between, not_blocked_clause
 from app.services.notifications import notify
 from app.services.visibility import active_user_clause, is_active_user
 
@@ -76,7 +77,7 @@ def build_followers_query(db: Session, target_user_id: UUID, current_user_id: UU
         .filter(Follow.following_id == target_user_id)
         .join(User, User.id == Follow.follower_id)
         .outerjoin(UserAvatar, User.id == UserAvatar.user_id)
-        .filter(active_user_clause())
+        .filter(active_user_clause(), not_blocked_clause(current_user_id, User.id))
         .order_by(Follow.created_at.desc(), Follow.id)
     )
 
@@ -93,7 +94,7 @@ def build_following_query(db: Session, target_user_id: UUID, current_user_id: UU
         .filter(Follow.follower_id == target_user_id)
         .join(User, User.id == Follow.following_id)
         .outerjoin(UserAvatar, User.id == UserAvatar.user_id)
-        .filter(active_user_clause())
+        .filter(active_user_clause(), not_blocked_clause(current_user_id, User.id))
         .order_by(Follow.created_at.desc(), Follow.id)
     )
 
@@ -115,6 +116,7 @@ def build_suggested_users_query(db: Session, current_user_id: UUID):
             User.id != current_user_id,
             active_user_clause(),
             ~User.id.in_(followed_subquery),
+            not_blocked_clause(current_user_id, User.id),
         )
         .order_by(User.xp_points.desc(), User.created_at.desc(), User.id)
     )
@@ -122,7 +124,7 @@ def build_suggested_users_query(db: Session, current_user_id: UUID):
 
 def follow_user(db: Session, follower: User, username: str) -> None:
     target = db.query(User).filter(User.username == username).first()
-    if not target:
+    if not target or is_blocked_between(db, follower.id, target.id):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "User Not Found")
 
     if not is_active_user(target):
