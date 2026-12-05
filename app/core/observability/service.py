@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from posthog import Posthog
 
 from app.configs.config import settings
@@ -99,15 +101,23 @@ class Observability:
         except Exception:
             logger.exception("PostHog capture failed")
 
-    def capture(self, event: str, distinct_id: str, properties: dict | None = None) -> None:
+    def capture(
+        self,
+        event: str,
+        distinct_id: str,
+        properties: dict | None = None,
+        timestamp: datetime | None = None,
+    ) -> None:
         client = self._client
         if client is None:
             return
+        extra = {} if timestamp is None else {"timestamp": timestamp}
         try:
             client.capture(
                 event,
                 distinct_id=distinct_id,
                 properties={"environment": settings.POSTHOG_ENVIRONMENT, **(properties or {})},
+                **extra,
             )
         except Exception:
             logger.exception("PostHog capture failed")

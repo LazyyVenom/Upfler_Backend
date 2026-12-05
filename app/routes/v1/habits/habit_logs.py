@@ -4,10 +4,11 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Path, Query, status
 from sqlalchemy.orm import Session
 
-from app.core.dependencies import get_current_user
+from app.core.dependencies import get_current_user, is_watch_request
 from app.db.database import get_db
 from app.models.users import User
 from app.schemas.habits import HabitLogListItem, HabitLogPostRequest, HabitLogResponse
+from app.services import watch_events
 from app.services.habits import delete_habit_log, list_habit_logs, log_habit
 
 router = APIRouter(prefix="/habits/logs", tags=["Habits"])
@@ -18,8 +19,12 @@ def add_habit_logs(
     request: HabitLogPostRequest,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
+    watch: bool = Depends(is_watch_request),
 ):
+    previous = watch_events.logged_value(db, user, request) if watch else None
     log, rewards = log_habit(db, user, request)
+    if previous is not None:
+        watch_events.habit_log_changed(user, log.template_id, previous, log.value)
     response = HabitLogResponse.model_validate(log, from_attributes=True)
     response.rewards = rewards
     return response

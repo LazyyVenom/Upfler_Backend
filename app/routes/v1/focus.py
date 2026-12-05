@@ -4,7 +4,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Path, Query, Response, status
 from sqlalchemy.orm import Session
 
-from app.core.dependencies import get_current_user
+from app.core.dependencies import get_current_user, is_watch_request
 from app.db.database import get_db
 from app.models.users import User
 from app.schemas.focus import (
@@ -15,6 +15,7 @@ from app.schemas.focus import (
     FocusStatsResponse,
 )
 from app.services import focus as focus_service
+from app.services import watch_events
 
 router = APIRouter(prefix="/focus", tags=["Focus"])
 
@@ -25,10 +26,13 @@ def create_focus_session(
     response: Response,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
+    watch: bool = Depends(is_watch_request),
 ):
     session, rewards, created = focus_service.create_session(db, user, request)
     if not created:
         response.status_code = status.HTTP_200_OK
+    elif watch:
+        watch_events.focus_session(user, session)
     result = FocusSessionResponse.model_validate(session, from_attributes=True)
     result.rewards = rewards
     return result
@@ -76,5 +80,10 @@ def put_focus_settings(
     request: FocusSettingsUpdate,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
+    watch: bool = Depends(is_watch_request),
 ):
-    return focus_service.update_settings(db, user, request)
+    previous = watch_events.focus_habit(db, user) if watch else None
+    settings = focus_service.update_settings(db, user, request)
+    if watch:
+        watch_events.focus_habit_changed(user, previous, request)
+    return settings

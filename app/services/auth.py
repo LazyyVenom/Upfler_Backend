@@ -250,6 +250,22 @@ def _is_device_family(db: Session, family_id) -> bool:
     )
 
 
+WATCH_CLIENT = "watch"
+
+
+def is_watch_family(db: Session, family_id) -> bool:
+    return (
+        db.execute(
+            select(RefreshToken.id).where(
+                RefreshToken.family_id == family_id,
+                RefreshToken.client == WATCH_CLIENT,
+                RefreshToken.parent_family_id.is_not(None),
+            )
+        ).first()
+        is not None
+    )
+
+
 def issue_device_session(
     db: Session, user: User, client: str, auth_time: int, parent_family_id
 ) -> dict:

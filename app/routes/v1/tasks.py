@@ -6,7 +6,7 @@ from fastapi_pagination import Page
 from fastapi_pagination.ext.sqlalchemy import paginate
 from sqlalchemy.orm import Session
 
-from app.core.dependencies import get_current_user
+from app.core.dependencies import get_current_user, is_watch_request
 from app.db.database import get_db
 from app.models.users import User
 from app.schemas.tasks import (
@@ -16,6 +16,7 @@ from app.schemas.tasks import (
     TaskUpdateRequest,
 )
 from app.services import tasks as tasks_service
+from app.services import watch_events
 
 router = APIRouter(prefix="/tasks", tags=["Tasks"])
 
@@ -46,8 +47,11 @@ def create_task(
     request: TaskCreationRequest,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
+    watch: bool = Depends(is_watch_request),
 ):
     task, rewards = tasks_service.create_task(db, user, request)
+    if watch:
+        watch_events.task_created(user, task)
     response = TaskResponse.model_validate(task, from_attributes=True)
     response.rewards = rewards
     return response
@@ -59,8 +63,12 @@ def update_task(
     task_id: UUID = Path(...),
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
+    watch: bool = Depends(is_watch_request),
 ):
+    was_completed = watch_events.task_completion_state(db, user, task_id) if watch else None
     task, rewards = tasks_service.update_task(db, user, task_id, request)
+    if watch and was_completed is False and task.completed:
+        watch_events.task_completed(user, task)
     response = TaskResponse.model_validate(task, from_attributes=True)
     response.rewards = rewards
     return response

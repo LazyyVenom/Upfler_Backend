@@ -7,7 +7,7 @@ from app.core.security import decode_access_token
 from app.db.database import get_db
 from app.models.users import AccountStatus, AccountType, User
 from app.schemas.auth import TokenData
-from app.services.auth import active_session_clause
+from app.services.auth import active_session_clause, is_watch_family
 
 bearer_scheme = HTTPBearer(auto_error=False)
 
@@ -60,6 +60,13 @@ def get_current_user(
             detail="Account is not active",
         )
     return user
+
+
+def is_watch_request(
+    token_data: TokenData = Depends(get_current_user_token),
+    db: Session = Depends(get_db),
+) -> bool:
+    return is_watch_family(db, token_data.sid)
 
 
 def get_optional_current_user(
