@@ -5,6 +5,7 @@ from sqlalchemy import and_, exists, func, or_, true
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
+from app.core.observability import observability
 from app.models.avatars import UserAvatar
 from app.models.follows import Follow
 from app.models.moderation import Block
@@ -44,26 +45,38 @@ def block_user(db: Session, blocker: User, username: str) -> None:
     target = _target(db, username)
     if target.id == blocker.id:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "You can't block yourself")
-    db.execute(
+    created = db.execute(
         insert(Block)
         .values(blocker_id=blocker.id, blocked_id=target.id)
         .on_conflict_do_nothing(constraint="block_pair_uc")
-    )
-    db.query(Follow).filter(
-        or_(
-            and_(Follow.follower_id == blocker.id, Follow.following_id == target.id),
-            and_(Follow.follower_id == target.id, Follow.following_id == blocker.id),
+    ).rowcount
+    unfollowed = (
+        db.query(Follow)
+        .filter(
+            or_(
+                and_(Follow.follower_id == blocker.id, Follow.following_id == target.id),
+                and_(Follow.follower_id == target.id, Follow.following_id == blocker.id),
+            )
         )
-    ).delete(synchronize_session=False)
+        .delete(synchronize_session=False)
+    )
     db.commit()
+    if created:
+        observability.capture(
+            "user_blocked", str(blocker.id), {"target_type": "user", "removed_follows": unfollowed}
+        )
 
 
 def unblock_user(db: Session, blocker: User, username: str) -> None:
     target = _target(db, username)
-    db.query(Block).filter(Block.blocker_id == blocker.id, Block.blocked_id == target.id).delete(
-        synchronize_session=False
+    removed = (
+        db.query(Block)
+        .filter(Block.blocker_id == blocker.id, Block.blocked_id == target.id)
+        .delete(synchronize_session=False)
     )
     db.commit()
+    if removed:
+        observability.capture("user_unblocked", str(blocker.id), {"target_type": "user"})
 
 
 def build_blocked_users_query(db: Session, blocker_id: UUID):

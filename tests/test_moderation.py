@@ -106,6 +106,26 @@ def test_block_is_idempotent_and_listed(client):
     assert items[0]["blocked_at"]
 
 
+def test_block_and_unblock_emit_once(client, posthog):
+    from app.core.security import decode_access_token
+
+    _, a = register(client)
+    b_name, _ = register(client)
+    for _ in range(2):
+        block(client, a, b_name)
+    for _ in range(2):
+        client.delete(f"/users/{b_name}/block", headers=a)
+    calls = [
+        c
+        for c in posthog.capture.call_args_list
+        if c.args and c.args[0] in {"user_blocked", "user_unblocked"}
+    ]
+    assert [c.args[0] for c in calls] == ["user_blocked", "user_unblocked"]
+    blocker = decode_access_token(a["Authorization"].split(" ", 1)[1])["sub"]
+    assert {c.kwargs["distinct_id"] for c in calls} == {blocker}
+    assert all(c.kwargs["properties"]["target_type"] == "user" for c in calls)
+
+
 def test_cannot_block_self_or_unknown(client):
     a_name, a = register(client)
     assert block(client, a, a_name).status_code == 400
