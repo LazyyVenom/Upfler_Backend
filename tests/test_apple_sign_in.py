@@ -315,6 +315,7 @@ def test_authorization_code_is_exchanged_and_revoked_on_delete(client, db, apple
     assert response.status_code == 200, response.text
     user = db.query(User).filter(User.apple_sub == claims["sub"]).one()
     assert user.apple_refresh_token == "apple-refresh"
+    user_id = user.id
 
     url, data = apple_http.calls[0]
     assert url == apple_auth.APPLE_TOKEN_URL
@@ -338,9 +339,7 @@ def test_authorization_code_is_exchanged_and_revoked_on_delete(client, db, apple
     assert data["token"] == "apple-refresh"
     assert data["token_type_hint"] == "refresh_token"
     db.expire_all()
-    gone = db.get(User, user.id)
-    assert gone.apple_sub is None
-    assert gone.apple_refresh_token is None
+    assert db.get(User, user_id) is None
 
 
 def test_failed_code_exchange_still_signs_in(client, db, apple_http):
