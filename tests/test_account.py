@@ -35,6 +35,21 @@ def test_timezone_validated(client, auth_headers):
     )
 
 
+@pytest.mark.parametrize(
+    ("alias", "canonical"),
+    [
+        ("Asia/Calcutta", "Asia/Kolkata"),
+        ("Europe/Kiev", "Europe/Kyiv"),
+        ("US/Eastern", "America/New_York"),
+    ],
+)
+def test_timezone_aliases_canonicalized(client, auth_headers, alias, canonical):
+    response = client.patch("/users/me", json={"timezone": alias}, headers=auth_headers)
+    assert response.status_code == 200
+    assert response.json()["timezone"] == canonical
+    assert me(client, auth_headers)["timezone"] == canonical
+
+
 @pytest.mark.parametrize("name", ["posixrules", "localtime", "Factory", "posix/UTC", "right/UTC"])
 def test_non_iana_timezone_names_are_422(client, auth_headers, name):
     response = client.patch("/users/me", json={"timezone": name}, headers=auth_headers)
