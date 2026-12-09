@@ -107,8 +107,11 @@ def sign_in(browser, google, info=None, platform="web"):
     return params["code"], verifier
 
 
-def exchange(client, code, verifier):
-    return client.post("/auth/google/exchange", json={"code": code, "code_verifier": verifier})
+def exchange(client, code, verifier, username=None):
+    payload = {"code": code, "code_verifier": verifier}
+    if username is not None:
+        payload["username"] = username
+    return client.post("/auth/google/exchange", json=payload)
 
 
 def code_row(db, code):
@@ -352,3 +355,48 @@ def test_pkce_helper_is_s256():
     assert len(challenge) == 43
     assert pkce_matches(verifier, challenge)
     assert not pkce_matches(make_verifier(), challenge)
+
+
+def test_exchange_assigns_requested_username_for_new_user(browser, client, google):
+    desired = f"Claimed_{uuid.uuid4().hex[:8]}"
+    code, verifier = sign_in(browser, google, info=user_info())
+    response = exchange(client, code, verifier, username=desired)
+    assert response.status_code == 200, response.text
+    token = response.json()["access_token"]
+    me = client.get("/users/me", headers={"Authorization": f"Bearer {token}"})
+    assert me.status_code == 200
+    assert me.json()["username"] == desired.lower()
+
+
+def test_exchange_does_not_overwrite_existing_user_username(browser, client, google):
+    info = user_info()
+    first_handle = f"first_{uuid.uuid4().hex[:8]}"
+    code1, verifier1 = sign_in(browser, google, info=info)
+    first_res = exchange(client, code1, verifier1, username=first_handle)
+    assert first_res.status_code == 200
+
+    code2, verifier2 = sign_in(browser, google, info=info)
+    second_res = exchange(client, code2, verifier2, username=f"other_{uuid.uuid4().hex[:8]}")
+    assert second_res.status_code == 200
+    token = second_res.json()["access_token"]
+    me = client.get("/users/me", headers={"Authorization": f"Bearer {token}"})
+    assert me.json()["username"] == first_handle
+
+
+def test_exchange_falls_back_when_requested_username_taken(browser, client, google):
+    taken = f"taken_{uuid.uuid4().hex[:8]}"
+    code1, verifier1 = sign_in(browser, google, info=user_info())
+    assert exchange(client, code1, verifier1, username=taken).status_code == 200
+
+    code2, verifier2 = sign_in(browser, google, info=user_info())
+    second_res = exchange(client, code2, verifier2, username=taken)
+    assert second_res.status_code == 200, second_res.text
+    token = second_res.json()["access_token"]
+    me = client.get("/users/me", headers={"Authorization": f"Bearer {token}"})
+    assert me.json()["username"] != taken
+
+
+@pytest.mark.parametrize("bad_username", ["ab", "bad name!", "me", "deleted_user"])
+def test_exchange_rejects_invalid_requested_username(browser, client, google, bad_username):
+    code, verifier = sign_in(browser, google, info=user_info())
+    assert exchange(client, code, verifier, username=bad_username).status_code == 422

@@ -55,6 +55,7 @@ class DeviceTokenRequest(BaseModel):
 class GoogleCodeExchangeRequest(BaseModel):
     code: OpaqueTokenStr
     code_verifier: str = Field(pattern=r"^[A-Za-z0-9._~-]{43,128}$")
+    username: UsernameStr | None = None
 
 
 class AppleSignInRequest(BaseModel):

@@ -129,19 +129,19 @@ def email_exists(db: Session, email: str, exclude_id=None) -> bool:
     return query.first() is not None
 
 
-def _usable(db: Session, candidate: str) -> bool:
+def is_username_available(db: Session, candidate: str) -> bool:
     return not is_reserved_username(candidate) and not username_exists(db, candidate)
 
 
 def allocate_username(db: Session, first_name: str, last_name: str) -> str:
     for _ in range(5):
         candidate = generate_username(first_name, last_name)
-        if len(candidate) >= USERNAME_MIN_LENGTH and _usable(db, candidate):
+        if len(candidate) >= USERNAME_MIN_LENGTH and is_username_available(db, candidate):
             return candidate
 
     for _ in range(5):
         candidate = random_username()
-        if _usable(db, candidate):
+        if is_username_available(db, candidate):
             return candidate
 
     return f"u{secrets.token_hex(8)}"

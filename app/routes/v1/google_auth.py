@@ -92,4 +92,4 @@ async def google_callback(request: Request, db: Session = Depends(get_db)):
 
 @router.post("/exchange", response_model=Token, dependencies=[limit_ip(GOOGLE_IP)])
 def google_exchange(body: GoogleCodeExchangeRequest, db: Session = Depends(get_db)):
-    return exchange_google_code(db, body.code, body.code_verifier)
+    return exchange_google_code(db, body.code, body.code_verifier, body.username)
