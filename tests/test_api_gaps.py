@@ -1,3 +1,4 @@
+import pytest
 import uuid
 
 from _clock import utc_today
@@ -94,3 +95,21 @@ def test_post_with_other_users_habit_log(client, auth_headers, habit):
 
 def test_post_with_unknown_habit_log(client, auth_headers):
     assert post_with_log(client, auth_headers, str(uuid.uuid4())).status_code == 422
+
+
+@pytest.mark.parametrize(
+    ("body", "expected"),
+    [
+        ({"title": "Shipped it"}, 201),
+        ({"title": "  ", "content": "  "}, 422),
+        ({}, 422),
+        ({"content": "Just text"}, 201),
+    ],
+)
+def test_post_body_is_optional_but_post_is_not_empty(client, auth_headers, body, expected):
+    response = client.post(
+        "/social/posts", json={**body, "publishing_type": "PUBLIC"}, headers=auth_headers
+    )
+    assert response.status_code == expected
+    if expected == 201:
+        assert response.json()["content"] == body.get("content", "")

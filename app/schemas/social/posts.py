@@ -63,9 +63,17 @@ class UserReactions(BaseModel):
 
 class PostCreate(BaseModel):
     title: str | None = Field(default=None, max_length=200)
-    content: str = Field(min_length=1, max_length=10_000)
+    content: str = Field(default="", max_length=10_000)
     publishing_type: PublishingType = PublishingType.PUBLIC
     attachments: list[PostAttachmentCreate] = Field(default=[], max_length=10)
+
+    @model_validator(mode="after")
+    def _not_empty(self):
+        self.title = (self.title or "").strip() or None
+        self.content = self.content.strip()
+        if not (self.title or self.content or self.attachments):
+            raise ValueError("A post needs a title, text or an attachment")
+        return self
 
 
 class PostResponse(BaseModel):
