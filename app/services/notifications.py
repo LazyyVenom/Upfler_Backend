@@ -2,11 +2,12 @@ from datetime import timedelta
 from uuid import UUID
 
 from fastapi import HTTPException, status
-from sqlalchemy import and_, case, func, or_
+from sqlalchemy import Uuid, and_, case, exists, func, or_
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from app.models.avatars import UserAvatar
+from app.models.comments import PostComment
 from app.models.notifications import (
     CATEGORY_BY_TYPE,
     Notification,
@@ -14,9 +15,11 @@ from app.models.notifications import (
     NotificationPreferences,
     NotificationType,
 )
+from app.models.posts import Post
 from app.models.users import User
 from app.schemas.notifications import NotificationActor, NotificationResponse
 from app.services.blocks import is_blocked_between, not_blocked_clause
+from app.services.post_visibility import visible_post_clause
 from app.services.visibility import active_user_clause
 
 
@@ -148,11 +151,63 @@ def retract_entity(db: Session, user_id: UUID, type: NotificationType, entity_id
     ).delete(synchronize_session=False)
 
 
+def retract_for_everyone(db: Session, type: NotificationType, entity_id) -> None:
+    db.query(Notification).filter(
+        Notification.type == type.value,
+        Notification.entity_key == _entity_key(entity_id),
+    ).delete(synchronize_session=False)
+
+
+def retract_pointing_at(
+    db: Session,
+    user_id: UUID,
+    type: NotificationType,
+    actor_id: UUID,
+    entity_id,
+    payload_key: str,
+    payload_value,
+) -> None:
+    db.query(Notification).filter(
+        Notification.user_id == user_id,
+        Notification.actor_id == actor_id,
+        Notification.type == type.value,
+        Notification.entity_key == _entity_key(entity_id),
+        Notification.payload[payload_key].astext == str(payload_value),
+    ).delete(synchronize_session=False)
+
+
+POST_LINKED_TYPES = (NotificationType.COMMENT.value, NotificationType.MENTION.value)
+
+
 def _actor_visible(user_id: UUID):
     return or_(
         Notification.actor_id.is_(None),
         and_(active_user_clause(), not_blocked_clause(user_id, Notification.actor_id)),
     )
+
+
+def _target_visible(user_id: UUID):
+    comment_id = Notification.payload["comment_id"].astext
+    return or_(
+        Notification.type.notin_(POST_LINKED_TYPES),
+        and_(
+            exists().where(
+                Post.id == Notification.payload["post_id"].astext.cast(Uuid),
+                visible_post_clause(user_id),
+            ),
+            or_(
+                comment_id.is_(None),
+                exists().where(
+                    PostComment.id == comment_id.cast(Uuid),
+                    PostComment.hidden_at.is_(None),
+                ),
+            ),
+        ),
+    )
+
+
+def _visible(user_id: UUID):
+    return and_(_actor_visible(user_id), _target_visible(user_id))
 
 
 def build_notifications_query(
@@ -162,7 +217,7 @@ def build_notifications_query(
         db.query(Notification, User, UserAvatar.svg_data)
         .outerjoin(User, User.id == Notification.actor_id)
         .outerjoin(UserAvatar, UserAvatar.user_id == Notification.actor_id)
-        .filter(Notification.user_id == user_id, _actor_visible(user_id))
+        .filter(Notification.user_id == user_id, _visible(user_id))
     )
     if category:
         query = query.filter(Notification.category == category.value)
@@ -198,7 +253,7 @@ def unread_count(db: Session, user_id: UUID) -> int:
         .filter(
             Notification.user_id == user_id,
             Notification.read_at.is_(None),
-            _actor_visible(user_id),
+            _visible(user_id),
         )
         .scalar()
     )

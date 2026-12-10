@@ -223,7 +223,7 @@ def test_comments_count_on_feed_and_detail_and_pagination(client):
     counts = {item["id"]: item["comments_count"] for item in feed}
     assert counts[post_id] == 3
     assert counts[other_id] == 0
-    assert all(item["mentions"] == [] for item in feed if item["id"] in counts)
+    assert all(item["mentions"] == [] for item in feed if item["id"] in (post_id, other_id))
 
     page = client.get(f"/social/posts/{post_id}/comments?page=2&size=2", headers=a).json()
     assert page["total"] == 3
