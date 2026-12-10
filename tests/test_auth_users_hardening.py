@@ -276,6 +276,21 @@ def test_500_carries_cors_headers(app):
         ]
 
 
+def test_preflight_is_cacheable_for_a_day(client):
+    from app.configs.config import settings
+
+    response = client.options(
+        "/users/me",
+        headers={
+            "Origin": settings.CORS_ORIGINS[0],
+            "Access-Control-Request-Method": "GET",
+            "Access-Control-Request-Headers": "authorization",
+        },
+    )
+    assert response.status_code == 200
+    assert response.headers["access-control-max-age"] == "86400"
+
+
 def test_bearer_scheme_in_openapi(client):
     schemes = client.get("/openapi.json").json()["components"]["securitySchemes"]
     assert any(s.get("scheme") == "bearer" for s in schemes.values())

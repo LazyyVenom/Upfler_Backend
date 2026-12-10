@@ -120,6 +120,7 @@ def create_app(app_settings: Settings) -> FastAPI:
         allow_credentials=True,
         allow_methods=["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
         allow_headers=["Authorization", "Content-Type"],
+        max_age=86400,
     )
     application.add_middleware(BodySizeLimitMiddleware)
     application.add_middleware(TrustedHostMiddleware, allowed_hosts=app_settings.TRUSTED_HOSTS)
