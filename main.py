@@ -38,7 +38,7 @@ from app.routes.v1 import (
 from app.routes.v1.analysis import habits_stats
 from app.routes.v1.bff import users_profile
 from app.routes.v1.habits import habit_logs, templates, user_habits
-from app.routes.v1.social import follows, posts
+from app.routes.v1.social import comments, follows, posts
 
 
 @asynccontextmanager
@@ -67,6 +67,7 @@ ROUTERS = (
     users_profile.router,
     follows.router,
     posts.router,
+    comments.router,
     learnings.router,
     habits_stats.router,
     habit_logs.router,

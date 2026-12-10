@@ -35,6 +35,8 @@ from app.schemas.social.posts import (
 )
 from app.services.blocks import not_blocked_clause
 from app.services.bookmarks import get_bookmarked_post_ids
+from app.services.comment_visibility import comment_counts
+from app.services.mentions import shown_mentions, visible_handles
 from app.services.notifications import notify, retract, retract_entity
 from app.services.post_visibility import visible_post_clause
 from app.services.rewards import award
@@ -133,6 +135,8 @@ def _build_post_responses(
     level_of = _LevelLookup(db)
     counts, mine = _reaction_state(db, post_ids, viewer_id)
     bookmarked_ids = get_bookmarked_post_ids(db, viewer_id, post_ids)
+    comments = comment_counts(db, post_ids, viewer_id)
+    handles = visible_handles(db, (post.mentions for post in posts), viewer_id)
 
     responses = []
     for post in posts:
@@ -154,6 +158,8 @@ def _build_post_responses(
                 reactions=reactions,
                 user_reactions=user_reactions,
                 is_bookmarked=post.id in bookmarked_ids,
+                comments_count=comments.get(post.id, 0),
+                mentions=shown_mentions(post.mentions, handles),
             )
         )
     return responses
