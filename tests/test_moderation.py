@@ -392,6 +392,11 @@ def test_admin_dismiss_unhides_auto_hidden_post(client, admin):
     )
     assert result.json() == {"resolved": 3, "status": "DISMISSED"}
     assert client.get(f"/social/posts/{post_id}").status_code == 200
+    again = client.post(
+        f"/admin/reports/{report_id}/resolve", json={"action": "remove"}, headers=admin
+    )
+    assert again.status_code == 409
+    assert client.get(f"/social/posts/{post_id}").status_code == 200
 
 
 def test_admin_remove_user_suspends_account(client, admin):

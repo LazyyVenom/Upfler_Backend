@@ -35,12 +35,20 @@ from app.schemas.social.posts import (
 )
 from app.services.blocks import not_blocked_clause
 from app.services.bookmarks import get_bookmarked_post_ids
+from app.services.comment_visibility import comment_counts
+from app.services.mentions import (
+    notify_mentions,
+    resolve_mentions,
+    shown_mentions,
+    visible_handles,
+)
 from app.services.notifications import notify, retract, retract_entity
 from app.services.post_visibility import visible_post_clause
 from app.services.rewards import award
 from app.services.streaks import effective_streak
 from app.services.visibility import active_user_clause
 from app.utils.dates import local_today
+from app.utils.mentions import extract_mentions
 
 FeedFilter = Literal["all", "interests", "following", "my_logs"]
 
@@ -133,6 +141,8 @@ def _build_post_responses(
     level_of = _LevelLookup(db)
     counts, mine = _reaction_state(db, post_ids, viewer_id)
     bookmarked_ids = get_bookmarked_post_ids(db, viewer_id, post_ids)
+    comments = comment_counts(db, post_ids, viewer_id)
+    handles = visible_handles(db, (post.mentions for post in posts), viewer_id)
 
     responses = []
     for post in posts:
@@ -154,6 +164,8 @@ def _build_post_responses(
                 reactions=reactions,
                 user_reactions=user_reactions,
                 is_bookmarked=post.id in bookmarked_ids,
+                comments_count=comments.get(post.id, 0),
+                mentions=shown_mentions(post.mentions, handles),
             )
         )
     return responses
@@ -261,10 +273,12 @@ def _build_attachment(
 
 
 def create_post(db: Session, current_user: User, data: PostCreate) -> PostResponse:
+    mentioned = resolve_mentions(db, extract_mentions(data.content))
     post = Post(
         user_id=current_user.id,
         title=data.title,
         content=data.content,
+        mentions=[user.username for user in mentioned],
         publishing_type=data.publishing_type,
     )
     db.add(post)
@@ -272,6 +286,9 @@ def create_post(db: Session, current_user: User, data: PostCreate) -> PostRespon
 
     for att_data in data.attachments:
         db.add(_build_attachment(db, current_user, post.id, att_data, data.publishing_type))
+    notify_mentions(
+        db, post=post, actor=current_user, users=mentioned, comment_id=None, text=data.content
+    )
 
     db.commit()
     return get_post_by_id(db, post.id, current_user)

@@ -38,6 +38,20 @@ def report_post(
 
 
 @router.post(
+    "/social/comments/{comment_id}/report",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[limit_user(REPORTS)],
+)
+def report_comment(
+    request: ReportCreate,
+    comment_id: UUID = Path(...),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    moderation_service.report_comment(db, user, comment_id, request)
+
+
+@router.post(
     "/users/{username}/report",
     status_code=status.HTTP_204_NO_CONTENT,
     dependencies=[limit_user(REPORTS)],

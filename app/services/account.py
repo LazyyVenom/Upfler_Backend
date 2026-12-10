@@ -10,6 +10,7 @@ from app.core.observability.person_deletion import delete_person
 from app.core.security import hash_password, verify_password
 from app.models.auth_tokens import GoogleAuthCode
 from app.models.bookmarks import Bookmark, BookmarkTarget
+from app.models.comments import PostComment
 from app.models.habits.habit_loggings import HabitLogging
 from app.models.habits.habit_templates import HabitTemplate
 from app.models.habits.user_habits import UserHabit
@@ -87,10 +88,19 @@ def _private_template_ids(db: Session, user_id) -> list:
 
 def _purge_user(db: Session, user: User) -> None:
     post_ids = select(Post.id).where(Post.user_id == user.id).scalar_subquery()
+    comment_ids = (
+        select(PostComment.id)
+        .where(or_(PostComment.user_id == user.id, PostComment.post_id.in_(post_ids)))
+        .scalar_subquery()
+    )
     db.query(Report).filter(
         or_(
             and_(Report.target_type == ReportTargetType.USER, Report.target_id == user.id),
             and_(Report.target_type == ReportTargetType.POST, Report.target_id.in_(post_ids)),
+            and_(
+                Report.target_type == ReportTargetType.COMMENT,
+                Report.target_id.in_(comment_ids),
+            ),
         )
     ).delete(synchronize_session=False)
     db.query(Bookmark).filter(

@@ -2,6 +2,7 @@ from .auth_tokens import GoogleAuthCode, RefreshToken
 from .avatars import AvatarAsset, UserAvatar
 from .bookmarks import Bookmark, BookmarkTarget
 from .categories import Category
+from .comments import PostComment
 from .focus import FocusKind, FocusMode, FocusSession, UserFocusSettings
 from .follows import Follow
 from .goals import Goal
@@ -51,6 +52,7 @@ __all__ = [
     "NotificationType",
     "Post",
     "PostAttachment",
+    "PostComment",
     "ProgressTracker",
     "ProgressTrackerEntry",
     "PostReaction",

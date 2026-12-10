@@ -19,6 +19,7 @@ from app.db.database import Base
 class ReportTargetType(enum.Enum):
     POST = "POST"
     USER = "USER"
+    COMMENT = "COMMENT"
 
 
 class ReportReason(enum.Enum):

@@ -89,6 +89,8 @@ class PostResponse(BaseModel):
     reactions: ReactionsSummary = ReactionsSummary()
     user_reactions: UserReactions = UserReactions()
     is_bookmarked: bool = False
+    comments_count: int = 0
+    mentions: list[str] = []
 
     model_config = ConfigDict(from_attributes=True)
 
