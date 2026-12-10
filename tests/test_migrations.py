@@ -186,7 +186,7 @@ def test_comments_migration_adds_and_removes_comment_reports(scratch_url):
     finally:
         engine.dispose()
 
-    downgrade = _alembic(scratch_url, "downgrade", "-1")
+    downgrade = _alembic(scratch_url, "downgrade", "a1c0e5f00128")
     assert downgrade.returncode == 0, downgrade.stderr
     assert _report_targets(scratch_url) == ["POST", "USER"]
     engine = sa.create_engine(scratch_url)
