@@ -3,11 +3,12 @@ from datetime import date, timedelta
 from uuid import UUID
 
 from fastapi import HTTPException, status
-from sqlalchemy import and_, case, func, or_
+from sqlalchemy import and_, case, func, literal, or_
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.query import RowReturningQuery
 
+from app.models.bookmarks import Bookmark, BookmarkTarget
 from app.models.categories import Category
 from app.models.enums import PublishingType, TargetType
 from app.models.habits.habit_log_requests import HabitLogRequest
@@ -20,6 +21,7 @@ from app.models.units import Unit
 from app.models.users import User
 from app.schemas.habits import (
     HabitLogPostRequest,
+    HabitTemplatePatchRequest,
     HabitTemplatePostRequest,
     LogMode,
     TakeHabitRequest,
@@ -123,16 +125,24 @@ def list_habit_progress(db: Session, user: User) -> list[dict]:
     return items
 
 
-def build_template_query(db: Session) -> RowReturningQuery:
+def build_template_query(db: Session, viewer_id: UUID | None = None) -> RowReturningQuery:
+    is_owner = (
+        case((HabitTemplate.creator_id == viewer_id, True), else_=False)
+        if viewer_id
+        else literal(False)
+    )
     return (
         db.query(
             HabitTemplate.id,
+            HabitTemplate.category_id,
             Category.name.label("category_name"),
             HabitTemplate.name,
             Icon.url.label("icon_url"),
             HabitTemplate.habit_type,
+            HabitTemplate.unit_id,
             Unit.name.label("unit_name"),
             Unit.abbreviation.label("unit_abbreviation"),
+            is_owner.label("is_owner"),
         )
         .join(Category, HabitTemplate.category_id == Category.id)
         .outerjoin(Icon, HabitTemplate.icon_id == Icon.id)
@@ -143,15 +153,15 @@ def build_template_query(db: Session) -> RowReturningQuery:
 def visible_templates(db: Session, user_id: UUID | None) -> RowReturningQuery:
     if user_id is None:
         return build_template_query(db).filter(HabitTemplate.is_approved.is_(True))
-    return build_template_query(db).filter(
+    return build_template_query(db, user_id).filter(
         or_(HabitTemplate.is_approved.is_(True), HabitTemplate.creator_id == user_id)
     )
 
 
 def get_user_habit_templates(
-    db: Session, user_id: UUID, approved_only: bool = False
+    db: Session, user_id: UUID, approved_only: bool = False, viewer_id: UUID | None = None
 ) -> RowReturningQuery:
-    query = build_template_query(db).filter(HabitTemplate.creator_id == user_id)
+    query = build_template_query(db, viewer_id).filter(HabitTemplate.creator_id == user_id)
     if approved_only:
         query = query.filter(HabitTemplate.is_approved.is_(True))
     return query.order_by(HabitTemplate.name, HabitTemplate.id)
@@ -547,16 +557,8 @@ def list_units(db: Session) -> list[Unit]:
     return db.query(Unit).order_by(Unit.name).all()
 
 
-def remove_user_habit(db: Session, user: User, template_id: UUID) -> None:
-    user_habit = (
-        db.query(UserHabit)
-        .filter(UserHabit.user_id == user.id, UserHabit.template_id == template_id)
-        .with_for_update()
-        .first()
-    )
-    if not user_habit:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Habit not found in your active routine")
-
+def _purge_user_habit(db: Session, user: User, user_habit: UserHabit) -> None:
+    template_id = user_habit.template_id
     logs = (
         db.query(HabitLogging)
         .filter(
@@ -585,6 +587,96 @@ def remove_user_habit(db: Session, user: User, template_id: UUID) -> None:
         revoke(db, user, RewardSource(source_type), source_id)
     for log in logs:
         db.delete(log)
-
     db.delete(user_habit)
+
+
+def remove_user_habit(db: Session, user: User, template_id: UUID) -> None:
+    user_habit = (
+        db.query(UserHabit)
+        .filter(UserHabit.user_id == user.id, UserHabit.template_id == template_id)
+        .with_for_update()
+        .first()
+    )
+    if not user_habit:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Habit not found in your active routine")
+    _purge_user_habit(db, user, user_habit)
+    db.commit()
+
+
+def _lock_owned_template(db: Session, user: User, template_id: UUID) -> HabitTemplate:
+    template = (
+        db.query(HabitTemplate)
+        .filter(HabitTemplate.id == template_id)
+        .with_for_update()
+        .populate_existing()
+        .first()
+    )
+    if not template or (not template.is_approved and template.creator_id != user.id):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Habit template not found")
+    if template.creator_id != user.id:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Only the creator can change this template")
+    if template.is_approved:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Published templates can't be changed")
+    return template
+
+
+def update_template(db: Session, user: User, template_id: UUID, request: HabitTemplatePatchRequest):
+    template = _lock_owned_template(db, user, template_id)
+    changes = request.model_dump(exclude_none=True)
+    if "name" in changes:
+        changes["name"] = changes["name"].strip()
+        if not changes["name"]:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Name is required")
+    if (
+        "category_id" in changes
+        and not db.query(Category.id).filter(Category.id == changes["category_id"]).first()
+    ):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Category not found")
+    if "icon_id" in changes and not db.query(Icon.id).filter(Icon.id == changes["icon_id"]).first():
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Icon not found")
+    for field, value in changes.items():
+        setattr(template, field, value)
+    db.commit()
+    return get_template_or_404(db, template_id, user.id)
+
+
+def delete_template(db: Session, user: User, template_id: UUID) -> None:
+    template = _lock_owned_template(db, user, template_id)
+    used_by_others = (
+        db.query(UserHabit.id)
+        .filter(UserHabit.template_id == template_id, UserHabit.user_id != user.id)
+        .first()
+        or db.query(HabitLogging.id)
+        .filter(HabitLogging.template_id == template_id, HabitLogging.user_id != user.id)
+        .first()
+        or db.query(Bookmark.id)
+        .filter(
+            Bookmark.target_type == BookmarkTarget.HABIT_TEMPLATE.value,
+            Bookmark.target_id == template_id,
+            Bookmark.user_id != user.id,
+        )
+        .first()
+    )
+    if used_by_others:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "Other people use this template, so it can't be deleted",
+        )
+    user_habit = (
+        db.query(UserHabit)
+        .filter(UserHabit.user_id == user.id, UserHabit.template_id == template_id)
+        .with_for_update()
+        .first()
+    )
+    if user_habit:
+        _purge_user_habit(db, user, user_habit)
+    db.query(HabitLogging).filter(
+        HabitLogging.template_id == template_id, HabitLogging.user_id == user.id
+    ).delete(synchronize_session=False)
+    db.query(Bookmark).filter(
+        Bookmark.target_type == BookmarkTarget.HABIT_TEMPLATE.value,
+        Bookmark.target_id == template_id,
+    ).delete(synchronize_session=False)
+    db.flush()
+    db.delete(template)
     db.commit()

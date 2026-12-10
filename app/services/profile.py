@@ -81,7 +81,9 @@ def build_user_profile(db: Session, viewer: User | None, target: User) -> dict:
             .all()
         ),
         "habit_templates": (
-            get_user_habit_templates(db, target.id, approved_only=not mine)
+            get_user_habit_templates(
+                db, target.id, approved_only=not mine, viewer_id=target.id if mine else None
+            )
             .limit(PROFILE_COLLECTION_LIMIT)
             .all()
         ),

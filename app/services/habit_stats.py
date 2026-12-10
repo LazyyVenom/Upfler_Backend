@@ -181,13 +181,16 @@ def build_overview(db: Session, user: User, days: int) -> HabitOverviewResponse:
 
     habits: list[OverviewHabit] = []
     completed_per_day: dict[date, int] = dict.fromkeys(dates, 0)
+    completed_today = 0
     for user_habit, name, abbreviation in rows:
         template_logs = logs_by_template.get(user_habit.template_id, {})
         habit_periods = completed_periods.get(user_habit.template_id, set())
+        if period_start(today, user_habit.target_type) in habit_periods:
+            completed_today += 1
         cells: list[OverviewDay] = []
         for day in dates:
             value, log_status = template_logs.get(day, (0.0, Status.INCOMPLETE))
-            if period_start(day, user_habit.target_type) in habit_periods:
+            if log_status == Status.COMPLETE:
                 completed_per_day[day] += 1
             cells.append(OverviewDay(date=day, value=value, status=log_status.value))
         habits.append(
@@ -218,7 +221,6 @@ def build_overview(db: Session, user: User, days: int) -> HabitOverviewResponse:
         )
         for day in dates
     ]
-    completed_today = completed_per_day[today]
     return HabitOverviewResponse(
         start_date=start_date,
         end_date=today,

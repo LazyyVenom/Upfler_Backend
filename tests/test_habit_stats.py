@@ -83,3 +83,72 @@ def test_month_only_end_clipped_to_today(client, auth_headers, habit):
     today = utc_today()
     body = client.get(f"/habits/me/{habit}/stats?month={today.month}", headers=auth_headers).json()
     assert body["end_date"] == today.isoformat()
+
+
+def retarget(client, headers, habit, target, target_type):
+    response = client.post(
+        "/habits",
+        json={
+            "template_id": habit,
+            "target_value": target,
+            "target_type": target_type,
+            "publishing_type": "PUBLIC",
+        },
+        headers=headers,
+    )
+    assert response.status_code == 201, response.text
+
+
+def assert_summary_matches_cells(body):
+    for idx, summary in enumerate(body["daily_summary"]):
+        complete = sum(1 for h in body["habits"] if h["days"][idx]["status"] == "COMPLETE")
+        assert summary["date"] == body["habits"][0]["days"][idx]["date"]
+        assert summary["completed_count"] == complete, summary["date"]
+
+
+def test_overview_weekly_completion_not_spread_across_week(client, auth_headers, habit):
+    retarget(client, auth_headers, habit, 1.0, "WEEKLY")
+    today = utc_today()
+    previous_monday = today - datetime.timedelta(days=today.weekday() + 7)
+    log(client, auth_headers, habit, 1.0, (today - previous_monday).days)
+    body = client.get("/habits/me/stats/overview?days=14", headers=auth_headers).json()
+
+    by_date = {s["date"]: s["completed_count"] for s in body["daily_summary"]}
+    assert by_date[previous_monday.isoformat()] == 1
+    for offset in range(1, 7):
+        assert by_date[(previous_monday + datetime.timedelta(days=offset)).isoformat()] == 0
+    assert_summary_matches_cells(body)
+
+
+def test_overview_summary_matches_cells_with_mixed_periods(
+    client, auth_headers, habit, habit_fixtures
+):
+    weekly = client.post(
+        "/habits/templates",
+        json={
+            "category_id": str(habit_fixtures["category"].id),
+            "name": "Overview Weekly Probe",
+            "habit_type": "POSITIVE",
+            "unit_id": str(habit_fixtures["unit"].id),
+        },
+        headers=auth_headers,
+    ).json()["id"]
+    retarget(client, auth_headers, weekly, 1.0, "WEEKLY")
+    for days_ago in (0, 2, 5, 9):
+        log(client, auth_headers, habit, 5.0, days_ago)
+    log(client, auth_headers, habit, 1.0, 3)
+    log(client, auth_headers, weekly, 1.0, 8)
+    log(client, auth_headers, weekly, 1.0, 1)
+    body = client.get("/habits/me/stats/overview?days=14", headers=auth_headers).json()
+    assert_summary_matches_cells(body)
+
+
+def test_overview_today_counts_weekly_done_earlier_in_week(client, auth_headers, habit):
+    retarget(client, auth_headers, habit, 1.0, "WEEKLY")
+    today = utc_today()
+    if today.weekday() == 0:
+        return
+    log(client, auth_headers, habit, 1.0, 1)
+    body = client.get("/habits/me/stats/overview?days=7", headers=auth_headers).json()
+    assert body["today"]["completed"] == 1
+    assert body["daily_summary"][-1]["completed_count"] == 0
