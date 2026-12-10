@@ -22,6 +22,8 @@ class NotificationType(enum.StrEnum):
     REACTION = "REACTION"
     LEVEL_UP = "LEVEL_UP"
     SYSTEM = "SYSTEM"
+    COMMENT = "COMMENT"
+    MENTION = "MENTION"
 
 
 class NotificationCategory(enum.StrEnum):
@@ -35,6 +37,8 @@ CATEGORY_BY_TYPE = {
     NotificationType.REACTION: NotificationCategory.SOCIAL,
     NotificationType.LEVEL_UP: NotificationCategory.PROGRESS,
     NotificationType.SYSTEM: NotificationCategory.SYSTEM,
+    NotificationType.COMMENT: NotificationCategory.SOCIAL,
+    NotificationType.MENTION: NotificationCategory.SOCIAL,
 }
 
 

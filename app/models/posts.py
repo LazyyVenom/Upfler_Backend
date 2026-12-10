@@ -11,7 +11,7 @@ from sqlalchemy import (
     func,
     text,
 )
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import relationship
 
 from app.db.database import Base
@@ -39,6 +39,7 @@ class Post(Base):
     user_id = Column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     title = Column(Text, nullable=True)
     content = Column(Text, nullable=False)
+    mentions = Column(ARRAY(Text), nullable=False, server_default="{}", default=list)
     publishing_type = Column(
         Enum(PublishingType), default=PublishingType.PUBLIC, nullable=False, index=True
     )

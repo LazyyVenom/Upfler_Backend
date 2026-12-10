@@ -142,3 +142,52 @@ def test_upgrade_tolerates_legacy_schema_drift(scratch_url):
         assert defaults["is_active"] == "true"
     finally:
         engine.dispose()
+
+
+def _report_targets(url: str) -> list[str]:
+    engine = sa.create_engine(url)
+    try:
+        with engine.connect() as conn:
+            return list(
+                conn.execute(
+                    sa.text("SELECT unnest(enum_range(NULL::reporttargettype))::text")
+                ).scalars()
+            )
+    finally:
+        engine.dispose()
+
+
+def test_comments_migration_adds_and_removes_comment_reports(scratch_url):
+    assert _alembic(scratch_url, "upgrade", "head").returncode == 0
+    assert _report_targets(scratch_url) == ["POST", "USER", "COMMENT"]
+    engine = sa.create_engine(scratch_url)
+    try:
+        with engine.begin() as conn:
+            user_id = conn.execute(
+                sa.text(
+                    "INSERT INTO users (username, email, first_name) "
+                    "VALUES ('cm', 'cm@example.com', 'Cm') RETURNING id"
+                )
+            ).scalar_one()
+            conn.execute(
+                sa.text(
+                    "INSERT INTO reports (reporter_id, target_type, target_id, reason) "
+                    "VALUES (:u, 'COMMENT', gen_random_uuid(), 'SPAM'), "
+                    "(:u, 'POST', gen_random_uuid(), 'SPAM')"
+                ),
+                {"u": user_id},
+            )
+    finally:
+        engine.dispose()
+
+    downgrade = _alembic(scratch_url, "downgrade", "-1")
+    assert downgrade.returncode == 0, downgrade.stderr
+    assert _report_targets(scratch_url) == ["POST", "USER"]
+    engine = sa.create_engine(scratch_url)
+    try:
+        with engine.connect() as conn:
+            assert conn.execute(sa.text("SELECT count(*) FROM reports")).scalar() == 1
+            assert not sa.inspect(conn).has_table("post_comments")
+    finally:
+        engine.dispose()
+    assert _alembic(scratch_url, "upgrade", "head").returncode == 0

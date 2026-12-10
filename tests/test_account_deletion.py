@@ -87,6 +87,7 @@ def populated(client, db, habit_fixtures):
     from app.models.auth_tokens import GoogleAuthCode
     from app.models.avatars import UserAvatar
     from app.models.bookmarks import Bookmark, BookmarkTarget
+    from app.models.comments import PostComment
     from app.models.focus import FocusSession, UserFocusSettings
     from app.models.follows import Follow
     from app.models.goals import Goal
@@ -151,6 +152,8 @@ def populated(client, db, habit_fixtures):
             PostAttachment(post_id=post_id, attachment_type=AttachmentType.GOAL, goal_id=goal.id),
             PostReaction(post_id=post_id, user_id=other.id, reaction_type=ReactionType.FIRE),
             PostReaction(post_id=other_post_id, user_id=user.id, reaction_type=ReactionType.FIRE),
+            PostComment(post_id=other_post_id, user_id=user.id, content="mine"),
+            PostComment(post_id=post_id, user_id=other.id, content="theirs"),
             Follow(follower_id=user.id, following_id=other.id),
             Follow(follower_id=other.id, following_id=user.id),
             Block(blocker_id=user.id, blocked_id=other.id),
