@@ -67,6 +67,7 @@ def notify(
     actor_id: UUID | None = None,
     entity_id=None,
     payload: dict | None = None,
+    refresh: bool = False,
 ) -> None:
     if actor_id is not None and actor_id == user_id:
         return
@@ -118,14 +119,19 @@ def notify(
         entity_key=key,
         payload=payload,
     )
-    recent = Notification.created_at > func.now() - REPEAT_WINDOW
+    if refresh:
+        read_at, created_at = None, func.now()
+    else:
+        recent = Notification.created_at > func.now() - REPEAT_WINDOW
+        read_at = case((recent, Notification.read_at), else_=None)
+        created_at = case((recent, Notification.created_at), else_=func.now())
     db.execute(
         statement.on_conflict_do_update(
             constraint="notification_dedupe_uc",
             set_={
                 "payload": statement.excluded.payload,
-                "read_at": case((recent, Notification.read_at), else_=None),
-                "created_at": case((recent, Notification.created_at), else_=func.now()),
+                "read_at": read_at,
+                "created_at": created_at,
             },
         )
     )

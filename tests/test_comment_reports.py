@@ -145,19 +145,75 @@ def test_three_reports_auto_hide_and_admin_restores(client, admin):
     assert comment_id in listed_ids(client, post_id)
 
 
-def test_admin_remove_keeps_comment_hidden(client, admin):
+def test_admin_remove_deletes_comment_for_good(client, db, admin):
+    from app.models.comments import PostComment
+    from app.models.moderation import Report
+    from app.models.notifications import Notification
+
+    _, owner = register(client)
+    _, author = register(client)
+    mentioned_name, mentioned = register(client)
+    reporters = [register(client)[1] for _ in range(2)]
+    post_id = make_post(client, owner)
+    comment_id = comment(client, author, post_id, f"@{mentioned_name} rude")
+    for headers in reporters:
+        report(client, headers, comment_id)
+
+    first, second = (item["id"] for item in comment_reports(client, admin, comment_id))
+    result = client.post(
+        f"/admin/reports/{first}/resolve", json={"action": "remove"}, headers=admin
+    )
+    assert result.status_code == 200, result.text
+    assert result.json() == {"resolved": 2, "status": "REMOVED"}
+
+    db.expire_all()
+    assert db.get(PostComment, uuid.UUID(comment_id)) is None
+    assert db.query(Report).filter(Report.target_id == uuid.UUID(comment_id)).count() == 0
+    assert (
+        db.query(Notification)
+        .filter(Notification.type.in_(["COMMENT", "MENTION"]))
+        .filter(
+            (Notification.entity_key == comment_id)
+            | (Notification.payload["comment_id"].astext == comment_id)
+        )
+        .count()
+        == 0
+    )
+    assert comment_id not in listed_ids(client, post_id, owner)
+    again = client.post(
+        f"/admin/reports/{second}/resolve", json={"action": "dismiss"}, headers=admin
+    )
+    assert again.status_code == 404
+
+
+def test_resolving_twice_is_409(client, admin):
     _, owner = register(client)
     _, author = register(client)
     _, reporter = register(client)
     post_id = make_post(client, owner)
     comment_id = comment(client, author, post_id)
     report(client, reporter, comment_id)
-
     report_id = comment_reports(client, admin, comment_id)[0]["id"]
-    result = client.post(
+
+    first = client.post(
+        f"/admin/reports/{report_id}/resolve", json={"action": "dismiss"}, headers=admin
+    )
+    assert first.status_code == 200
+    again = client.post(
         f"/admin/reports/{report_id}/resolve", json={"action": "remove"}, headers=admin
     )
-    assert result.json() == {"resolved": 1, "status": "REMOVED"}
-    assert comment_id not in listed_ids(client, post_id, owner)
-    removed = comment_reports(client, admin, comment_id, "REMOVED")
-    assert removed[0]["target_hidden"] is True
+    assert again.status_code == 409
+    assert comment_id in listed_ids(client, post_id)
+
+
+def test_deleting_comment_deletes_its_reports(client, db):
+    from app.models.moderation import Report
+
+    _, owner = register(client)
+    _, author = register(client)
+    _, reporter = register(client)
+    post_id = make_post(client, owner)
+    comment_id = comment(client, author, post_id)
+    report(client, reporter, comment_id)
+    assert client.delete(f"/social/comments/{comment_id}", headers=author).status_code == 204
+    assert db.query(Report).filter(Report.target_id == uuid.UUID(comment_id)).count() == 0

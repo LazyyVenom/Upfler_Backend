@@ -162,6 +162,12 @@ def test_comments_migration_adds_and_removes_comment_reports(scratch_url):
     assert _report_targets(scratch_url) == ["POST", "USER", "COMMENT"]
     engine = sa.create_engine(scratch_url)
     try:
+        indexes = {
+            index["name"]: index for index in sa.inspect(engine).get_indexes("notifications")
+        }
+        mention_index = indexes["ix_notifications_mention_entity"]
+        assert mention_index["column_names"] == ["entity_key"]
+        assert "MENTION" in mention_index["dialect_options"]["postgresql_where"]
         with engine.begin() as conn:
             user_id = conn.execute(
                 sa.text(
@@ -188,6 +194,9 @@ def test_comments_migration_adds_and_removes_comment_reports(scratch_url):
         with engine.connect() as conn:
             assert conn.execute(sa.text("SELECT count(*) FROM reports")).scalar() == 1
             assert not sa.inspect(conn).has_table("post_comments")
+            assert "ix_notifications_mention_entity" not in {
+                index["name"] for index in sa.inspect(conn).get_indexes("notifications")
+            }
     finally:
         engine.dispose()
     assert _alembic(scratch_url, "upgrade", "head").returncode == 0

@@ -76,4 +76,5 @@ def notify_mentions(
                 "comment_id": str(comment_id) if comment_id else None,
                 "snippet": snippet(text),
             },
+            refresh=True,
         )

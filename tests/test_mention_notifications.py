@@ -247,3 +247,23 @@ def test_mentions_hidden_from_blocked_viewer(client):
     assert client.post(f"/users/{target_name}/block", headers=viewer).status_code == 204
     assert client.get(f"/social/posts/{post['id']}", headers=viewer).json()["mentions"] == []
     assert client.get(f"/social/posts/{post['id']}").json()["mentions"] == [target_name]
+
+
+def test_new_comment_realerts_owner(client, frozen_now):
+    _, owner = register(client)
+    _, a = register(client)
+    post = make_post(client, owner)
+    comment(client, a, post["id"], "one")
+    item = social(client, owner, "COMMENT")[0]
+    assert (
+        client.patch(f"/notifications/{item['id']}", json={"read": True}, headers=owner).status_code
+        == 204
+    )
+    assert social(client, owner, "COMMENT")[0]["read"] is True
+
+    latest = comment(client, a, post["id"], "two")
+    again = social(client, owner, "COMMENT")
+    assert len(again) == 1
+    assert again[0]["read"] is False
+    assert again[0]["payload"]["comment_id"] == latest["id"]
+    assert again[0]["created_at"] > item["created_at"]

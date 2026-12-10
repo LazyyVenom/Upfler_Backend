@@ -13,6 +13,7 @@ from app.models.users import AccountStatus, User
 from app.schemas.moderation import ReportCreate, ReportOut, ReportResolveResult
 from app.services.blocks import not_blocked_clause
 from app.services.comment_visibility import visible_comment_clause
+from app.services.comments import remove_comment
 from app.services.post_visibility import visible_post_clause
 from app.services.visibility import active_user_clause
 
@@ -246,9 +247,15 @@ def _remove_target(db: Session, report: Report) -> None:
         )
         return
     if report.target_type == ReportTargetType.COMMENT:
-        db.query(PostComment).filter(
-            PostComment.id == report.target_id, PostComment.hidden_at.is_(None)
-        ).update({PostComment.hidden_at: func.now()}, synchronize_session=False)
+        row = (
+            db.query(PostComment, Post.user_id)
+            .join(Post, Post.id == PostComment.post_id)
+            .filter(PostComment.id == report.target_id)
+            .with_for_update(of=PostComment)
+            .first()
+        )
+        if row is not None:
+            remove_comment(db, *row)
         return
     db.query(User).filter(User.id == report.target_id).update(
         {User.account_status: AccountStatus.SUSPENDED}, synchronize_session=False
@@ -270,13 +277,10 @@ def resolve_report(db: Session, admin: User, report_id: UUID, action: str) -> Re
     report = db.query(Report).filter(Report.id == report_id).with_for_update().first()
     if report is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Report not found")
+    if report.status != ReportStatus.OPEN:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Report already resolved")
 
     new_status = ReportStatus.REMOVED if action == "remove" else ReportStatus.DISMISSED
-    if new_status == ReportStatus.REMOVED:
-        _remove_target(db, report)
-    else:
-        _restore_target(db, report)
-
     resolved = (
         db.query(Report)
         .filter(
@@ -293,5 +297,9 @@ def resolve_report(db: Session, admin: User, report_id: UUID, action: str) -> Re
             synchronize_session=False,
         )
     )
+    if new_status == ReportStatus.REMOVED:
+        _remove_target(db, report)
+    else:
+        _restore_target(db, report)
     db.commit()
     return ReportResolveResult(resolved=resolved, status=new_status)

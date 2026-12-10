@@ -1,9 +1,10 @@
 from uuid import UUID
 
-from sqlalchemy import and_, exists, func
+from sqlalchemy import and_, exists, func, or_
 from sqlalchemy.orm import Session, aliased
 
 from app.models.comments import PostComment
+from app.models.moderation import Block
 from app.models.posts import Post
 from app.models.users import User
 from app.services.blocks import not_blocked_clause
@@ -13,9 +14,17 @@ from app.services.visibility import active_user_clause
 
 def listed_comment_clause(viewer_id: UUID | None):
     commenter = aliased(User)
+    post = aliased(Post)
     return and_(
         PostComment.hidden_at.is_(None),
         exists().where(commenter.id == PostComment.user_id, active_user_clause(commenter)),
+        ~exists().where(
+            post.id == PostComment.post_id,
+            or_(
+                and_(Block.blocker_id == post.user_id, Block.blocked_id == PostComment.user_id),
+                and_(Block.blocker_id == PostComment.user_id, Block.blocked_id == post.user_id),
+            ),
+        ),
         not_blocked_clause(viewer_id, PostComment.user_id),
     )
 

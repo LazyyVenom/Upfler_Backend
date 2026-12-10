@@ -48,9 +48,21 @@ def upgrade() -> None:
         "ix_post_comments_post_created", "post_comments", ["post_id", "created_at"], unique=False
     )
     op.create_index(op.f("ix_post_comments_user_id"), "post_comments", ["user_id"], unique=False)
+    op.create_index(
+        "ix_notifications_mention_entity",
+        "notifications",
+        ["entity_key"],
+        unique=False,
+        postgresql_where=sa.text("type = 'MENTION'"),
+    )
 
 
 def downgrade() -> None:
+    op.drop_index(
+        "ix_notifications_mention_entity",
+        table_name="notifications",
+        postgresql_where=sa.text("type = 'MENTION'"),
+    )
     op.execute("DELETE FROM notifications WHERE type IN ('COMMENT', 'MENTION')")
     op.drop_index(op.f("ix_post_comments_user_id"), table_name="post_comments")
     op.drop_index("ix_post_comments_post_created", table_name="post_comments")

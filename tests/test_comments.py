@@ -240,3 +240,25 @@ def test_comments_on_deleted_post_are_404(client):
     assert client.get(f"/social/posts/{post_id}/comments", headers=a).status_code == 404
     assert comment(client, a, post_id).status_code == 404
     assert client.delete(f"/social/comments/{comment_id}", headers=a).status_code == 204
+
+
+def test_post_author_block_hides_comments_for_everyone(client):
+    owner_name, owner = register(client)
+    a_name, a = register(client)
+    b_name, b = register(client)
+    _, third = register(client)
+    post_id = make_post(client, owner)
+    comment(client, a, post_id, "from a")
+    comment(client, b, post_id, "from b")
+    comment(client, third, post_id, "from third")
+    assert count_on_detail(client, post_id) == 3
+
+    assert client.post(f"/users/{a_name}/block", headers=owner).status_code == 204
+    assert client.post(f"/users/{owner_name}/block", headers=b).status_code == 204
+
+    for headers in (third, None):
+        contents = [item["content"] for item in listed(client, post_id, headers)["items"]]
+        assert contents == ["from third"]
+        assert count_on_detail(client, post_id, headers) == 1
+    feed = client.get("/social/feed?size=100", headers=third).json()["items"]
+    assert next(item for item in feed if item["id"] == post_id)["comments_count"] == 1

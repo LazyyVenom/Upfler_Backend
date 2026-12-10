@@ -6,6 +6,7 @@ from sqlalchemy import or_
 from sqlalchemy.orm import Session, joinedload
 
 from app.models.comments import PostComment
+from app.models.moderation import Report, ReportTargetType
 from app.models.notifications import NotificationType
 from app.models.posts import Post
 from app.models.users import User
@@ -94,6 +95,7 @@ def create_comment(
             "comment_id": str(comment.id),
             "snippet": snippet(data.content),
         },
+        refresh=True,
     )
     notify_mentions(
         db, post=post, actor=current_user, users=mentioned, comment_id=comment.id, text=data.content
@@ -117,6 +119,11 @@ def delete_comment(db: Session, comment_id: UUID, current_user: User) -> None:
     if row is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Comment not found")
     comment, post_owner_id = row
+    remove_comment(db, comment, post_owner_id)
+    db.commit()
+
+
+def remove_comment(db: Session, comment: PostComment, post_owner_id: UUID) -> None:
     retract_for_everyone(db, NotificationType.MENTION, comment.id)
     retract_pointing_at(
         db,
@@ -127,5 +134,7 @@ def delete_comment(db: Session, comment_id: UUID, current_user: User) -> None:
         "comment_id",
         comment.id,
     )
+    db.query(Report).filter(
+        Report.target_type == ReportTargetType.COMMENT, Report.target_id == comment.id
+    ).delete(synchronize_session=False)
     db.delete(comment)
-    db.commit()
