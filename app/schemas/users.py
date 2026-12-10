@@ -66,3 +66,4 @@ class UserSearch(BaseModel):
     first_name: str
     last_name: str | None = None
     avatar_url: str | None = None
+    is_following: bool = False

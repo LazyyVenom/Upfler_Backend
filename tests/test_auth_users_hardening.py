@@ -296,3 +296,17 @@ def test_valid_country_code_and_null(client):
     cleared = client.patch("/users/me", json={"country_code": None}, headers=headers_for(a))
     assert cleared.status_code == 200
     assert cleared.json()["country_code"] is None
+
+
+def test_search_reports_follow_state_and_excludes_self(client):
+    prefix = f"s{_suffix()}"
+    viewer, viewer_body = register(client, username=f"{prefix}a")
+    register(client, username=f"{prefix}b")
+    register(client, username=f"{prefix}c")
+    headers = headers_for(viewer)
+    assert client.put(f"/users/me/following/{prefix}b", headers=headers).status_code in (200, 204)
+
+    items = client.get("/users", params={"query": prefix}, headers=headers).json()["items"]
+    states = {item["username"]: item["is_following"] for item in items}
+    assert states == {f"{prefix}b": True, f"{prefix}c": False}
+    assert viewer_body["username"] not in states
