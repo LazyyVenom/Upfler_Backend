@@ -18,6 +18,7 @@ from .notifications import Notification, NotificationPreferences, NotificationTy
 from .pets import PetDailyVisit, PetSpecies, UserPet
 from .posts import AttachmentType, Post, PostAttachment, PostReaction, ReactionType
 from .quotes import Quote, QuoteCategory, UserDailyQuote
+from .rate_limits import RateLimitHit
 from .rewards import RewardEvent, RewardSource, UserWallet
 from .social_profiles import SocialProfile
 from .tasks import Task
@@ -58,6 +59,7 @@ __all__ = [
     "PostReaction",
     "Quote",
     "QuoteCategory",
+    "RateLimitHit",
     "RefreshToken",
     "Report",
     "ReportReason",

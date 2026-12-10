@@ -1,15 +1,40 @@
 import math
 import threading
 import time
-from collections import deque
 from dataclasses import dataclass
 
 from fastapi import Depends, HTTPException, Request, status
+from sqlalchemy import Engine, create_engine, text
 
+from app.configs.config import settings
 from app.core.dependencies import get_current_user
 from app.models.users import User
 
 SWEEP_EVERY = 1000
+POOL_SIZE = 1
+POOL_OVERFLOW = 2
+
+_PRUNED = "ARRAY(SELECT h FROM unnest(r.hits) AS h WHERE h > :cutoff ORDER BY h)"
+_UPSERT = f"""
+INSERT INTO rate_limit_hits AS r (rule, subject, hits, expires_at)
+VALUES (:rule, :subject, ARRAY[CAST(:now AS double precision)], :expires_at)
+ON CONFLICT (rule, subject) DO UPDATE
+SET hits = {_PRUNED} || CAST(:now AS double precision), expires_at = :expires_at
+"""
+HIT_SQL = text(
+    _UPSERT
+    + "WHERE (SELECT count(*) FROM unnest(r.hits) AS h WHERE h > :cutoff) < :limit\nRETURNING 1"
+)
+RECORD_SQL = text(_UPSERT)
+STATUS_SQL = text(
+    "SELECT count(h), min(h) FROM rate_limit_hits AS r, unnest(r.hits) AS h "
+    "WHERE r.rule = :rule AND r.subject = :subject AND h > :cutoff"
+)
+SWEEP_SQL = text(
+    "DELETE FROM rate_limit_hits WHERE (rule, subject) IN ("
+    "SELECT rule, subject FROM rate_limit_hits WHERE expires_at < :now FOR UPDATE SKIP LOCKED)"
+)
+RESET_SQL = text("DELETE FROM rate_limit_hits")
 
 
 @dataclass
@@ -48,51 +73,78 @@ class RateLimiter:
     def __init__(self) -> None:
         self.enabled = True
         self._lock = threading.Lock()
-        self._hits: dict[str, tuple[int, deque]] = {}
+        self._engine: Engine | None = None
         self._calls = 0
 
-    def reset(self) -> None:
+    def _db(self) -> Engine:
+        if self._engine is None:
+            with self._lock:
+                if self._engine is None:
+                    self._engine = create_engine(
+                        str(settings.DATABASE_URL),
+                        pool_size=POOL_SIZE,
+                        max_overflow=POOL_OVERFLOW,
+                        pool_pre_ping=True,
+                    )
+        return self._engine
+
+    def dispose(self) -> None:
         with self._lock:
-            self._hits.clear()
+            if self._engine is not None:
+                self._engine.dispose()
+                self._engine = None
+
+    def reset(self) -> None:
+        with self._db().begin() as conn:
+            conn.execute(RESET_SQL)
+        with self._lock:
             self._calls = 0
 
-    def _sweep(self, now: float) -> None:
-        stale = [
-            key for key, (window, hits) in self._hits.items() if not hits or hits[-1] <= now - window
-        ]
-        for key in stale:
-            del self._hits[key]
-
-    def _check(self, rule: Rule, subject: str, record: bool) -> None:
-        if not self.enabled:
-            return
-        key = f"{rule.name}:{subject}"
-        now = time.monotonic()
+    def _due_sweep(self) -> bool:
         with self._lock:
             self._calls += 1
-            if self._calls % SWEEP_EVERY == 0:
-                self._sweep(now)
-            _, hits = self._hits.setdefault(key, (rule.window, deque()))
-            while hits and hits[0] <= now - rule.window:
-                hits.popleft()
-            if len(hits) >= rule.limit:
-                retry_after = max(1, math.ceil(hits[0] + rule.window - now))
-                raise too_many_requests(retry_after)
-            if record:
-                hits.append(now)
+            return self._calls % SWEEP_EVERY == 0
+
+    def _params(self, rule: Rule, subject: str) -> dict:
+        now = time.time()
+        return {
+            "rule": rule.name,
+            "subject": subject,
+            "now": now,
+            "cutoff": now - rule.window,
+            "expires_at": now + rule.window,
+            "limit": rule.limit,
+        }
+
+    def _check(self, conn, rule: Rule, params: dict) -> None:
+        count, oldest = conn.execute(STATUS_SQL, params).one()
+        if count >= rule.limit:
+            raise too_many_requests(max(1, math.ceil(oldest + rule.window - params["now"])))
+
+    def _write(self, statement, params: dict):
+        with self._db().begin() as conn:
+            if self._due_sweep():
+                conn.execute(SWEEP_SQL, params)
+            result = conn.execute(statement, params)
+            return result.first() if result.returns_rows else None
 
     def hit(self, rule: Rule, subject: str) -> None:
-        self._check(rule, subject, record=True)
-
-    def peek(self, rule: Rule, subject: str) -> None:
-        self._check(rule, subject, record=False)
-
-    def record(self, rule: Rule, subject: str) -> None:
         if not self.enabled:
             return
-        now = time.monotonic()
-        with self._lock:
-            self._hits.setdefault(f"{rule.name}:{subject}", (rule.window, deque()))[1].append(now)
+        params = self._params(rule, subject)
+        if self._write(HIT_SQL, params) is None:
+            self.peek(rule, subject)
+            raise too_many_requests(1)
+
+    def peek(self, rule: Rule, subject: str) -> None:
+        if not self.enabled:
+            return
+        with self._db().connect() as conn:
+            self._check(conn, rule, self._params(rule, subject))
+
+    def record(self, rule: Rule, subject: str) -> None:
+        if self.enabled:
+            self._write(RECORD_SQL, self._params(rule, subject))
 
 
 limiter = RateLimiter()

@@ -54,7 +54,7 @@ def alive(client, tokens):
 
 
 @pytest.fixture()
-def limits(monkeypatch):
+def limits(app, monkeypatch):
     from app.core.rate_limit import limiter
 
     limiter.reset()
@@ -139,12 +139,13 @@ def test_failed_logins_lock_identifier_even_for_correct_password(client, limits,
     assert response.headers["retry-after"]
 
 
-def test_identifier_bucket_key_is_hashed(client, limits):
+def test_identifier_bucket_key_is_hashed(client, db, limits):
+    from app.models.rate_limits import RateLimitHit
+
     login(client, "Someone@Example.com", "wrong")
-    keys = list(limits._hits)
-    identifier_keys = [key for key in keys if key.startswith("login-identifier:")]
+    subjects = db.query(RateLimitHit.subject).filter(RateLimitHit.rule == "login-identifier").all()
     digest = hashlib.sha256(b"someone@example.com").hexdigest()
-    assert identifier_keys == [f"login-identifier:{digest}"]
+    assert [subject for (subject,) in subjects] == [digest]
 
 
 def test_phone_logout_revokes_its_watch(client):

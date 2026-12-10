@@ -1,3 +1,5 @@
+import os
+import socket
 from importlib.metadata import PackageNotFoundError, version
 
 from opentelemetry.sdk.resources import Resource
@@ -30,6 +32,7 @@ def build_resource() -> Resource:
     attributes = {
         "service.name": SERVICE_NAME,
         "deployment.environment": settings.POSTHOG_ENVIRONMENT,
+        "service.instance.id": f"{socket.gethostname()}-{os.getpid()}",
     }
     try:
         attributes["service.version"] = version("UpFler-Backend")

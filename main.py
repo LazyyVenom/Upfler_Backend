@@ -12,6 +12,7 @@ from app.configs.config import Settings, settings
 from app.configs.logger_config import logger
 from app.core.http_guards import BodySizeLimitMiddleware, SecurityHeadersMiddleware
 from app.core.observability import observability
+from app.core.rate_limit import limiter
 from app.core.request_guards import json_safe, reject_unsafe_input
 from app.routes.v1 import (
     apple_auth,
@@ -48,6 +49,7 @@ async def lifespan(_app: FastAPI):
         yield
     finally:
         observability.shutdown()
+        limiter.dispose()
 
 
 ROUTERS = (

@@ -10,6 +10,8 @@ MIN_PRODUCTION_KEY_LENGTH = 32
 class Settings(BaseSettings):
     ENVIRONMENT: Literal["development", "test", "production"]
     DATABASE_URL: PostgresDsn
+    DB_POOL_SIZE: int = 5
+    DB_MAX_OVERFLOW: int = 5
 
     SECRET_KEY: SecretStr
 
