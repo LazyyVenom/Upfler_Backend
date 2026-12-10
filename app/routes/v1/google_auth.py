@@ -1,3 +1,4 @@
+import secrets
 from typing import Annotated, Literal
 from urllib.parse import urlencode
 
@@ -16,7 +17,8 @@ from app.services.google_auth import create_google_code, exchange_google_code
 
 router = APIRouter(prefix="/auth/google", tags=["Google Authentication"])
 
-FLOW_SESSION_KEY = "google_oauth_flow"
+FLOWS_SESSION_KEY = "google_oauth_flows"
+MAX_PENDING_FLOWS = 5
 CODE_CHALLENGE_PATTERN = r"^[A-Za-z0-9_-]{43}$"
 
 Platform = Literal["web", "mobile"]
@@ -37,7 +39,13 @@ def client_redirect(platform: str, **params: str) -> RedirectResponse:
 
 
 def _pop_flow(request: Request) -> dict | None:
-    flow = request.session.pop(FLOW_SESSION_KEY, None)
+    flows = request.session.pop(FLOWS_SESSION_KEY, None)
+    state = request.query_params.get("state")
+    if not isinstance(flows, dict) or not state:
+        return None
+    flow = flows.pop(state, None)
+    if flows:
+        request.session[FLOWS_SESSION_KEY] = flows
     if not isinstance(flow, dict) or flow.get("platform") not in ("web", "mobile"):
         return None
     if not isinstance(flow.get("code_challenge"), str):
@@ -51,8 +59,14 @@ async def google_login(
     platform: Platform,
     code_challenge: Annotated[str, Query(pattern=CODE_CHALLENGE_PATTERN)],
 ):
-    request.session[FLOW_SESSION_KEY] = {"platform": platform, "code_challenge": code_challenge}
-    return await oauth.google.authorize_redirect(request, redirect_uri=settings.GOOGLE_REDIRECT_URL)
+    state = secrets.token_urlsafe(24)
+    flows = request.session.get(FLOWS_SESSION_KEY)
+    flows = flows if isinstance(flows, dict) else {}
+    flows[state] = {"platform": platform, "code_challenge": code_challenge}
+    request.session[FLOWS_SESSION_KEY] = dict(list(flows.items())[-MAX_PENDING_FLOWS:])
+    return await oauth.google.authorize_redirect(
+        request, redirect_uri=settings.GOOGLE_REDIRECT_URL, state=state
+    )
 
 
 @router.get("/callback")
@@ -61,33 +75,34 @@ async def google_callback(request: Request, db: Session = Depends(get_db)):
     if flow is None:
         return client_redirect("web", error="session_expired")
     platform = flow["platform"]
+    handle = flow["code_challenge"]
 
     try:
         token = await oauth.google.authorize_access_token(request)
     except OAuthError as exc:
         logger.warning("Google OAuth token exchange failed")
         reason = "access_denied" if exc.error == "access_denied" else "oauth_failed"
-        return client_redirect(platform, error=reason)
+        return client_redirect(platform, error=reason, flow=handle)
     except Exception:
         logger.exception("Google OAuth callback failed")
-        return client_redirect(platform, error="oauth_failed")
+        return client_redirect(platform, error="oauth_failed", flow=handle)
 
     user_info = token.get("userinfo") or {}
     if not user_info.get("sub"):
-        return client_redirect(platform, error="oauth_failed")
+        return client_redirect(platform, error="oauth_failed", flow=handle)
     if not user_info.get("email"):
-        return client_redirect(platform, error="no_email")
+        return client_redirect(platform, error="no_email", flow=handle)
     if not user_info.get("email_verified"):
-        return client_redirect(platform, error="email_not_verified")
+        return client_redirect(platform, error="email_not_verified", flow=handle)
 
     try:
         code = await run_in_threadpool(
-            create_google_code, db, dict(user_info), platform, flow["code_challenge"]
+            create_google_code, db, dict(user_info), platform, handle
         )
     except Exception:
         logger.exception("Google sign-in code creation failed")
-        return client_redirect(platform, error="oauth_failed")
-    return client_redirect(platform, code=code)
+        return client_redirect(platform, error="oauth_failed", flow=handle)
+    return client_redirect(platform, code=code, flow=handle)
 
 
 @router.post("/exchange", response_model=Token, dependencies=[limit_ip(GOOGLE_IP)])

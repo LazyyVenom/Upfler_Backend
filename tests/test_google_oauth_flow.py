@@ -10,7 +10,7 @@ from authlib.integrations.starlette_client import OAuthError
 from fastapi.responses import RedirectResponse
 from fastapi.testclient import TestClient
 
-GOOGLE_AUTHORIZE_URL = "https://accounts.google.com/o/oauth2/v2/auth?state=test-state"
+GOOGLE_AUTHORIZE_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 WEB_REDIRECT = "https://upfler.com/google-callback"
 MOBILE_REDIRECT = "upfler://auth"
 INVALID_CODE = "Invalid or expired code"
@@ -24,14 +24,14 @@ class FakeGoogle:
         self.user_info = None
         self.error = None
 
-    async def authorize_redirect(self, request, redirect_uri=None, **kwargs):
-        request.session["_state_google_test-state"] = {"data": {"redirect_uri": redirect_uri}}
+    async def authorize_redirect(self, request, redirect_uri=None, state=None, **kwargs):
+        request.session[f"_state_google_{state}"] = {"data": {"redirect_uri": redirect_uri}}
         self.sessions.append(dict(request.session))
         self.redirect_uris.append(redirect_uri)
-        return RedirectResponse(GOOGLE_AUTHORIZE_URL, status_code=302)
+        return RedirectResponse(f"{GOOGLE_AUTHORIZE_URL}?state={state}", status_code=302)
 
     async def authorize_access_token(self, request, **kwargs):
-        request.session.pop("_state_google_test-state", None)
+        request.session.pop(f"_state_google_{request.query_params.get('state')}", None)
         if self.error is not None:
             raise self.error
         return {"userinfo": self.user_info}
@@ -83,11 +83,15 @@ def user_info(**overrides):
 
 def start(browser, platform="web", verifier=None):
     params = {"platform": platform, "code_challenge": challenge_for(verifier or make_verifier())}
-    return browser.get("/auth/google/login", params=params)
+    response = browser.get("/auth/google/login", params=params)
+    if response.status_code == 302:
+        browser.last_state = parse_qs(urlsplit(response.headers["location"]).query)["state"][0]
+    return response
 
 
-def callback(browser):
-    return browser.get("/auth/google/callback", params={"state": "test-state", "code": "g"})
+def callback(browser, state=None):
+    state = state or getattr(browser, "last_state", "unknown-state")
+    return browser.get("/auth/google/callback", params={"state": state, "code": "g"})
 
 
 def redirect_params(response, target):
@@ -103,7 +107,7 @@ def sign_in(browser, google, info=None, platform="web"):
     start(browser, platform, verifier)
     target = WEB_REDIRECT if platform == "web" else MOBILE_REDIRECT
     params = redirect_params(callback(browser), target)
-    assert set(params) == {"code"}
+    assert params == {"code": params["code"], "flow": challenge_for(verifier)}
     return params["code"], verifier
 
 
@@ -126,9 +130,11 @@ def test_login_stores_flow_and_redirects_to_google(browser, google, platform):
     verifier = make_verifier()
     response = start(browser, platform, verifier)
     assert response.status_code == 302
-    assert response.headers["location"] == GOOGLE_AUTHORIZE_URL
-    flow = google.sessions[-1]["google_oauth_flow"]
-    assert flow == {"platform": platform, "code_challenge": challenge_for(verifier)}
+    assert response.headers["location"].startswith(f"{GOOGLE_AUTHORIZE_URL}?state=")
+    flows = google.sessions[-1]["google_oauth_flows"]
+    assert flows == {
+        browser.last_state: {"platform": platform, "code_challenge": challenge_for(verifier)}
+    }
     assert google.redirect_uris[-1] == "http://localhost:8000/auth/google/callback"
 
 
@@ -302,9 +308,13 @@ def test_inactive_google_account_is_403(browser, client, db, google, status_name
 )
 def test_callback_oauth_errors_redirect_with_reason(browser, google, platform, error, reason):
     google.error = error
-    start(browser, platform)
+    verifier = make_verifier()
+    start(browser, platform, verifier)
     target = WEB_REDIRECT if platform == "web" else MOBILE_REDIRECT
-    assert redirect_params(callback(browser), target) == {"error": reason}
+    assert redirect_params(callback(browser), target) == {
+        "error": reason,
+        "flow": challenge_for(verifier),
+    }
 
 
 @pytest.mark.parametrize(
@@ -318,14 +328,22 @@ def test_callback_oauth_errors_redirect_with_reason(browser, google, platform, e
 )
 def test_callback_bad_userinfo_redirects_with_reason(browser, google, info, reason):
     google.user_info = user_info(**info)
-    start(browser, "mobile")
-    assert redirect_params(callback(browser), MOBILE_REDIRECT) == {"error": reason}
+    verifier = make_verifier()
+    start(browser, "mobile", verifier)
+    assert redirect_params(callback(browser), MOBILE_REDIRECT) == {
+        "error": reason,
+        "flow": challenge_for(verifier),
+    }
 
 
 def test_callback_missing_userinfo_redirects_with_reason(browser, google):
     google.user_info = None
-    start(browser, "web")
-    assert redirect_params(callback(browser), WEB_REDIRECT) == {"error": "oauth_failed"}
+    verifier = make_verifier()
+    start(browser, "web", verifier)
+    assert redirect_params(callback(browser), WEB_REDIRECT) == {
+        "error": "oauth_failed",
+        "flow": challenge_for(verifier),
+    }
 
 
 def test_callback_without_login_redirects_web_with_reason(browser, google):
@@ -336,6 +354,47 @@ def test_callback_without_login_redirects_web_with_reason(browser, google):
 def test_flow_is_consumed_by_callback(browser, google):
     sign_in(browser, google)
     assert redirect_params(callback(browser), WEB_REDIRECT) == {"error": "session_expired"}
+
+
+def test_callback_with_unknown_state_redirects_with_reason(browser, google):
+    google.user_info = user_info()
+    start(browser, "web")
+    assert redirect_params(callback(browser, "other-state"), WEB_REDIRECT) == {
+        "error": "session_expired"
+    }
+
+
+def test_parallel_logins_each_redeem_their_own_code(browser, client, google):
+    first_verifier, second_verifier = make_verifier(), make_verifier()
+    start(browser, "web", first_verifier)
+    first_state = browser.last_state
+    start(browser, "web", second_verifier)
+    second_state = browser.last_state
+    assert first_state != second_state
+
+    google.user_info = user_info()
+    second = redirect_params(callback(browser, second_state), WEB_REDIRECT)
+    assert second["flow"] == challenge_for(second_verifier)
+    google.user_info = user_info()
+    first = redirect_params(callback(browser, first_state), WEB_REDIRECT)
+    assert first["flow"] == challenge_for(first_verifier)
+
+    assert exchange(client, first["code"], first_verifier).status_code == 200
+    assert exchange(client, second["code"], second_verifier).status_code == 200
+
+
+def test_pending_flows_are_capped(browser, google):
+    from app.routes.v1.google_auth import FLOWS_SESSION_KEY, MAX_PENDING_FLOWS
+
+    states = []
+    for _ in range(MAX_PENDING_FLOWS + 2):
+        start(browser, "web")
+        states.append(browser.last_state)
+    assert list(google.sessions[-1][FLOWS_SESSION_KEY]) == states[-MAX_PENDING_FLOWS:]
+    google.user_info = user_info()
+    assert redirect_params(callback(browser, states[0]), WEB_REDIRECT) == {
+        "error": "session_expired"
+    }
 
 
 def test_tokens_never_in_redirect(browser, google):
