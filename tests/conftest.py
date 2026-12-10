@@ -41,6 +41,9 @@ def app():
 
     yield main.app
 
+    from app.core.rate_limit import limiter
+
+    limiter.dispose()
     engine.dispose()
     drop_database(admin, TEST_DB_NAME)
     admin.dispose()
@@ -181,7 +184,7 @@ def minutes_habit(client, auth_headers, habit_fixtures, db):
 
 
 @pytest.fixture(autouse=True)
-def rate_limits_off(monkeypatch):
+def rate_limits_off(app, monkeypatch):
     from app.core.rate_limit import limiter
 
     limiter.reset()

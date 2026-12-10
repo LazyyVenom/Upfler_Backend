@@ -42,11 +42,11 @@ router = APIRouter(prefix="/auth", tags=["Authentication"])
 @router.post("/login", response_model=Token, dependencies=[limit_ip(LOGIN_IP)])
 async def login(user_in: UserLogin, db: Session = Depends(get_db)):
     identifier_key = token_digest(user_in.identifier.strip().lower())
-    limiter.peek(LOGIN_IDENTIFIER, identifier_key)
+    await run_in_threadpool(limiter.peek, LOGIN_IDENTIFIER, identifier_key)
     user = await run_in_threadpool(find_login_user, db, user_in.identifier)
     password_ok = await run_bcrypt(verify_password, user_in.password, login_hash_for(user))
     if user is None or not user.password_hash or not password_ok:
-        limiter.record(LOGIN_IDENTIFIER, identifier_key)
+        await run_in_threadpool(limiter.record, LOGIN_IDENTIFIER, identifier_key)
     user = check_login(user, password_ok)
     return await run_in_threadpool(issue_session, db, user)
 

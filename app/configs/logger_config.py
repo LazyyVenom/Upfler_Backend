@@ -2,7 +2,7 @@ import logging
 import os
 import sys
 from logging import Logger
-from logging.handlers import RotatingFileHandler
+from logging.handlers import WatchedFileHandler
 
 from app.configs.config import settings
 
@@ -23,6 +23,6 @@ if not logger.handlers:
     log_file_path = os.path.join(settings.BASE_DIR, "logs/app.log")
     os.makedirs(os.path.dirname(log_file_path), exist_ok=True)
 
-    file_handler = RotatingFileHandler(log_file_path, maxBytes=10**7, backupCount=5)
+    file_handler = WatchedFileHandler(log_file_path)
     file_handler.setFormatter(formatter)
     logger.addHandler(file_handler)

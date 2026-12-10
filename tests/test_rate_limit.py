@@ -1,13 +1,16 @@
+import threading
 import uuid
 
 import pytest
+from fastapi import HTTPException
 from fastapi.testclient import TestClient
+from sqlalchemy import text
 
 TOO_MANY = {"detail": "Too many requests"}
 
 
 @pytest.fixture()
-def limits(monkeypatch):
+def limits(app, monkeypatch):
     from app.core.rate_limit import limiter
 
     limiter.reset()
@@ -184,7 +187,7 @@ def test_window_expires(limits, monkeypatch):
     from app.core import rate_limit
 
     now = [1000.0]
-    monkeypatch.setattr(rate_limit.time, "monotonic", lambda: now[0])
+    monkeypatch.setattr(rate_limit.time, "time", lambda: now[0])
     rule = rate_limit.Rule("unit", 2, 60)
     limits.hit(rule, "k")
     limits.hit(rule, "k")
@@ -199,3 +202,187 @@ def test_window_expires(limits, monkeypatch):
 def test_disabled_limiter_never_blocks(at):
     for _ in range(15):
         assert bad_login(at("203.0.113.60")).status_code == 401
+
+
+def stored_hits(rule):
+    from app.core.rate_limit import limiter
+
+    with limiter._db().connect() as conn:
+        return conn.execute(
+            text("SELECT subject, hits FROM rate_limit_hits WHERE rule = :rule"), {"rule": rule}
+        ).all()
+
+
+def test_separate_engines_share_one_limit(limits):
+    from app.core import rate_limit
+
+    other = rate_limit.RateLimiter()
+    rule = rate_limit.Rule("shared", 3, 60)
+    try:
+        limits.hit(rule, "k")
+        other.hit(rule, "k")
+        limits.hit(rule, "k")
+        assert other._db() is not limits._db()
+        with pytest.raises(HTTPException) as caught:
+            other.hit(rule, "k")
+        assert caught.value.status_code == 429
+        with pytest.raises(HTTPException):
+            limits.peek(rule, "k")
+    finally:
+        other.dispose()
+
+
+def test_rejected_hits_are_not_recorded(limits, monkeypatch):
+    from app.core import rate_limit
+
+    now = [5000.0]
+    monkeypatch.setattr(rate_limit.time, "time", lambda: now[0])
+    rule = rate_limit.Rule("rejected", 1, 60)
+    limits.hit(rule, "k")
+    for _ in range(3):
+        now[0] += 10
+        with pytest.raises(HTTPException) as caught:
+            limits.hit(rule, "k")
+    assert caught.value.headers["Retry-After"] == "30"
+    assert stored_hits("rejected") == [("k", [5000.0])]
+    now[0] = 5061
+    limits.hit(rule, "k")
+    assert stored_hits("rejected") == [("k", [5061.0])]
+
+
+def test_sliding_window_frees_slots_one_by_one(limits, monkeypatch):
+    from app.core import rate_limit
+
+    now = [1000.0]
+    monkeypatch.setattr(rate_limit.time, "time", lambda: now[0])
+    rule = rate_limit.Rule("sliding", 2, 60)
+    limits.hit(rule, "k")
+    now[0] = 1030
+    limits.hit(rule, "k")
+    now[0] = 1059
+    with pytest.raises(HTTPException) as caught:
+        limits.hit(rule, "k")
+    assert caught.value.headers["Retry-After"] == "1"
+    now[0] = 1061
+    limits.hit(rule, "k")
+    with pytest.raises(HTTPException) as caught:
+        limits.hit(rule, "k")
+    assert caught.value.headers["Retry-After"] == "29"
+
+
+def test_peek_and_record_share_the_bucket(limits):
+    from app.core import rate_limit
+
+    rule = rate_limit.Rule("peek-record", 2, 60)
+    limits.peek(rule, "k")
+    limits.record(rule, "k")
+    limits.record(rule, "k")
+    with pytest.raises(HTTPException):
+        limits.peek(rule, "k")
+    with pytest.raises(HTTPException):
+        limits.hit(rule, "k")
+
+
+def test_concurrent_hits_never_exceed_limit(limits):
+    from app.core import rate_limit
+
+    rule = rate_limit.Rule("race", 7, 60)
+    workers = [rate_limit.RateLimiter() for _ in range(4)]
+    barrier = threading.Barrier(4)
+    outcomes = []
+
+    def hammer(worker):
+        barrier.wait()
+        for _ in range(10):
+            try:
+                worker.hit(rule, "k")
+                outcomes.append(True)
+            except HTTPException:
+                outcomes.append(False)
+
+    threads = [threading.Thread(target=hammer, args=(worker,)) for worker in workers]
+    try:
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+    finally:
+        for worker in workers:
+            worker.dispose()
+    assert outcomes.count(True) == 7
+    assert outcomes.count(False) == 33
+    assert len(stored_hits("race")[0][1]) == 7
+
+
+def test_sweep_removes_expired_buckets(limits, monkeypatch):
+    from app.core import rate_limit
+
+    now = [1000.0]
+    monkeypatch.setattr(rate_limit.time, "time", lambda: now[0])
+    monkeypatch.setattr(rate_limit, "SWEEP_EVERY", 1)
+    limits.hit(rate_limit.Rule("short", 5, 10), "old")
+    now[0] = 1011
+    limits.hit(rate_limit.Rule("long", 5, 60), "new")
+    assert stored_hits("short") == []
+    assert stored_hits("long") == [("new", [1011.0])]
+
+
+def test_limiter_never_touches_request_session(limits, db):
+    from app.core import rate_limit
+    from app.models.users import User
+
+    username = f"s{uuid.uuid4().hex[:8]}"
+    db.add(User(username=username, email=f"{username}@example.com", first_name="S"))
+    db.flush()
+    rule = rate_limit.Rule("session", 1, 60)
+    limits.hit(rule, "k")
+    with pytest.raises(HTTPException):
+        limits.hit(rule, "k")
+    assert db.in_transaction()
+    assert db.query(User).filter(User.username == username).count() == 1
+    db.rollback()
+    assert db.query(User).filter(User.username == username).count() == 0
+    assert len(stored_hits("session")[0][1]) == 1
+
+def test_sweep_runs_after_the_hit_commits(limits, monkeypatch):
+    from sqlalchemy.exc import DBAPIError
+
+    from app.core import rate_limit
+
+    monkeypatch.setattr(rate_limit, "SWEEP_EVERY", 1)
+    monkeypatch.setattr(rate_limit, "SWEEP_SQL", text("SELECT 1 / 0"))
+    with pytest.raises(DBAPIError):
+        limits.hit(rate_limit.Rule("committed", 5, 60), "k")
+    assert len(stored_hits("committed")[0][1]) == 1
+
+
+def test_concurrent_sweeps_do_not_deadlock(limits, monkeypatch):
+    from app.core import rate_limit
+
+    monkeypatch.setattr(rate_limit, "SWEEP_EVERY", 1)
+    expired = rate_limit.Rule("expired", 100, 1)
+    live = rate_limit.Rule("live", 1000, 60)
+    workers = [rate_limit.RateLimiter() for _ in range(4)]
+    barrier = threading.Barrier(4)
+    errors = []
+
+    def churn(worker):
+        barrier.wait()
+        try:
+            for index in range(25):
+                worker.record(expired, f"s{index % 5}")
+                worker.hit(live, f"s{index % 5}")
+        except Exception as error:
+            errors.append(error)
+
+    threads = [threading.Thread(target=churn, args=(worker,)) for worker in workers]
+    try:
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+    finally:
+        for worker in workers:
+            worker.dispose()
+    assert errors == []
+    assert sum(len(hits) for _, hits in stored_hits("live")) == 100
