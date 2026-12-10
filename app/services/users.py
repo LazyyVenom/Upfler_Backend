@@ -2,11 +2,12 @@ import secrets
 from uuid import UUID
 
 from fastapi import HTTPException, status
-from sqlalchemy import func
+from sqlalchemy import exists, func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Query, Session
 
 from app.models.avatars import UserAvatar
+from app.models.follows import Follow
 from app.models.social_profiles import SocialProfile
 from app.models.users import AccountStatus, User
 from app.schemas.users import UserPatch
@@ -103,9 +104,16 @@ def search_users(db: Session, query: str | None, viewer_id: UUID) -> Query:
             User.first_name,
             User.last_name,
             UserAvatar.svg_data.label("avatar_url"),
+            exists()
+            .where(Follow.follower_id == viewer_id, Follow.following_id == User.id)
+            .label("is_following"),
         )
         .outerjoin(UserAvatar, User.id == UserAvatar.user_id)
-        .filter(active_user_clause(), not_blocked_clause(viewer_id, User.id))
+        .filter(
+            active_user_clause(),
+            not_blocked_clause(viewer_id, User.id),
+            User.id != viewer_id,
+        )
     )
 
     if query:
