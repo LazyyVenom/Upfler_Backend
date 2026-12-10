@@ -15,12 +15,15 @@ class HabitTemplateResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: UUID
+    category_id: UUID | None = None
     category_name: str
     name: str
     icon_url: str | None = None
     habit_type: HabitType
+    unit_id: UUID | None = None
     unit_name: str
     unit_abbreviation: str | None = None
+    is_owner: bool = False
 
 
 class HabitTemplatePostRequest(BaseModel):
@@ -29,6 +32,13 @@ class HabitTemplatePostRequest(BaseModel):
     icon_id: UUID | None = None
     habit_type: HabitType = HabitType.POSITIVE
     unit_id: UUID
+
+
+class HabitTemplatePatchRequest(BaseModel):
+    category_id: UUID | None = None
+    name: str | None = Field(default=None, min_length=1, max_length=100)
+    icon_id: UUID | None = None
+    habit_type: HabitType | None = None
 
 
 class HabitTemplatePostResponse(BaseModel):
