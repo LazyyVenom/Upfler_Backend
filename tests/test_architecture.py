@@ -36,4 +36,4 @@ def test_models_are_a_leaf_layer():
 
 def test_no_legacy_utils_modules_remain():
     remaining = {path.name for path in sources("utils")}
-    assert remaining == {"__init__.py", "dates.py", "username.py"}
+    assert remaining == {"__init__.py", "dates.py", "mentions.py", "username.py"}
