@@ -343,3 +343,46 @@ def test_limiter_never_touches_request_session(limits, db):
     db.rollback()
     assert db.query(User).filter(User.username == username).count() == 0
     assert len(stored_hits("session")[0][1]) == 1
+
+def test_sweep_runs_after_the_hit_commits(limits, monkeypatch):
+    from sqlalchemy.exc import DBAPIError
+
+    from app.core import rate_limit
+
+    monkeypatch.setattr(rate_limit, "SWEEP_EVERY", 1)
+    monkeypatch.setattr(rate_limit, "SWEEP_SQL", text("SELECT 1 / 0"))
+    with pytest.raises(DBAPIError):
+        limits.hit(rate_limit.Rule("committed", 5, 60), "k")
+    assert len(stored_hits("committed")[0][1]) == 1
+
+
+def test_concurrent_sweeps_do_not_deadlock(limits, monkeypatch):
+    from app.core import rate_limit
+
+    monkeypatch.setattr(rate_limit, "SWEEP_EVERY", 1)
+    expired = rate_limit.Rule("expired", 100, 1)
+    live = rate_limit.Rule("live", 1000, 60)
+    workers = [rate_limit.RateLimiter() for _ in range(4)]
+    barrier = threading.Barrier(4)
+    errors = []
+
+    def churn(worker):
+        barrier.wait()
+        try:
+            for index in range(25):
+                worker.record(expired, f"s{index % 5}")
+                worker.hit(live, f"s{index % 5}")
+        except Exception as error:
+            errors.append(error)
+
+    threads = [threading.Thread(target=churn, args=(worker,)) for worker in workers]
+    try:
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+    finally:
+        for worker in workers:
+            worker.dispose()
+    assert errors == []
+    assert sum(len(hits) for _, hits in stored_hits("live")) == 100

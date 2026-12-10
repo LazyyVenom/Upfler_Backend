@@ -123,10 +123,12 @@ class RateLimiter:
 
     def _write(self, statement, params: dict):
         with self._db().begin() as conn:
-            if self._due_sweep():
-                conn.execute(SWEEP_SQL, params)
             result = conn.execute(statement, params)
-            return result.first() if result.returns_rows else None
+            row = result.first() if result.returns_rows else None
+        if self._due_sweep():
+            with self._db().begin() as conn:
+                conn.execute(SWEEP_SQL, params)
+        return row
 
     def hit(self, rule: Rule, subject: str) -> None:
         if not self.enabled:
