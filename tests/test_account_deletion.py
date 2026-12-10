@@ -146,14 +146,16 @@ def populated(client, db, habit_fixtures):
     pet = UserPet(user_id=user.id, species_id=species.id, nickname="Pup")
     db.add(pet)
     db.flush()
+    own_comment = PostComment(post_id=other_post_id, user_id=user.id, content="mine")
+    comment_on_own_post = PostComment(post_id=post_id, user_id=other.id, content="theirs")
+    db.add_all([own_comment, comment_on_own_post])
+    db.flush()
     now = datetime.datetime.now(datetime.UTC)
     db.add_all(
         [
             PostAttachment(post_id=post_id, attachment_type=AttachmentType.GOAL, goal_id=goal.id),
             PostReaction(post_id=post_id, user_id=other.id, reaction_type=ReactionType.FIRE),
             PostReaction(post_id=other_post_id, user_id=user.id, reaction_type=ReactionType.FIRE),
-            PostComment(post_id=other_post_id, user_id=user.id, content="mine"),
-            PostComment(post_id=post_id, user_id=other.id, content="theirs"),
             Follow(follower_id=user.id, following_id=other.id),
             Follow(follower_id=other.id, following_id=user.id),
             Block(blocker_id=user.id, blocked_id=other.id),
@@ -169,6 +171,18 @@ def populated(client, db, habit_fixtures):
                 reporter_id=other.id,
                 target_type=ReportTargetType.POST,
                 target_id=post_id,
+                reason=ReportReason.SPAM,
+            ),
+            Report(
+                reporter_id=other.id,
+                target_type=ReportTargetType.COMMENT,
+                target_id=own_comment.id,
+                reason=ReportReason.SPAM,
+            ),
+            Report(
+                reporter_id=other.id,
+                target_type=ReportTargetType.COMMENT,
+                target_id=comment_on_own_post.id,
                 reason=ReportReason.SPAM,
             ),
             Report(
@@ -233,6 +247,7 @@ def populated(client, db, habit_fixtures):
         "other_headers": other_headers,
         "other_post_id": other_post_id,
         "post_id": post_id,
+        "comment_ids": [own_comment.id, comment_on_own_post.id],
         "google_sub": user.google_sub,
         "shared_template": uuid.UUID(shared_template),
         "private_template": uuid.UUID(private_template),
@@ -274,6 +289,7 @@ def test_delete_account_removes_all_user_data(client, db, populated):
     assert (
         db.query(Report).filter(Report.target_id.in_([user_id, populated["post_id"]])).count() == 0
     )
+    assert db.query(Report).filter(Report.target_id.in_(populated["comment_ids"])).count() == 0
     assert db.query(Bookmark).filter(Bookmark.target_id == populated["post_id"]).count() == 0
     assert (
         db.query(GoogleAuthCode)
