@@ -7,6 +7,7 @@ from app.core.dependencies import get_current_user, get_optional_current_user
 from app.db.database import get_db
 from app.models.users import User
 from app.schemas.learnings import (
+    LearningCategoriesResponse,
     LearningCreate,
     LearningDetailResponse,
     LearningListResponse,
@@ -29,6 +30,17 @@ def get_user_learnings(
     return LearningListResponse(
         items=[LearningResponse.model_validate(item) for item in items],
         total=total,
+    )
+
+
+@router.get("/me/categories", response_model=LearningCategoriesResponse)
+def get_my_learning_categories(
+    limit: int = Query(50, ge=1, le=100),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    return LearningCategoriesResponse(
+        items=learnings_service.get_user_learning_categories(db, user.id, limit)
     )
 
 

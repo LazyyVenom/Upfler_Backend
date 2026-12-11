@@ -11,7 +11,7 @@ class Learning(Base):
     id = Column(Uuid, primary_key=True, server_default=text("gen_random_uuid()"), index=True)
     user_id = Column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     title = Column(Text, nullable=False)
-    takeaway = Column(Text, nullable=False)
+    takeaway = Column(Text, nullable=True)
     category = Column(Text, nullable=True, index=True)
     publishing_type = Column(
         Enum(PublishingType),

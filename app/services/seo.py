@@ -416,7 +416,7 @@ def _learning_page(db: Session, learning_id: UUID) -> SeoPage | None:
             "@type": "SocialMediaPosting",
             "url": f"{SITE_URL}/{path}",
             "headline": headline,
-            "articleBody": truncate(takeaway, 5000),
+            "articleBody": truncate(takeaway or title_text, 5000),
             "datePublished": _iso(detail.created_at),
             "dateModified": _iso(detail.updated_at),
             "author": {
