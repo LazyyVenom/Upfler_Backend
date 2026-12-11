@@ -2,6 +2,7 @@ from uuid import UUID
 
 from fastapi import HTTPException, status
 from sqlalchemy import exists, func
+from sqlalchemy.dialects.postgresql import aggregate_order_by
 from sqlalchemy.orm import Session
 
 from app.models.enums import PublishingType
@@ -58,6 +59,25 @@ def get_user_learnings(
     return items, query.count()
 
 
+def get_user_learning_categories(db: Session, user_id: UUID, limit: int) -> list[str]:
+    key = func.lower(Learning.category)
+    last_used = func.max(Learning.updated_at)
+    latest = func.array_agg(aggregate_order_by(Learning.category, Learning.updated_at.desc()))[1]
+    rows = (
+        db.query(latest)
+        .filter(
+            Learning.user_id == user_id,
+            Learning.deleted_at.is_(None),
+            Learning.category.isnot(None),
+        )
+        .group_by(key)
+        .order_by(last_used.desc(), func.count().desc(), key)
+        .limit(limit)
+        .all()
+    )
+    return [row[0] for row in rows]
+
+
 def update_learning(db: Session, user: User, learning_id: UUID, data: LearningUpdate) -> Learning:
     learning = (
         db.query(Learning)
@@ -73,9 +93,9 @@ def update_learning(db: Session, user: User, learning_id: UUID, data: LearningUp
 
     if data.title is not None:
         learning.title = data.title
-    if data.takeaway is not None:
+    if "takeaway" in data.model_fields_set:
         learning.takeaway = data.takeaway
-    if data.category is not None:
+    if "category" in data.model_fields_set:
         learning.category = data.category
     if data.publishing_type is not None:
         learning.publishing_type = data.publishing_type
