@@ -45,7 +45,7 @@ def test_uncomplete_revokes_and_recomplete_awards_once(client, auth_headers):
     assert xp(client, auth_headers) == 30
 
 
-def test_revoke_after_spending_floors_at_zero(client, auth_headers, db):
+def test_revoke_after_spending_leaves_a_debt(client, auth_headers, db):
     from app.models.rewards import UserWallet
     from app.models.users import User
 
@@ -55,7 +55,84 @@ def test_revoke_after_spending_floors_at_zero(client, auth_headers, db):
     db.query(UserWallet).filter(UserWallet.user_id == user.id).update({"treats": 0})
     db.commit()
     client.patch(f"/tasks/{task_id}", json={"completed": False}, headers=auth_headers)
+    assert treats(client, auth_headers) == -1
+
+
+def _spend_all(db, user_id):
+    from app.models.rewards import UserWallet
+
+    db.query(UserWallet).filter(UserWallet.user_id == user_id).update({"treats": 0})
+    db.commit()
+
+
+def _latest_user(db):
+    from app.models.users import User
+
+    return db.query(User).order_by(User.created_at.desc()).first()
+
+
+def test_complete_spend_uncomplete_loop_cannot_farm_treats(client, auth_headers, db):
+    from app.models.rewards import RewardEvent
+
+    task_id = make_task(client, auth_headers)
+    user = _latest_user(db)
+    spent = 0
+    for _ in range(5):
+        client.patch(f"/tasks/{task_id}", json={"completed": True}, headers=auth_headers)
+        spent += treats(client, auth_headers)
+        _spend_all(db, user.id)
+        client.patch(f"/tasks/{task_id}", json={"completed": False}, headers=auth_headers)
+    assert spent == 1
+    assert treats(client, auth_headers) == -1
+    client.patch(f"/tasks/{task_id}", json={"completed": True}, headers=auth_headers)
     assert treats(client, auth_headers) == 0
+    assert db.query(RewardEvent).filter(RewardEvent.user_id == user.id).count() == 1
+
+
+def test_negative_wallet_cannot_spend(client, auth_headers, db):
+    from fastapi import HTTPException
+
+    from app.models.rewards import UserWallet
+    from app.services.rewards import spend_treats
+
+    user = _latest_user(db)
+    client.get("/wallet/me", headers=auth_headers)
+    db.query(UserWallet).filter(UserWallet.user_id == user.id).update({"treats": -3})
+    db.commit()
+    try:
+        spend_treats(db, user.id, 1)
+        raise AssertionError("spend should fail")
+    except HTTPException as error:
+        assert error.status_code == 409
+    db.rollback()
+    assert treats(client, auth_headers) == -3
+
+
+def test_revoked_rewards_still_count_toward_daily_cap(client, auth_headers):
+    for index in range(10):
+        task_id = make_task(client, auth_headers, f"cap{index}")
+        client.patch(f"/tasks/{task_id}", json={"completed": True}, headers=auth_headers)
+        client.request("DELETE", f"/tasks/{task_id}", headers=auth_headers)
+    fresh = make_task(client, auth_headers, "after the cap")
+    response = client.patch(f"/tasks/{fresh}", json={"completed": True}, headers=auth_headers)
+    assert response.json()["rewards"]["xp"] == 0
+    assert response.json()["rewards"]["treats"] == 0
+
+
+def test_recompleting_reactivates_the_same_event(client, auth_headers, db):
+    from app.models.rewards import RewardEvent
+
+    task_id = make_task(client, auth_headers)
+    user = _latest_user(db)
+    first = client.patch(f"/tasks/{task_id}", json={"completed": True}, headers=auth_headers)
+    client.patch(f"/tasks/{task_id}", json={"completed": False}, headers=auth_headers)
+    assert client.get("/rewards/me", headers=auth_headers).json() == []
+    again = client.patch(f"/tasks/{task_id}", json={"completed": True}, headers=auth_headers)
+    assert again.json()["rewards"]["xp"] == first.json()["rewards"]["xp"] == 30
+    events = db.query(RewardEvent).filter(RewardEvent.user_id == user.id).all()
+    assert len(events) == 1
+    assert events[0].revoked_at is None
+    assert xp(client, auth_headers) == 30
 
 
 def test_habit_complete_awards_and_drop_below_target_revokes(client, auth_headers, habit):

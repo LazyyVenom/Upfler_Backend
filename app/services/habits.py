@@ -573,6 +573,7 @@ def _purge_user_habit(db: Session, user: User, user_habit: UserHabit) -> None:
         db.query(RewardEvent.source_type, RewardEvent.source_id)
         .filter(
             RewardEvent.user_id == user.id,
+            RewardEvent.revoked_at.is_(None),
             RewardEvent.source_type.in_(
                 [RewardSource.HABIT_COMPLETE.value, RewardSource.STREAK_DAY.value]
             ),

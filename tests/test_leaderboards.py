@@ -11,9 +11,13 @@ def register(client, name):
     return {"Authorization": f"Bearer {body['access_token']}"}
 
 
-def complete_tasks(client, headers, count):
+def complete_tasks(client, headers, count, publishing_type="PUBLIC"):
     for index in range(count):
-        task = client.post("/tasks", json={"title": f"t{index}"}, headers=headers).json()
+        task = client.post(
+            "/tasks",
+            json={"title": f"t{index}", "publishing_type": publishing_type},
+            headers=headers,
+        ).json()
         client.patch(f"/tasks/{task['id']}", json={"completed": True}, headers=headers)
 
 
@@ -126,3 +130,19 @@ def test_streak_board_uses_effective_public_streaks(client, db, habit_fixtures):
     }
     assert scores.get("lbstfresh") == 3
     assert "lbststale" not in scores
+
+
+def test_task_and_learning_boards_count_public_items_only(client):
+    a = register(client, "lbpriv")
+    complete_tasks(client, a, 1)
+    complete_tasks(client, a, 2, "PRIVATE")
+    complete_tasks(client, a, 3, "FRIENDS")
+    for publishing_type in ("PUBLIC", "PRIVATE", "FRIENDS", "FRIENDS"):
+        response = client.post(
+            "/learnings",
+            json={"title": f"l {publishing_type}", "publishing_type": publishing_type},
+            headers=a,
+        )
+        assert response.status_code == 201, response.text
+    assert board(client, a, category="TASKS", period="WEEK")["me"]["score"] == 1
+    assert board(client, a, category="LEARNINGS", period="WEEK")["me"]["score"] == 1

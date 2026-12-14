@@ -7,7 +7,7 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstra
 
 SVG_NAMESPACE = "http://www.w3.org/2000/svg"
 SVG_DATA_PREFIXES = ("data:image/svg+xml;utf8,", "data:image/svg+xml,")
-SVG_DATA_MAX_LENGTH = 65536
+SVG_DATA_MAX_LENGTH = 40_000
 ALLOWED_SVG_ELEMENTS = frozenset(
     {
         "svg",

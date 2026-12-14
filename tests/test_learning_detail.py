@@ -59,18 +59,117 @@ def test_deleted_and_unknown_404(client):
     assert get_learning(client, uuid.uuid4(), owner).status_code == 404
 
 
-def test_private_learning_on_public_post_is_visible(client):
+def test_private_learning_cannot_be_attached_to_a_wider_post(client):
+    _, owner = register(client)
+    private = make_learning(client, owner, "PRIVATE")
+    friends = make_learning(client, owner, "FRIENDS")
+    for learning, kind in ((private, "PUBLIC"), (private, "FRIENDS"), (friends, "PUBLIC")):
+        response = client.post(
+            "/social/posts",
+            json={
+                "content": "sharing",
+                "publishing_type": kind,
+                "attachments": [{"attachment_type": "LEARNING", "learning_id": learning["id"]}],
+            },
+            headers=owner,
+        )
+        assert response.status_code == 422
+        assert "more private than the post" in response.json()["detail"]
+    make_post(
+        client,
+        owner,
+        "FRIENDS",
+        attachments=[{"attachment_type": "LEARNING", "learning_id": friends["id"]}],
+    )
+
+
+def _learning_attachment(client, post_id, headers=None):
+    post = client.get(f"/social/posts/{post_id}", headers=headers or {}).json()
+    return post["attachments"][0]
+
+
+UNAVAILABLE = {"title": None, "takeaway": None, "category": None, "unavailable": True}
+
+
+def test_learning_made_private_after_sharing_is_hidden_everywhere(client, db):
+    from app.models.posts import PostAttachment
+
     _, owner = register(client)
     _, stranger = register(client)
-    learning = make_learning(client, owner, "PRIVATE")
-    make_post(
+    learning = make_learning(client, owner, "PUBLIC")
+    post_id = make_post(
         client,
         owner,
         "PUBLIC",
         attachments=[{"attachment_type": "LEARNING", "learning_id": learning["id"]}],
     )
-    assert get_learning(client, learning["id"], stranger).status_code == 200
-    assert get_learning(client, learning["id"]).status_code == 200
+    assert _learning_attachment(client, post_id)["snapshot_data"]["title"] == learning["title"]
+
+    response = client.patch(
+        f"/learnings/{learning['id']}", json={"publishing_type": "PRIVATE"}, headers=owner
+    )
+    assert response.status_code == 200
+    assert get_learning(client, learning["id"], stranger).status_code == 404
+    assert get_learning(client, learning["id"]).status_code == 404
+    assert get_learning(client, learning["id"], owner).status_code == 200
+    assert client.get(f"/seo/render/l/{learning['id']}").status_code == 404
+    for headers in (None, stranger, owner):
+        attachment = _learning_attachment(client, post_id, headers)
+        assert attachment["snapshot_data"] == UNAVAILABLE
+        assert attachment["learning_id"] is None
+    stored = db.query(PostAttachment).filter(PostAttachment.post_id == uuid.UUID(post_id)).one()
+    assert stored.snapshot_data == UNAVAILABLE
+
+    client.patch(
+        f"/learnings/{learning['id']}",
+        json={"publishing_type": "PUBLIC", "title": "Renamed"},
+        headers=owner,
+    )
+    restored = _learning_attachment(client, post_id)
+    assert restored["learning_id"] == learning["id"]
+    assert restored["snapshot_data"]["title"] == "Renamed"
+
+
+def test_deleted_learning_is_stripped_from_posts(client, db):
+    from app.models.posts import PostAttachment
+
+    _, owner = register(client)
+    learning = make_learning(client, owner, "PUBLIC")
+    post_id = make_post(
+        client,
+        owner,
+        "PUBLIC",
+        attachments=[{"attachment_type": "LEARNING", "learning_id": learning["id"]}],
+    )
+    assert client.delete(f"/learnings/{learning['id']}", headers=owner).status_code == 204
+    assert get_learning(client, learning["id"]).status_code == 404
+    assert client.get(f"/seo/render/l/{learning['id']}").status_code == 404
+    attachment = _learning_attachment(client, post_id)
+    assert attachment["snapshot_data"] == UNAVAILABLE
+    assert attachment["learning_id"] is None
+    stored = db.query(PostAttachment).filter(PostAttachment.post_id == uuid.UUID(post_id)).one()
+    assert stored.snapshot_data == UNAVAILABLE
+
+
+def test_stale_snapshot_is_masked_at_read_time(client, db):
+    from app.models.enums import PublishingType
+    from app.models.learnings import Learning
+
+    _, owner = register(client)
+    learning = make_learning(client, owner, "PUBLIC")
+    post_id = make_post(
+        client,
+        owner,
+        "PUBLIC",
+        attachments=[{"attachment_type": "LEARNING", "learning_id": learning["id"]}],
+    )
+    db.query(Learning).filter(Learning.id == uuid.UUID(learning["id"])).update(
+        {Learning.publishing_type: PublishingType.FRIENDS}
+    )
+    db.commit()
+    attachment = _learning_attachment(client, post_id)
+    assert attachment["snapshot_data"] == UNAVAILABLE
+    assert attachment["learning_id"] is None
 
 
 def test_private_learning_on_private_post_is_hidden(client):

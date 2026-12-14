@@ -1,24 +1,36 @@
+from datetime import timedelta
 from uuid import UUID
 
 from fastapi import HTTPException, status
-from sqlalchemy import func
+from sqlalchemy import and_, exists, func, or_
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session, aliased
 
+from app.configs.config import settings
 from app.core.observability import observability
 from app.models.comments import PostComment
+from app.models.habits.habit_loggings import HabitLogging
 from app.models.moderation import Report, ReportStatus, ReportTargetType
 from app.models.posts import Post
 from app.models.users import AccountStatus, User
 from app.schemas.moderation import ReportCreate, ReportOut, ReportResolveResult
-from app.services.blocks import not_blocked_clause
-from app.services.comment_visibility import visible_comment_clause
+from app.services.comment_visibility import reportable_comment_clause
 from app.services.comments import remove_comment
-from app.services.post_visibility import visible_post_clause
+from app.services.post_visibility import reportable_post_clause
 from app.services.visibility import active_user_clause
 
-AUTO_HIDE_THRESHOLD = 3
 PREVIEW_LIMIT = 280
+REPORTER_MIN_ACCOUNT_AGE = timedelta(days=3)
+
+
+def qualifying_reporter_clause(user=User):
+    return and_(
+        user.created_at <= func.now() - REPORTER_MIN_ACCOUNT_AGE,
+        or_(
+            exists().where(HabitLogging.user_id == user.id),
+            exists().where(Post.user_id == user.id, Post.deleted_at.is_(None)),
+        ),
+    )
 
 
 def _open_report_count(db: Session, target_type: ReportTargetType, target_id: UUID) -> int:
@@ -31,6 +43,25 @@ def _open_report_count(db: Session, target_type: ReportTargetType, target_id: UU
         )
         .scalar()
     )
+
+
+def _qualifying_report_count(db: Session, target_type: ReportTargetType, target_id: UUID) -> int:
+    return (
+        db.query(func.count(func.distinct(Report.reporter_id)))
+        .join(User, User.id == Report.reporter_id)
+        .filter(
+            Report.target_type == target_type,
+            Report.target_id == target_id,
+            Report.status == ReportStatus.OPEN,
+            qualifying_reporter_clause(),
+        )
+        .scalar()
+    )
+
+
+def _should_auto_hide(db: Session, target_type: ReportTargetType, target_id: UUID) -> bool:
+    threshold = settings.AUTO_HIDE_REPORT_THRESHOLD
+    return _qualifying_report_count(db, target_type, target_id) >= threshold
 
 
 def _file_report(
@@ -81,7 +112,7 @@ def _announce(
 def report_post(db: Session, reporter: User, post_id: UUID, data: ReportCreate) -> None:
     post = (
         db.query(Post)
-        .filter(Post.id == post_id, visible_post_clause(reporter.id))
+        .filter(Post.id == post_id, reportable_post_clause(reporter.id))
         .with_for_update()
         .first()
     )
@@ -95,7 +126,7 @@ def report_post(db: Session, reporter: User, post_id: UUID, data: ReportCreate) 
         db.commit()
         return
     open_reports = _open_report_count(db, ReportTargetType.POST, post.id)
-    auto_hidden = open_reports >= AUTO_HIDE_THRESHOLD
+    auto_hidden = _should_auto_hide(db, ReportTargetType.POST, post.id)
     if auto_hidden:
         post.hidden_at = func.now()
     db.commit()
@@ -105,7 +136,7 @@ def report_post(db: Session, reporter: User, post_id: UUID, data: ReportCreate) 
 def report_comment(db: Session, reporter: User, comment_id: UUID, data: ReportCreate) -> None:
     comment = (
         db.query(PostComment)
-        .filter(PostComment.id == comment_id, visible_comment_clause(reporter.id))
+        .filter(PostComment.id == comment_id, reportable_comment_clause(reporter.id))
         .with_for_update()
         .first()
     )
@@ -119,7 +150,7 @@ def report_comment(db: Session, reporter: User, comment_id: UUID, data: ReportCr
         db.commit()
         return
     open_reports = _open_report_count(db, ReportTargetType.COMMENT, comment.id)
-    auto_hidden = open_reports >= AUTO_HIDE_THRESHOLD
+    auto_hidden = _should_auto_hide(db, ReportTargetType.COMMENT, comment.id)
     if auto_hidden:
         comment.hidden_at = func.now()
     db.commit()
@@ -129,15 +160,7 @@ def report_comment(db: Session, reporter: User, comment_id: UUID, data: ReportCr
 
 
 def report_user(db: Session, reporter: User, username: str, data: ReportCreate) -> None:
-    target = (
-        db.query(User)
-        .filter(
-            User.username == username,
-            active_user_clause(),
-            not_blocked_clause(reporter.id, User.id),
-        )
-        .first()
-    )
+    target = db.query(User).filter(User.username == username, active_user_clause()).first()
     if target is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "User not found")
     if target.id == reporter.id:

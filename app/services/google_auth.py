@@ -9,7 +9,12 @@ from app.core.security import is_opaque_token, new_opaque_token, pkce_matches, t
 from app.models.auth_tokens import GoogleAuthCode
 from app.models.users import AccountStatus, User
 from app.services.auth import INACTIVE_ACCOUNT, issue_session
-from app.services.users import allocate_username, email_exists, is_username_available
+from app.services.users import (
+    allocate_username,
+    is_username_available,
+    release_unverified_email,
+    verified_email_exists,
+)
 
 GOOGLE_CODE_TTL = timedelta(seconds=60)
 GOOGLE_CODE_RETENTION = timedelta(days=1)
@@ -79,8 +84,9 @@ def resolve_google_user(
             raise INACTIVE_ACCOUNT
         return user
 
-    if email_exists(db, code.email):
+    if verified_email_exists(db, code.email):
         raise EMAIL_EXISTS
+    release_unverified_email(db, code.email)
 
     first_name = code.given_name or "User"
     last_name = code.family_name or ""
@@ -105,8 +111,9 @@ def resolve_google_user(
                 raise INACTIVE_ACCOUNT from None
             db.refresh(user)
             return user
-        if email_exists(db, code.email) or requested is None:
+        if verified_email_exists(db, code.email) or requested is None:
             raise EMAIL_EXISTS from None
+        release_unverified_email(db, code.email)
         user = User(
             first_name=first_name,
             last_name=last_name,

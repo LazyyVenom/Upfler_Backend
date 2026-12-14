@@ -1,4 +1,7 @@
 import re
+import threading
+import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date, datetime
 from html import escape
@@ -32,6 +35,8 @@ SITEMAP_LIMIT = 50_000
 DESCRIPTION_LIMIT = 160
 PROFILE_HABIT_LIMIT = 20
 SITEMAP_NAMESPACE = "http://www.sitemaps.org/schemas/sitemap/0.9"
+SITEMAP_TTL_SECONDS = 3600
+PLAIN_TEXT_INPUT_LIMIT = 2000
 
 PERIOD_LABELS = {
     TargetType.DAILY: "a day",
@@ -80,7 +85,7 @@ class SeoPage:
 
 
 def plain_text(value: str | None) -> str:
-    text = value or ""
+    text = (value or "")[:PLAIN_TEXT_INPUT_LIMIT]
     text = _FENCE.sub(" ", text)
     text = _INLINE_CODE.sub(r"\1", text)
     text = _IMAGE.sub(r"\1", text)
@@ -460,6 +465,27 @@ def _lastmod(value: date | datetime | None) -> str | None:
     if isinstance(value, datetime):
         value = value.date()
     return value.isoformat()
+
+
+_sitemap_cache: dict[str, tuple[float, str]] = {}
+_sitemap_lock = threading.Lock()
+
+
+def cached_sitemap(name: str, build: Callable[[], str]) -> str:
+    now = time.monotonic()
+    with _sitemap_lock:
+        cached = _sitemap_cache.get(name)
+        if cached is not None and cached[0] > now:
+            return cached[1]
+    xml = build()
+    with _sitemap_lock:
+        _sitemap_cache[name] = (now + SITEMAP_TTL_SECONDS, xml)
+    return xml
+
+
+def clear_sitemap_cache() -> None:
+    with _sitemap_lock:
+        _sitemap_cache.clear()
 
 
 def build_sitemap(entries: list[tuple[str, date | datetime | None]]) -> str:

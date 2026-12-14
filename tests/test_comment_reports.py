@@ -44,6 +44,20 @@ def report(client, headers, comment_id, reason="HARASSMENT", details=None):
     return client.post(f"/social/comments/{comment_id}/report", json=body, headers=headers)
 
 
+def seasoned(client, db):
+    from datetime import UTC, datetime, timedelta
+
+    from app.models.users import User
+
+    name, headers = register(client)
+    make_post(client, headers)
+    db.query(User).filter(User.username == name).update(
+        {User.created_at: datetime.now(UTC) - timedelta(days=4)}
+    )
+    db.commit()
+    return headers
+
+
 def listed_ids(client, post_id, headers=None):
     response = client.get(f"/social/posts/{post_id}/comments", headers=headers or {})
     assert response.status_code == 200, response.text
@@ -111,37 +125,37 @@ def test_cannot_report_invisible_comment(client):
     public_post = make_post(client, owner)
     public_comment = comment(client, owner, public_post)
     assert client.post(f"/users/{owner_name}/block", headers=blocker).status_code == 204
-    assert report(client, blocker, public_comment).status_code == 404
+    assert report(client, blocker, public_comment).status_code == 204
 
 
-def test_three_reports_auto_hide_and_admin_restores(client, admin):
+def test_five_seasoned_reports_auto_hide_and_admin_restores(client, db, admin):
     _, owner = register(client)
     author_name, author = register(client)
     post_id = make_post(client, owner)
     comment_id = comment(client, author, post_id, "x" * 300)
 
-    reporters = [register(client)[1] for _ in range(3)]
-    for headers in reporters[:2]:
+    reporters = [seasoned(client, db) for _ in range(5)]
+    for headers in reporters[:4]:
         assert report(client, headers, comment_id).status_code == 204
     assert comment_id in listed_ids(client, post_id)
 
-    report(client, reporters[2], comment_id)
+    report(client, reporters[4], comment_id)
     assert comment_id not in listed_ids(client, post_id)
     assert comment_id not in listed_ids(client, post_id, author)
     assert client.get(f"/social/posts/{post_id}", headers=owner).json()["comments_count"] == 0
 
     items = comment_reports(client, admin, comment_id)
-    assert len(items) == 3
+    assert len(items) == 5
     assert items[0]["target_type"] == "COMMENT"
     assert items[0]["target_username"] == author_name
     assert items[0]["target_preview"] == "x" * 280
     assert items[0]["target_hidden"] is True
-    assert items[0]["target_report_count"] == 3
+    assert items[0]["target_report_count"] == 5
 
     result = client.post(
         f"/admin/reports/{items[0]['id']}/resolve", json={"action": "dismiss"}, headers=admin
     )
-    assert result.json() == {"resolved": 3, "status": "DISMISSED"}
+    assert result.json() == {"resolved": 5, "status": "DISMISSED"}
     assert comment_id in listed_ids(client, post_id)
 
 

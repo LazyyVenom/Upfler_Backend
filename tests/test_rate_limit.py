@@ -79,11 +79,69 @@ def test_forwarding_headers_do_not_change_the_key(at, limits):
     assert bad_login(client).status_code == 429
 
 
-def test_login_limited_per_identifier_across_ips(at, limits):
+def test_login_limited_per_identifier_and_ip(at, limits, monkeypatch):
+    from app.core import rate_limit
+
+    monkeypatch.setattr(rate_limit.LOGIN_IP, "limit", 1000)
     identifier = f"target{uuid.uuid4().hex[:6]}"
+    attacker = at("198.18.0.1")
+    for _ in range(10):
+        assert bad_login(attacker, identifier).status_code == 401
+    assert bad_login(attacker, identifier.upper()).status_code == 429
+    assert bad_login(attacker).status_code == 401
+    assert bad_login(at("198.18.0.2"), identifier).status_code == 401
+
+
+def test_other_ips_cannot_lock_out_the_owner_below_account_limit(at, limits):
+    body = register(at("203.0.113.90")).json()
+    username = at("203.0.113.90").get(
+        "/users/me", headers={"Authorization": f"Bearer {body['access_token']}"}
+    ).json()["username"]
     for index in range(20):
-        assert bad_login(at(f"198.18.{index}.1"), identifier).status_code == 401
-    assert bad_login(at("198.18.200.1"), identifier.upper()).status_code == 429
+        assert bad_login(at(f"198.18.{index}.9"), username).status_code == 401
+    owner = at("203.0.113.91").post(
+        "/auth/login", json={"identifier": username, "password": "password123"}
+    )
+    assert owner.status_code == 200
+
+
+def test_account_bucket_shared_by_username_and_email(at, limits, monkeypatch):
+    from app.core import rate_limit
+
+    monkeypatch.setattr(rate_limit.LOGIN_ACCOUNT, "limit", 4)
+    suffix = uuid.uuid4().hex[:8]
+    assert register(at("203.0.113.92")).status_code == 201
+    created = at("203.0.113.93").post(
+        "/auth/register",
+        json={
+            "email": f"acct{suffix}@example.com",
+            "username": f"acct{suffix}",
+            "first_name": "Acct",
+            "password": "password123",
+        },
+    )
+    assert created.status_code == 201
+    for index, identifier in enumerate(
+        [f"acct{suffix}", f"ACCT{suffix}@example.com", f"acct{suffix}", f"acct{suffix}@example.com"]
+    ):
+        assert bad_login(at(f"198.19.{index}.1"), identifier).status_code == 401
+    assert bad_login(at("198.19.9.1"), f"acct{suffix}@example.com").status_code == 429
+    assert bad_login(at("198.19.9.2"), f"acct{suffix}").status_code == 429
+
+
+def test_parallel_logins_never_exceed_identifier_limit(at, limits, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+
+    from app.core import rate_limit
+
+    monkeypatch.setattr(rate_limit.LOGIN_IP, "limit", 1000)
+    monkeypatch.setattr(rate_limit.LOGIN_IDENTIFIER_IP, "limit", 3)
+    identifier = f"race{uuid.uuid4().hex[:6]}"
+    client = at("198.18.77.1")
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        codes = list(pool.map(lambda _: bad_login(client, identifier).status_code, range(12)))
+    assert codes.count(401) == 3
+    assert codes.count(429) == 9
 
 
 def test_register_limited_per_ip(at, limits):
@@ -386,3 +444,63 @@ def test_concurrent_sweeps_do_not_deadlock(limits, monkeypatch):
             worker.dispose()
     assert errors == []
     assert sum(len(hits) for _, hits in stored_hits("live")) == 100
+
+
+def test_release_returns_one_slot(limits):
+    from app.core import rate_limit
+
+    rule = rate_limit.Rule("release", 2, 60)
+    limits.hit(rule, "k")
+    limits.hit(rule, "k")
+    limits.release(rule, "k")
+    limits.hit(rule, "k")
+    with pytest.raises(HTTPException):
+        limits.hit(rule, "k")
+    limits.release(rule, "missing")
+
+
+@pytest.mark.parametrize(
+    "rule_name,method,path,body",
+    [
+        ("LEARNINGS", "POST", "/learnings", {"title": "Limit me"}),
+        (
+            "TRACKERS",
+            "POST",
+            "/progress-trackers",
+            {"title": "Fund", "target_value": 10, "unit_label": "x", "unit_position": "prefix"},
+        ),
+        ("TRACKERS", "POST", "/tracker-units", {"label": "Pages", "value": "pg", "position": "suffix"}),
+        (
+            "AVATAR_SAVES",
+            "PUT",
+            "/avatars/me",
+            {"loadout": {"hairStyle": "trainer"}, "svg_data": "data:image/svg+xml,<svg/>"},
+        ),
+    ],
+)
+def test_creation_endpoints_are_limited_per_user(
+    client, auth_headers, limits, monkeypatch, rule_name, method, path, body
+):
+    from app.core import rate_limit
+
+    monkeypatch.setattr(getattr(rate_limit, rule_name), "limit", 1)
+    first = client.request(method, path, json=body, headers=auth_headers)
+    assert first.status_code in (200, 201), first.text
+    assert client.request(method, path, json=body, headers=auth_headers).status_code == 429
+
+
+def test_habit_template_creation_is_limited_per_user(
+    client, auth_headers, habit_fixtures, limits, monkeypatch
+):
+    from app.core import rate_limit
+
+    monkeypatch.setattr(rate_limit.HABIT_TEMPLATES, "limit", 1)
+    body = {
+        "category_id": str(habit_fixtures["category"].id),
+        "name": "Limited",
+        "icon_id": str(habit_fixtures["icon"].id),
+        "habit_type": "POSITIVE",
+        "unit_id": str(habit_fixtures["unit"].id),
+    }
+    assert client.post("/habits/templates", json=body, headers=auth_headers).status_code == 201
+    assert client.post("/habits/templates", json=body, headers=auth_headers).status_code == 429

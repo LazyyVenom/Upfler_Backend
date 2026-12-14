@@ -7,7 +7,7 @@ from app.models.enums import PublishingType
 from app.models.follows import Follow
 from app.models.posts import Post
 from app.models.users import User
-from app.services.blocks import not_blocked_clause
+from app.services.blocks import blocked_pair_clause, not_blocked_clause
 from app.services.visibility import active_user_clause
 
 
@@ -38,6 +38,25 @@ def visible_post_clause(viewer_id: UUID | None):
             and_(
                 Post.publishing_type == PublishingType.FRIENDS,
                 mutual_follow_clause(viewer_id),
+            ),
+        ),
+    )
+
+
+def reportable_post_clause(reporter_id: UUID):
+    return and_(
+        Post.deleted_at.is_(None),
+        Post.hidden_at.is_(None),
+        active_author_clause(),
+        or_(
+            Post.user_id == reporter_id,
+            Post.publishing_type == PublishingType.PUBLIC,
+            and_(
+                Post.publishing_type == PublishingType.FRIENDS,
+                or_(
+                    mutual_follow_clause(reporter_id),
+                    blocked_pair_clause(reporter_id, Post.user_id),
+                ),
             ),
         ),
     )

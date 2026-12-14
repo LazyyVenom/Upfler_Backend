@@ -135,7 +135,7 @@ def create_app(app_settings: Settings) -> FastAPI:
 
     @application.exception_handler(Exception)
     async def unhandled_exception_handler(request: Request, exc: Exception):
-        logger.exception("Unhandled error on %s %s", request.method, request.url.path)
+        logger.exception("Unhandled error on %r %r", request.method, request.url.path)
         observability.capture_exception(exc, request)
         headers = {}
         origin = request.headers.get("origin")

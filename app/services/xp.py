@@ -63,7 +63,11 @@ def xp_history(db: Session, user: User, days: int) -> list[XpHistoryPoint]:
     local_day = func.date(func.timezone(zone, RewardEvent.created_at))
     rows = (
         db.query(local_day.label("day"), func.sum(RewardEvent.xp))
-        .filter(RewardEvent.user_id == user.id, RewardEvent.created_at >= start)
+        .filter(
+            RewardEvent.user_id == user.id,
+            RewardEvent.created_at >= start,
+            RewardEvent.revoked_at.is_(None),
+        )
         .group_by(local_day)
         .order_by(local_day)
         .all()

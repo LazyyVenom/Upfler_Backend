@@ -7,6 +7,10 @@ from sqlalchemy.orm import Session
 from app.models.enums import TargetType
 from app.models.habits.habit_loggings import HabitLogging
 from app.models.habits.user_habits import UserHabit
+from app.models.users import User
+from app.utils.dates import resolve_zone
+
+STREAK_LOG_GRACE_DAYS = 2
 
 
 def period_start(day: date, target_type: TargetType) -> date:
@@ -69,12 +73,19 @@ def effective_streak(
     return 0
 
 
+def timely_log_clause(zone: str):
+    logged_on = func.date(func.timezone(zone, HabitLogging.created_at))
+    return logged_on - HabitLogging.date <= STREAK_LOG_GRACE_DAYS
+
+
 def completed_periods(db: Session, user_habit: UserHabit) -> set[date]:
+    timezone = db.query(User.timezone).filter(User.id == user_habit.user_id).scalar()
     rows = (
         db.query(HabitLogging.date, func.sum(HabitLogging.value))
         .filter(
             HabitLogging.user_id == user_habit.user_id,
             HabitLogging.template_id == user_habit.template_id,
+            timely_log_clause(resolve_zone(timezone).key),
         )
         .group_by(HabitLogging.date)
         .all()

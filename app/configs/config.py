@@ -5,6 +5,17 @@ from pydantic import PostgresDsn, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 MIN_PRODUCTION_KEY_LENGTH = 32
+SECRET_FIELDS = (
+    "SECRET_KEY",
+    "SESSION_SECRET_KEY",
+    "GOOGLE_OAUTH_CLIENT_SECRET",
+    "APPLE_PRIVATE_KEY",
+    "POSTHOG_PERSONAL_API_KEY",
+)
+
+
+def looks_like_placeholder(value: str) -> bool:
+    return "<" in value or "generate" in value.lower()
 
 
 class Settings(BaseSettings):
@@ -22,6 +33,7 @@ class Settings(BaseSettings):
 
     DEBUG: bool = False
     EMAIL_SIGNUP_ENABLED: bool = False
+    AUTO_HIDE_REPORT_THRESHOLD: int = 5
     WEB_GOOGLE_REDIRECT: str = "https://upfler.com/google-callback"
     MOBILE_GOOGLE_REDIRECT: str = "upfler://auth"
     APPLE_CLIENT_IDS: Annotated[list[str], NoDecode] = []
@@ -68,6 +80,13 @@ class Settings(BaseSettings):
                 raise ValueError(
                     f"{name} must be at least {MIN_PRODUCTION_KEY_LENGTH} characters in production"
                 )
+        for name in SECRET_FIELDS:
+            if looks_like_placeholder(getattr(self, name).get_secret_value()):
+                raise ValueError(f"{name} still holds a placeholder value")
+        if self.SECRET_KEY.get_secret_value() == self.SESSION_SECRET_KEY.get_secret_value():
+            raise ValueError("SECRET_KEY and SESSION_SECRET_KEY must be different in production")
+        if "*" in self.CORS_ORIGINS:
+            raise ValueError("CORS_ORIGINS must list explicit origins in production")
         if not self.TRUSTED_HOSTS or "*" in self.TRUSTED_HOSTS:
             raise ValueError("TRUSTED_HOSTS must list explicit hosts in production")
         if self.DEBUG:

@@ -132,7 +132,7 @@ def test_failed_logins_lock_identifier_even_for_correct_password(client, limits,
 
     monkeypatch.setattr(rate_limit.LOGIN_IP, "limit", 1000)
     body, _ = register(client)
-    for _ in range(20):
+    for _ in range(10):
         assert login(client, body["username"], "wrong-password").status_code == 401
     response = login(client, body["username"].upper(), "password123")
     assert response.status_code == 429
@@ -143,9 +143,14 @@ def test_identifier_bucket_key_is_hashed(client, db, limits):
     from app.models.rate_limits import RateLimitHit
 
     login(client, "Someone@Example.com", "wrong")
-    subjects = db.query(RateLimitHit.subject).filter(RateLimitHit.rule == "login-identifier").all()
-    digest = hashlib.sha256(b"someone@example.com").hexdigest()
-    assert [subject for (subject,) in subjects] == [digest]
+    pairs = db.query(RateLimitHit.subject).filter(RateLimitHit.rule == "login-identifier-ip").all()
+    assert [subject for (subject,) in pairs] == [
+        hashlib.sha256(b"someone@example.com\ntestclient").hexdigest()
+    ]
+    accounts = db.query(RateLimitHit.subject).filter(RateLimitHit.rule == "login-account").all()
+    assert [subject for (subject,) in accounts] == [
+        hashlib.sha256(b"someone@example.com").hexdigest()
+    ]
 
 
 def test_phone_logout_revokes_its_watch(client):
@@ -318,3 +323,34 @@ def test_rotation_purges_old_rows_for_user(client, db):
     ids = {row_id for (row_id,) in db.query(RefreshToken.id).filter(RefreshToken.user_id == user.id)}
     assert kept_id in ids
     assert not gone & ids
+
+
+@pytest.mark.parametrize(
+    "content_type",
+    [
+        "Application/JSON",
+        "APPLICATION/JSON; charset=utf-8",
+        "application/vnd.api+json",
+        " application/json ;charset=UTF-8",
+        "",
+    ],
+)
+def test_surrogate_bypass_via_content_type_spelling_is_422(client, content_type):
+    _, tokens = register(client)
+    response = client.request(
+        "PATCH",
+        "/users/me",
+        content=json.dumps({"bio": "hi" + SURROGATE}),
+        headers={"content-type": content_type, **bearer(tokens)},
+    )
+    assert response.status_code == 422, response.text
+
+
+def test_json_content_type_parsing():
+    from app.core.request_guards import is_json_content_type
+
+    assert is_json_content_type("Application/Json")
+    assert is_json_content_type("application/problem+json; charset=utf-8")
+    assert not is_json_content_type("text/plain")
+    assert not is_json_content_type("multipart/form-data; boundary=json")
+    assert not is_json_content_type("text/json+html")

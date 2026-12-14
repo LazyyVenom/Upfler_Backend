@@ -4,6 +4,8 @@ from datetime import datetime, timedelta
 from types import SimpleNamespace
 from zoneinfo import ZoneInfo
 
+import pytest
+
 from app.db.seed import run as seed_base
 from app.models.focus import FocusSession
 from app.models.follows import Follow
@@ -97,3 +99,29 @@ def test_focus_schedule_never_overlaps_at_any_time_of_day():
         spans.sort()
         for (_, previous_end), (next_start, _) in zip(spans, spans[1:], strict=False):
             assert previous_end <= next_start, now
+
+
+def test_seeds_refuse_to_run_in_production(db, monkeypatch):
+    from app.configs.config import settings
+    from seed_data import seed_demo, seed_social
+
+    monkeypatch.setattr(settings, "ENVIRONMENT", "production")
+    before = db.query(User).count()
+    with pytest.raises(SystemExit, match="production"):
+        seed_demo.main()
+    with pytest.raises(SystemExit, match="production"):
+        run_demo(db)
+    with pytest.raises(SystemExit, match="production"):
+        seed_social.seed_social_data()
+    assert db.query(User).count() == before
+
+
+def test_demo_password_goes_to_stdout_not_logs(monkeypatch, capsys, caplog):
+    from seed_data import seed_demo
+
+    monkeypatch.setattr(seed_demo, "run_demo", lambda db: {"created": True})
+    monkeypatch.setattr(seed_demo, "DEMO_PASSWORD", "pw-visible-once")
+    with caplog.at_level("INFO"):
+        seed_demo.main()
+    assert "pw-visible-once" in capsys.readouterr().out
+    assert "pw-visible-once" not in caplog.text

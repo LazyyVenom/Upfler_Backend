@@ -306,7 +306,7 @@ def test_new_google_user_stores_sub(browser, client, db, google):
     assert user.password_hash is None
 
 
-def test_existing_password_account_with_same_email_is_409(browser, client, db, google):
+def test_unverified_password_account_releases_email_to_google(browser, client, db, google):
     from app.models.users import User
 
     suffix = uuid.uuid4().hex[:8]
@@ -321,13 +321,36 @@ def test_existing_password_account_with_same_email_is_409(browser, client, db, g
         },
     )
     assert registered.status_code == 201
-    response = exchange(client, *sign_in(browser, google, user_info(email=email.upper())))
+    info = user_info(email=email.upper())
+    response = exchange(client, *sign_in(browser, google, info))
+    assert response.status_code == 200, response.text
+    db.expire_all()
+    owner = db.query(User).filter(User.email == email).one()
+    assert owner.google_sub == info["sub"]
+    assert owner.email_verified is True
+    password_account = db.query(User).filter(User.username == f"pw{suffix}").one()
+    assert password_account.email is None
+    assert password_account.google_sub is None
+    login = client.post(
+        "/auth/login", json={"identifier": f"pw{suffix}", "password": "password123"}
+    )
+    assert login.status_code == 200
+    me = client.get(
+        "/users/me", headers={"Authorization": f"Bearer {login.json()['access_token']}"}
+    )
+    assert me.status_code == 200
+    assert me.json()["email"] == ""
+
+
+def test_verified_account_with_same_email_is_409(browser, client, db, google):
+    from app.models.users import User
+
+    email = f"ver{uuid.uuid4().hex[:8]}@example.com"
+    db.add(User(first_name="V", username=f"v{uuid.uuid4().hex[:8]}", email=email, email_verified=True))
+    db.commit()
+    response = exchange(client, *sign_in(browser, google, user_info(email=email)))
     assert response.status_code == 409
     assert response.json() == {"detail": EMAIL_EXISTS}
-    db.expire_all()
-    user = db.query(User).filter(User.email == email).one()
-    assert user.google_sub is None
-    assert user.password_hash is not None
 
 
 def test_deleted_google_account_can_sign_up_again(browser, client, db, google):

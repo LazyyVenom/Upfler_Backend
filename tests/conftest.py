@@ -184,6 +184,13 @@ def minutes_habit(client, auth_headers, habit_fixtures, db):
 
 
 @pytest.fixture(autouse=True)
+def fresh_sitemaps(app):
+    from app.services.seo import clear_sitemap_cache
+
+    clear_sitemap_cache()
+
+
+@pytest.fixture(autouse=True)
 def rate_limits_off(app, monkeypatch):
     from app.core.rate_limit import limiter
 

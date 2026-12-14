@@ -269,3 +269,58 @@ def test_expired_access_token_rejected(client):
         payload["sub"], payload["sid"], payload["auth_time"], expires_delta=timedelta(seconds=-1)
     )
     assert client.get("/users/me", headers={"Authorization": f"Bearer {expired}"}).status_code == 401
+
+
+def _age_family(db, raw_refresh, days):
+    from app.models.auth_tokens import RefreshToken
+
+    digest = hashlib.sha256(raw_refresh.encode()).hexdigest()
+    row = db.query(RefreshToken).filter(RefreshToken.token_hash == digest).one()
+    db.query(RefreshToken).filter(RefreshToken.family_id == row.family_id).update(
+        {RefreshToken.auth_time: datetime.now(UTC) - timedelta(days=days)}
+    )
+    db.commit()
+    return row.family_id
+
+
+def test_refresh_rejected_after_ninety_day_session(client, db):
+    _, tokens = register(client)
+    _age_family(db, tokens["refresh_token"], 91)
+    assert refresh(client, tokens["refresh_token"]).status_code == 401
+    assert me(client, tokens) == 401
+
+
+def test_refresh_near_the_limit_is_capped_at_ninety_days(client, db):
+    from app.models.auth_tokens import RefreshToken
+
+    _, tokens = register(client)
+    _age_family(db, tokens["refresh_token"], 80)
+    rotated = refresh(client, tokens["refresh_token"])
+    assert rotated.status_code == 200
+    digest = hashlib.sha256(rotated.json()["refresh_token"].encode()).hexdigest()
+    row = db.query(RefreshToken).filter(RefreshToken.token_hash == digest).one()
+    assert row.expires_at <= row.auth_time + timedelta(days=90)
+    assert row.expires_at - datetime.now(UTC) < timedelta(days=11)
+
+
+def test_watch_session_ends_with_the_phone_login(client, db):
+    _, phone = register(client)
+    watch = client.post("/auth/device-token", json={"client": "watch"}, headers=bearer(phone))
+    assert watch.status_code == 200
+    _age_family(db, watch.json()["refresh_token"], 91)
+    assert refresh(client, watch.json()["refresh_token"]).status_code == 401
+
+
+def test_device_token_refused_for_stale_login(client, db):
+    from app.core.security import create_access_token
+
+    _, phone = register(client)
+    family_id = _age_family(db, phone["refresh_token"], 91)
+    sub = claims(phone["access_token"])["sub"]
+    stale = create_access_token(
+        sub, str(family_id), int((datetime.now(UTC) - timedelta(days=91)).timestamp())
+    )
+    response = client.post(
+        "/auth/device-token", json={"client": "watch"}, headers={"Authorization": f"Bearer {stale}"}
+    )
+    assert response.status_code == 401

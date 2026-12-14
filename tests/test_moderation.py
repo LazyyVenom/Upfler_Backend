@@ -30,6 +30,20 @@ def make_post(client, headers, publishing_type="PUBLIC"):
     return response.json()["id"]
 
 
+def seasoned(client, db):
+    from datetime import UTC, datetime, timedelta
+
+    from app.models.users import User
+
+    name, headers = register(client)
+    make_post(client, headers)
+    db.query(User).filter(User.username == name).update(
+        {User.created_at: datetime.now(UTC) - timedelta(days=4)}
+    )
+    db.commit()
+    return headers
+
+
 def feed_ids(client, headers, filter_type="all"):
     response = client.get(f"/social/feed?filter={filter_type}&size=100", headers=headers)
     assert response.status_code == 200, response.text
@@ -296,22 +310,84 @@ def test_cannot_report_invisible_post(client):
     assert report_post(client, other, post_id).status_code == 404
 
 
-def test_three_distinct_reports_auto_hide_post_for_everyone(client, posthog):
+def test_five_seasoned_reports_auto_hide_post_for_everyone(client, db, posthog):
     _, owner = register(client)
-    reporters = [register(client)[1] for _ in range(3)]
+    reporters = [seasoned(client, db) for _ in range(5)]
     _, bystander = register(client)
     post_id = make_post(client, owner)
 
-    for headers in reporters[:2]:
+    for headers in reporters[:4]:
         report_post(client, headers, post_id)
     assert client.get(f"/social/posts/{post_id}").status_code == 200
 
-    report_post(client, reporters[2], post_id)
+    report_post(client, reporters[4], post_id)
     assert client.get(f"/social/posts/{post_id}").status_code == 404
     assert client.get(f"/social/posts/{post_id}", headers=bystander).status_code == 404
     assert client.get(f"/social/posts/{post_id}", headers=owner).status_code == 404
     assert post_id not in feed_ids(client, bystander)
     assert reported_events(posthog)[-1].kwargs["properties"]["auto_hidden"] is True
+
+
+def test_fresh_or_idle_accounts_cannot_auto_hide(client, db):
+    from datetime import UTC, datetime, timedelta
+
+    from app.models.users import User
+
+    _, owner = register(client)
+    post_id = make_post(client, owner)
+    for _ in range(6):
+        report_post(client, register(client)[1], post_id)
+    for _ in range(6):
+        idle_name, idle = register(client)
+        db.query(User).filter(User.username == idle_name).update(
+            {User.created_at: datetime.now(UTC) - timedelta(days=30)}
+        )
+        db.commit()
+        report_post(client, idle, post_id)
+    for _ in range(6):
+        _, active_but_new = register(client)
+        make_post(client, active_but_new)
+        report_post(client, active_but_new, post_id)
+    assert client.get(f"/social/posts/{post_id}").status_code == 200
+
+
+def test_auto_hide_threshold_is_configurable(client, db, monkeypatch):
+    from app.configs.config import settings
+
+    monkeypatch.setattr(settings, "AUTO_HIDE_REPORT_THRESHOLD", 2)
+    _, owner = register(client)
+    post_id = make_post(client, owner)
+    report_post(client, seasoned(client, db), post_id)
+    assert client.get(f"/social/posts/{post_id}").status_code == 200
+    report_post(client, seasoned(client, db), post_id)
+    assert client.get(f"/social/posts/{post_id}").status_code == 404
+
+
+def test_blocked_user_can_still_report_public_post_and_profile(client):
+    owner_name, owner = register(client)
+    victim_name, victim = register(client)
+    post_id = make_post(client, owner)
+    assert block(client, owner, victim_name).status_code == 204
+    assert client.get(f"/social/posts/{post_id}", headers=victim).status_code == 404
+    assert report_post(client, victim, post_id).status_code == 204
+    body = {"reason": "HARASSMENT"}
+    assert (
+        client.post(f"/users/{owner_name}/report", json=body, headers=victim).status_code == 204
+    )
+
+
+def test_blocked_former_friend_can_report_friends_post(client):
+    owner_name, owner = register(client)
+    friend_name, friend = register(client)
+    client.put(f"/users/me/following/{friend_name}", headers=owner)
+    client.put(f"/users/me/following/{owner_name}", headers=friend)
+    post_id = make_post(client, owner, "FRIENDS")
+    assert block(client, owner, friend_name).status_code == 204
+    assert report_post(client, friend, post_id).status_code == 204
+    _, stranger = register(client)
+    assert report_post(client, stranger, post_id).status_code == 404
+    private_id = make_post(client, owner, "PRIVATE")
+    assert report_post(client, friend, private_id).status_code == 404
 
 
 def test_report_user(client, db, posthog):
@@ -379,18 +455,18 @@ def test_admin_lists_and_removes_reported_post(client, admin):
     assert {item["target_id"] for item in removed} >= {post_id}
 
 
-def test_admin_dismiss_unhides_auto_hidden_post(client, admin):
+def test_admin_dismiss_unhides_auto_hidden_post(client, db, admin):
     _, owner = register(client)
     post_id = make_post(client, owner)
-    for _ in range(3):
-        report_post(client, register(client)[1], post_id)
+    for _ in range(5):
+        report_post(client, seasoned(client, db), post_id)
     assert client.get(f"/social/posts/{post_id}").status_code == 404
 
     report_id = open_reports_for(client, admin, post_id)[0]["id"]
     result = client.post(
         f"/admin/reports/{report_id}/resolve", json={"action": "dismiss"}, headers=admin
     )
-    assert result.json() == {"resolved": 3, "status": "DISMISSED"}
+    assert result.json() == {"resolved": 5, "status": "DISMISSED"}
     assert client.get(f"/social/posts/{post_id}").status_code == 200
     again = client.post(
         f"/admin/reports/{report_id}/resolve", json={"action": "remove"}, headers=admin

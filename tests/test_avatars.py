@@ -214,3 +214,22 @@ def test_previously_gated_items_can_be_saved(client, auth_headers, db):
         headers=auth_headers,
     )
     assert response.status_code == 200
+
+
+def _padded_svg(length):
+    head = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'>"
+    tail = "</svg>"
+    rect = "<rect x='1' y='1' width='1' height='1' fill='#123456'/>"
+    body = rect * ((length - len(head) - len(tail)) // len(rect))
+    markup = head + body + tail
+    return markup + " " * (length - len(markup))
+
+
+def test_avatar_size_bound_fits_real_avatars_but_rejects_bloat(client, auth_headers):
+    from app.schemas.avatars import SVG_DATA_MAX_LENGTH
+
+    assert SVG_DATA_MAX_LENGTH == 40_000
+    assert save(client, auth_headers, svg_data=_padded_svg(20_000)).status_code == 200
+    assert save(client, auth_headers, svg_data=_padded_svg(SVG_DATA_MAX_LENGTH)).status_code == 200
+    too_big = save(client, auth_headers, svg_data=_padded_svg(SVG_DATA_MAX_LENGTH + 1))
+    assert too_big.status_code == 422

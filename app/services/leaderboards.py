@@ -65,17 +65,20 @@ def _score_query(category: LeaderboardCategory, period: LeaderboardPeriod, user:
             return select(User.id.label("user_id"), User.xp_points.label("score"))
         query = select(
             RewardEvent.user_id.label("user_id"), func.sum(RewardEvent.xp).label("score")
-        ).where(RewardEvent.created_at >= start)
+        ).where(RewardEvent.created_at >= start, RewardEvent.revoked_at.is_(None))
         return query.group_by(RewardEvent.user_id)
 
     if category == LeaderboardCategory.TASKS:
-        conditions = [Task.completed.is_(True)]
+        conditions = [Task.completed.is_(True), Task.publishing_type == PublishingType.PUBLIC]
         if start is not None:
             conditions.append(Task.completed_at >= start)
         return _daily_capped_count(Task.user_id, Task.id, Task.completed_at, conditions)
 
     if category == LeaderboardCategory.LEARNINGS:
-        conditions = [Learning.deleted_at.is_(None)]
+        conditions = [
+            Learning.deleted_at.is_(None),
+            Learning.publishing_type == PublishingType.PUBLIC,
+        ]
         if start is not None:
             conditions.append(Learning.created_at >= start)
         return _daily_capped_count(Learning.user_id, Learning.id, Learning.created_at, conditions)

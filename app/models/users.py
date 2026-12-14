@@ -39,7 +39,7 @@ class User(Base):
     last_name = Column(Text)
     username = Column(Text, unique=True, index=True)
     password_hash = Column(Text, nullable=True)
-    email = Column(Text, nullable=False, index=True)
+    email = Column(Text, nullable=True, index=True)
     bio = Column(Text)
     account_type = Column(Enum(AccountType), default=AccountType.USER)
     account_status = Column(Enum(AccountStatus), default=AccountStatus.ACTIVE)
@@ -61,10 +61,10 @@ class User(Base):
 
     __table_args__ = (
         Index(
-            "uq_users_email_lower_active",
+            "uq_users_verified_email_lower",
             text("lower(email)"),
             unique=True,
-            postgresql_where=text("account_status <> 'DELETED'"),
+            postgresql_where=text("account_status <> 'DELETED' AND email_verified IS TRUE"),
         ),
     )
 

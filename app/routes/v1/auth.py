@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.orm import Session
 
@@ -6,10 +6,12 @@ from app.configs.config import settings
 from app.core.dependencies import get_current_user, get_current_user_token
 from app.core.observability import observability
 from app.core.rate_limit import (
-    LOGIN_IDENTIFIER,
+    LOGIN_ACCOUNT,
+    LOGIN_IDENTIFIER_IP,
     LOGIN_IP,
     REFRESH_IP,
     REGISTER_IP,
+    client_ip,
     limit_ip,
     limiter,
 )
@@ -40,14 +42,17 @@ router = APIRouter(prefix="/auth", tags=["Authentication"])
 
 
 @router.post("/login", response_model=Token, dependencies=[limit_ip(LOGIN_IP)])
-async def login(user_in: UserLogin, db: Session = Depends(get_db)):
-    identifier_key = token_digest(user_in.identifier.strip().lower())
-    await run_in_threadpool(limiter.peek, LOGIN_IDENTIFIER, identifier_key)
+async def login(user_in: UserLogin, request: Request, db: Session = Depends(get_db)):
+    identifier = user_in.identifier.strip().lower()
+    pair_key = token_digest(f"{identifier}\n{client_ip(request)}")
+    await run_in_threadpool(limiter.hit, LOGIN_IDENTIFIER_IP, pair_key)
     user = await run_in_threadpool(find_login_user, db, user_in.identifier)
+    account_key = str(user.id) if user is not None else token_digest(identifier)
+    await run_in_threadpool(limiter.hit, LOGIN_ACCOUNT, account_key)
     password_ok = await run_bcrypt(verify_password, user_in.password, login_hash_for(user))
-    if user is None or not user.password_hash or not password_ok:
-        await run_in_threadpool(limiter.record, LOGIN_IDENTIFIER, identifier_key)
     user = check_login(user, password_ok)
+    await run_in_threadpool(limiter.release, LOGIN_IDENTIFIER_IP, pair_key)
+    await run_in_threadpool(limiter.release, LOGIN_ACCOUNT, account_key)
     return await run_in_threadpool(issue_session, db, user)
 
 

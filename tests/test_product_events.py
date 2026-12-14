@@ -80,9 +80,13 @@ def test_first_google_sign_in_emits_one_event(browser, client, db, google, posth
     assert info["email"] not in str(calls[0])
 
 
-def test_google_email_collision_emits_nothing(browser, client, google, posthog):  # noqa: F811
+def test_google_email_collision_emits_nothing(browser, client, db, google, posthog):  # noqa: F811
+    from app.models.users import User
+
     body = register_body()
     client.post("/auth/register", json=body)
+    db.query(User).filter(User.username == body["username"]).update({User.email_verified: True})
+    db.commit()
     posthog.reset_mock()
     response = exchange(client, *sign_in(browser, google, user_info(email=body["email"])))
     assert response.status_code == 409

@@ -8,11 +8,11 @@ from app.models.moderation import Block
 from app.models.posts import Post
 from app.models.users import User
 from app.services.blocks import not_blocked_clause
-from app.services.post_visibility import visible_post_clause
+from app.services.post_visibility import reportable_post_clause, visible_post_clause
 from app.services.visibility import active_user_clause
 
 
-def listed_comment_clause(viewer_id: UUID | None):
+def _unblocked_thread_clause():
     commenter = aliased(User)
     post = aliased(Post)
     return and_(
@@ -25,7 +25,17 @@ def listed_comment_clause(viewer_id: UUID | None):
                 and_(Block.blocker_id == PostComment.user_id, Block.blocked_id == post.user_id),
             ),
         ),
-        not_blocked_clause(viewer_id, PostComment.user_id),
+    )
+
+
+def listed_comment_clause(viewer_id: UUID | None):
+    return and_(_unblocked_thread_clause(), not_blocked_clause(viewer_id, PostComment.user_id))
+
+
+def reportable_comment_clause(reporter_id: UUID):
+    return and_(
+        _unblocked_thread_clause(),
+        exists().where(Post.id == PostComment.post_id, reportable_post_clause(reporter_id)),
     )
 
 

@@ -34,6 +34,7 @@ class HabitLogging(Base):
     date = Column(Date, server_default=text("CURRENT_DATE"), nullable=False)
     log_note = Column(Text)
     logged_at = Column(DateTime(timezone=True), server_default=text("now()"))
+    created_at = Column(DateTime(timezone=True), server_default=text("now()"), nullable=False)
 
     __table_args__ = (
         UniqueConstraint("template_id", "user_id", "date", name="template_user_date_uc"),

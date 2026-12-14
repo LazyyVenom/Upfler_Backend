@@ -252,16 +252,65 @@ def test_links_to_existing_verified_account_by_email(client, db, posthog):
     assert not [c for c in posthog.capture.call_args_list if c.args[0] == "user_signed_up"]
 
 
-def test_does_not_link_unverified_account(client, db):
+def test_unverified_holder_releases_email_to_apple_sign_up(client, db):
     from app.models.users import User
 
     email = f"unv{uuid.uuid4().hex[:8]}@example.com"
-    existing = make_user(db, email, verified=False)
+    squatter = make_user(db, email, verified=False)
     nonce = raw_nonce()
-    token, _ = identity_token(nonce, email=email)
-    assert sign_in(client, token, nonce).status_code == 409
+    token, claims = identity_token(nonce, email=email)
+    response = sign_in(client, token, nonce)
+    assert response.status_code == 200, response.text
+    profile = me(client, response.json()).json()
+    assert profile["email"] == email
+    assert profile["username"] != squatter.username
     db.expire_all()
-    assert db.get(User, existing.id).apple_sub is None
+    released = db.get(User, squatter.id)
+    assert released.apple_sub is None
+    assert released.email is None
+    owner = db.query(User).filter(User.apple_sub == claims["sub"]).one()
+    assert owner.email == email and owner.email_verified is True
+
+
+def test_identity_token_cannot_be_replayed(client, db):
+    from app.models.auth_tokens import AppleIdentityToken
+
+    nonce = raw_nonce()
+    token, _ = identity_token(nonce)
+    assert sign_in(client, token, nonce).status_code == 200
+    replay = sign_in(client, token, nonce)
+    assert replay.status_code == 401
+    assert replay.json() == {"detail": INVALID}
+    digest = hashlib.sha256(token.encode()).hexdigest()
+    row = db.get(AppleIdentityToken, digest)
+    assert row is not None and row.expires_at is not None
+
+
+def test_rejected_identity_token_is_not_recorded(client, db):
+    from app.models.auth_tokens import AppleIdentityToken
+
+    nonce = raw_nonce()
+    token, _ = identity_token(nonce)
+    assert sign_in(client, token, raw_nonce()).status_code == 401
+    assert db.get(AppleIdentityToken, hashlib.sha256(token.encode()).hexdigest()) is None
+    assert sign_in(client, token, nonce).status_code == 200
+
+
+def test_expired_replay_records_are_purged(client, db):
+    from datetime import UTC, datetime, timedelta
+
+    from app.models.auth_tokens import AppleIdentityToken
+
+    stale = AppleIdentityToken(
+        token_hash="0" * 64, expires_at=datetime.now(UTC) - timedelta(days=1)
+    )
+    db.add(stale)
+    db.commit()
+    nonce = raw_nonce()
+    token, _ = identity_token(nonce)
+    assert sign_in(client, token, nonce).status_code == 200
+    db.expire_all()
+    assert db.get(AppleIdentityToken, "0" * 64) is None
 
 
 def test_does_not_relink_account_owned_by_another_apple_id(client, db):

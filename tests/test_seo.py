@@ -413,3 +413,45 @@ def test_seo_routes_public_and_hidden_from_docs(app):
         DEBUG=False,
     )
     assert create_app(production).openapi_url is None
+
+
+def test_sitemap_is_cached_for_an_hour(client, monkeypatch):
+    from app.services import seo
+
+    now = [1000.0]
+    monkeypatch.setattr(seo.time, "monotonic", lambda: now[0])
+    first = sitemap(client, "users")
+    newcomer, _ = register(client)
+    assert sitemap(client, "users") == first
+    now[0] += seo.SITEMAP_TTL_SECONDS - 1
+    assert f"https://upfler.com/u/{newcomer}" not in sitemap(client, "users")
+    now[0] += 2
+    assert f"https://upfler.com/u/{newcomer}" in sitemap(client, "users")
+
+
+def test_render_is_rate_limited_per_ip(app, monkeypatch, shell):
+    from fastapi.testclient import TestClient
+
+    from app.core import rate_limit
+
+    rate_limit.limiter.reset()
+    monkeypatch.setattr(rate_limit.limiter, "enabled", True)
+    monkeypatch.setattr(rate_limit.SEO_RENDER_IP, "limit", 3)
+    crawler = TestClient(app, client=("198.51.100.7", 1), raise_server_exceptions=False)
+    other = TestClient(app, client=("198.51.100.8", 1), raise_server_exceptions=False)
+    codes = [crawler.get("/seo/render/u/nobody_here").status_code for _ in range(4)]
+    assert codes == [404, 404, 404, 429]
+    assert other.get("/seo/render/u/nobody_here").status_code == 404
+    rate_limit.limiter.reset()
+
+
+def test_plain_text_input_is_capped():
+    import time as clock
+
+    from app.services.seo import PLAIN_TEXT_INPUT_LIMIT, plain_text
+
+    assert len(plain_text("a" * 10_000)) == PLAIN_TEXT_INPUT_LIMIT
+    started = clock.perf_counter()
+    plain_text("*a " * 200_000)
+    plain_text("_" * 200_000)
+    assert clock.perf_counter() - started < 1

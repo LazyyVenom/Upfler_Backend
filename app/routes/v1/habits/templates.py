@@ -6,6 +6,7 @@ from fastapi_pagination.ext.sqlalchemy import paginate
 from sqlalchemy.orm import Session
 
 from app.core.dependencies import get_current_user, get_optional_current_user
+from app.core.rate_limit import HABIT_TEMPLATES, limit_user
 from app.db.database import get_db
 from app.models.users import User
 from app.schemas.habits import (
@@ -36,7 +37,12 @@ def list_habit_templates(
     return paginate(search_templates(db, user.id if user else None, category_id, search_query))
 
 
-@router.post("", response_model=HabitTemplatePostResponse, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "",
+    response_model=HabitTemplatePostResponse,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[limit_user(HABIT_TEMPLATES)],
+)
 def create_habit_template(
     request: HabitTemplatePostRequest,
     db: Session = Depends(get_db),

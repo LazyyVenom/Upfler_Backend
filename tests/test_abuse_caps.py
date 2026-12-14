@@ -96,7 +96,9 @@ def board_score(client, headers, name, category):
 def test_tasks_leaderboard_counts_at_most_20_per_day(client):
     headers, name = register(client)
     for index in range(23):
-        task = client.post("/tasks", json={"title": f"t{index}"}, headers=headers).json()
+        task = client.post(
+            "/tasks", json={"title": f"t{index}", "publishing_type": "PUBLIC"}, headers=headers
+        ).json()
         client.patch(f"/tasks/{task['id']}", json={"completed": True}, headers=headers)
     assert board_score(client, headers, name, "TASKS") == 20
 
@@ -105,7 +107,7 @@ def test_learnings_leaderboard_counts_at_most_20_per_day(client):
     headers, name = register(client)
     for index in range(22):
         response = client.post(
-            "/learnings", json={"title": f"l{index}", "takeaway": "x"}, headers=headers
+            "/learnings", json={"title": f"l{index}", "takeaway": "x", "publishing_type": "PUBLIC"}, headers=headers
         )
         assert response.status_code == 201
     assert board_score(client, headers, name, "LEARNINGS") == 20
@@ -114,7 +116,7 @@ def test_learnings_leaderboard_counts_at_most_20_per_day(client):
 def test_leaderboard_under_cap_counts_everything(client):
     headers, name = register(client)
     for index in range(3):
-        client.post("/learnings", json={"title": f"l{index}", "takeaway": "x"}, headers=headers)
+        client.post("/learnings", json={"title": f"l{index}", "takeaway": "x", "publishing_type": "PUBLIC"}, headers=headers)
     assert board_score(client, headers, name, "LEARNINGS") == 3
 
 

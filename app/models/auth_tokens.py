@@ -32,6 +32,13 @@ class RefreshToken(Base):
     )
 
 
+class AppleIdentityToken(Base):
+    __tablename__ = "apple_identity_tokens"
+
+    token_hash = Column(String(64), primary_key=True)
+    expires_at = Column(DateTime(timezone=True), nullable=False, index=True)
+
+
 class GoogleAuthCode(Base):
     __tablename__ = "google_auth_codes"
 

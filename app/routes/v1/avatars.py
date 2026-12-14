@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy.orm import Session
 
 from app.core.dependencies import get_current_user
+from app.core.rate_limit import AVATAR_SAVES, limit_user
 from app.db.database import get_db
 from app.models.users import User
 from app.schemas.avatars import (
@@ -41,7 +42,7 @@ def get_my_avatar(user: User = Depends(get_current_user), db: Session = Depends(
     return get_user_avatar(db, user)
 
 
-@router.put("/me", response_model=UserAvatarResponse)
+@router.put("/me", response_model=UserAvatarResponse, dependencies=[limit_user(AVATAR_SAVES)])
 def update_my_avatar(
     payload: AvatarSaveRequest,
     user: User = Depends(get_current_user),
