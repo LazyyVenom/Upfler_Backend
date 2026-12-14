@@ -2,7 +2,7 @@ from dataclasses import replace
 from datetime import UTC, datetime, time
 
 from fastapi import HTTPException, status
-from sqlalchemy import delete, func, update
+from sqlalchemy import func, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -112,14 +112,43 @@ def award(
         .returning(RewardEvent.id)
     ).scalar_one_or_none()
     if inserted is None:
-        return None
+        return _reactivate(db, user, source, str(source_id))
+    return _credit(db, user, source, str(source_id), inserted, bundle)
 
+
+def _reactivate(
+    db: Session, user: User, source: RewardSource, source_id: str
+) -> RewardSummary | None:
+    row = db.execute(
+        update(RewardEvent)
+        .where(
+            RewardEvent.user_id == user.id,
+            RewardEvent.source_type == source.value,
+            RewardEvent.source_id == source_id,
+            RewardEvent.revoked_at.is_not(None),
+        )
+        .values(revoked_at=None)
+        .returning(RewardEvent.id, RewardEvent.xp, RewardEvent.treats, RewardEvent.pet_xp)
+    ).first()
+    if row is None:
+        return None
+    event_id, xp, treats, pet_xp = row
+    return _credit(db, user, source, source_id, event_id, RewardBundle(xp, treats, pet_xp))
+
+
+def _credit(
+    db: Session,
+    user: User,
+    source: RewardSource,
+    source_id: str,
+    event_id,
+    bundle: RewardBundle,
+) -> RewardSummary:
     before = level_for(db, user.xp_points or 0)
     user.xp_points = (user.xp_points or 0) + bundle.xp
     get_wallet(db, user.id).treats += bundle.treats
-    pet_id = apply_side_effects(db, user, source, bundle, 1, source_id=str(source_id))
-    if pet_id is not None:
-        db.execute(update(RewardEvent).where(RewardEvent.id == inserted).values(pet_id=pet_id))
+    pet_id = apply_side_effects(db, user, source, bundle, 1, source_id=source_id)
+    db.execute(update(RewardEvent).where(RewardEvent.id == event_id).values(pet_id=pet_id))
     after = level_for(db, user.xp_points)
 
     leveled_up = after > before
@@ -138,21 +167,22 @@ def award(
 
 def revoke(db: Session, user: User, source: RewardSource, source_id: str) -> bool:
     lock_user(db, user)
-    deleted = db.execute(
-        delete(RewardEvent)
+    revoked = db.execute(
+        update(RewardEvent)
         .where(
             RewardEvent.user_id == user.id,
             RewardEvent.source_type == source.value,
             RewardEvent.source_id == str(source_id),
+            RewardEvent.revoked_at.is_(None),
         )
+        .values(revoked_at=func.now())
         .returning(RewardEvent.xp, RewardEvent.treats, RewardEvent.pet_xp, RewardEvent.pet_id)
     ).first()
-    if deleted is None:
+    if revoked is None:
         return False
-    xp, treats, pet_xp, pet_id = deleted
+    xp, treats, pet_xp, pet_id = revoked
     user.xp_points = max((user.xp_points or 0) - xp, 0)
-    wallet = get_wallet(db, user.id)
-    wallet.treats = max(wallet.treats - treats, 0)
+    get_wallet(db, user.id).treats -= treats
     apply_side_effects(
         db,
         user,
@@ -168,7 +198,7 @@ def revoke(db: Session, user: User, source: RewardSource, source_id: str) -> boo
 def list_reward_events(db: Session, user_id, limit: int) -> list[RewardEvent]:
     return (
         db.query(RewardEvent)
-        .filter(RewardEvent.user_id == user_id)
+        .filter(RewardEvent.user_id == user_id, RewardEvent.revoked_at.is_(None))
         .order_by(RewardEvent.created_at.desc())
         .limit(limit)
         .all()

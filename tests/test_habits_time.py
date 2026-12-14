@@ -3,7 +3,7 @@ import uuid
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
-from _clock import utc_today
+from _clock import mark_logs_on_time, utc_today
 
 
 def wednesday():
@@ -318,13 +318,14 @@ def test_goal_validation(client, auth_headers):
     assert good.json()["title"] == "Ship"
 
 
-def test_weekly_stats_and_overview_follow_period(client, auth_headers, habit, monkeypatch):
+def test_weekly_stats_and_overview_follow_period(client, auth_headers, habit, monkeypatch, db):
     day = wednesday()
     monkeypatch.setattr("app.services.habits.local_today", lambda tz=None: day)
     monkeypatch.setattr("app.services.habit_stats.local_today", lambda tz=None: day)
     retarget(client, auth_headers, habit, 2, "WEEKLY")
     log(client, auth_headers, habit, 1, day - datetime.timedelta(days=1))
     log(client, auth_headers, habit, 1, day - datetime.timedelta(days=2))
+    mark_logs_on_time(db, habit, day)
     stats = client.get(f"/habits/me/{habit}/stats", headers=auth_headers).json()
     assert stats["total_count"] == 1
     assert stats["streak"] == 1

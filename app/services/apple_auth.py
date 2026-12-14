@@ -1,21 +1,25 @@
 import hashlib
 import hmac
 import time
+from datetime import UTC, datetime
 from functools import cache
 
 import httpx
 import jwt
 from fastapi import HTTPException, status
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.configs.config import settings
 from app.configs.logger_config import logger
 from app.core.observability import observability
+from app.core.security import token_digest
+from app.models.auth_tokens import AppleIdentityToken
 from app.models.users import AccountStatus, User
 from app.schemas.auth import AppleSignInRequest
 from app.services.auth import INACTIVE_ACCOUNT, email_matches, issue_session
-from app.services.users import allocate_username
+from app.services.users import allocate_username, release_unverified_email
 
 APPLE_ISSUER = "https://appleid.apple.com"
 APPLE_KEYS_URL = f"{APPLE_ISSUER}/auth/keys"
@@ -107,13 +111,18 @@ def _active(user: User) -> User:
 def _link_existing(db: Session, email: str, apple_sub: str) -> User | None:
     user = (
         db.query(User)
-        .filter(email_matches(email), User.account_status != AccountStatus.DELETED)
+        .filter(
+            email_matches(email),
+            User.account_status != AccountStatus.DELETED,
+            User.email_verified.is_(True),
+        )
         .with_for_update()
         .first()
     )
     if user is None:
+        release_unverified_email(db, email)
         return None
-    if not user.email_verified or user.apple_sub is not None:
+    if user.apple_sub is not None:
         db.rollback()
         raise EMAIL_EXISTS
     if user.account_status != AccountStatus.ACTIVE:
@@ -243,8 +252,28 @@ def _store_refresh_token(db: Session, user: User, claims: dict, code: str | None
     db.commit()
 
 
+def consume_identity_token(db: Session, identity_token: str, claims: dict) -> None:
+    now = datetime.now(UTC)
+    db.query(AppleIdentityToken).filter(AppleIdentityToken.expires_at < now).delete(
+        synchronize_session=False
+    )
+    recorded = db.execute(
+        insert(AppleIdentityToken)
+        .values(
+            token_hash=token_digest(identity_token),
+            expires_at=datetime.fromtimestamp(int(claims["exp"]), UTC),
+        )
+        .on_conflict_do_nothing()
+        .returning(AppleIdentityToken.token_hash)
+    ).scalar()
+    db.commit()
+    if recorded is None:
+        raise INVALID_APPLE_TOKEN
+
+
 def sign_in_with_apple(db: Session, body: AppleSignInRequest) -> dict:
     claims = verify_identity_token(body.identity_token, body.nonce)
+    consume_identity_token(db, body.identity_token, claims)
     user = resolve_apple_user(db, claims, body.first_name, body.last_name)
     _store_refresh_token(db, user, claims, body.authorization_code)
     return issue_session(db, user, client="mobile")

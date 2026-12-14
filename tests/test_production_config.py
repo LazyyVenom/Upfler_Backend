@@ -3,6 +3,7 @@ from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
 STRONG = "k" * 48
+SESSION_STRONG = "s" * 48
 
 
 def production_settings(**overrides):
@@ -12,7 +13,7 @@ def production_settings(**overrides):
         "ENVIRONMENT": "production",
         "DATABASE_URL": "postgresql://user:pass@localhost:5432/db",
         "SECRET_KEY": STRONG,
-        "SESSION_SECRET_KEY": STRONG,
+        "SESSION_SECRET_KEY": SESSION_STRONG,
         "GOOGLE_OAUTH_CLIENT_ID": "id",
         "GOOGLE_OAUTH_CLIENT_SECRET": "secret",
         "GOOGLE_REDIRECT_URL": "https://api.upfler.com/auth/google/callback",
@@ -159,3 +160,44 @@ def test_apple_client_ids_are_split():
 def test_partial_apple_revocation_keys_refused():
     with pytest.raises(ValidationError, match="APPLE_TEAM_ID"):
         production_settings(APPLE_TEAM_ID="TEAM123456")
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("SECRET_KEY", "<generate: openssl rand -hex 32>" + "x" * 32),
+        ("SESSION_SECRET_KEY", "please-GENERATE-a-real-session-key-for-production"),
+        ("GOOGLE_OAUTH_CLIENT_SECRET", "<your google secret>"),
+    ],
+)
+def test_placeholder_secrets_refused_in_production(field, value):
+    with pytest.raises(ValidationError, match=field):
+        production_settings(**{field: value})
+
+
+def test_shared_signing_keys_refused_in_production():
+    with pytest.raises(ValidationError, match="must be different"):
+        production_settings(SESSION_SECRET_KEY=STRONG)
+
+
+@pytest.mark.parametrize("origins", ["*", "https://upfler.com,*"])
+def test_wildcard_cors_refused_in_production(origins):
+    with pytest.raises(ValidationError, match="CORS_ORIGINS"):
+        production_settings(CORS_ORIGINS=origins)
+
+
+def test_placeholders_allowed_outside_production():
+    from app.configs.config import Settings
+
+    settings = Settings(
+        _env_file=None,
+        ENVIRONMENT="development",
+        DATABASE_URL="postgresql://user:pass@localhost:5432/db",
+        SECRET_KEY="<generate: openssl rand -hex 32>",
+        SESSION_SECRET_KEY="<generate: openssl rand -hex 32>",
+        GOOGLE_OAUTH_CLIENT_ID="id",
+        GOOGLE_OAUTH_CLIENT_SECRET="secret",
+        GOOGLE_REDIRECT_URL="http://localhost:8000/auth/google/callback",
+        CORS_ORIGINS="*",
+    )
+    assert settings.CORS_ORIGINS == ["*"]

@@ -33,6 +33,7 @@ DEVICE_FROM_DEVICE = HTTPException(
     detail="Device tokens must be requested from the phone",
 )
 REVOKED_RETENTION = timedelta(days=30)
+SESSION_MAX_AGE = timedelta(days=90)
 ALREADY_REGISTERED = HTTPException(
     status_code=status.HTTP_409_CONFLICT,
     detail="Username or email already registered",
@@ -43,18 +44,31 @@ def _now() -> datetime:
     return datetime.now(UTC)
 
 
+def session_too_old(auth_time: datetime) -> bool:
+    return auth_time <= _now() - SESSION_MAX_AGE
+
+
 def email_matches(email: str):
     return func.lower(User.email) == email.strip().lower()
 
 
 def find_login_user(db: Session, identifier: str) -> User | None:
     normalized = identifier.strip().lower()
-    return (
+    by_username = db.query(User).filter(User.username == normalized).first()
+    if by_username is not None:
+        return by_username
+    holders = (
         db.query(User)
-        .filter((User.username == normalized) | email_matches(normalized))
-        .order_by(User.created_at)
-        .first()
+        .filter(email_matches(normalized), User.account_status != AccountStatus.DELETED)
+        .order_by(User.email_verified.is_(True).desc(), User.created_at)
+        .limit(2)
+        .all()
     )
+    if not holders:
+        return None
+    if holders[0].email_verified or len(holders) == 1:
+        return holders[0]
+    return None
 
 
 def login_hash_for(user: User | None) -> str:
@@ -103,7 +117,9 @@ def _add_refresh_token(
         parent_family_id=parent_family_id,
         token_hash=token_digest(raw),
         auth_time=auth_time,
-        expires_at=_now() + timedelta(days=REFRESH_TOKEN_EXPIRE_DAYS),
+        expires_at=min(
+            _now() + timedelta(days=REFRESH_TOKEN_EXPIRE_DAYS), auth_time + SESSION_MAX_AGE
+        ),
         client=client,
     )
     db.add(row)
@@ -205,6 +221,11 @@ def rotate_refresh_token(db: Session, raw: str) -> dict:
         db.rollback()
         raise INVALID_REFRESH_TOKEN
 
+    if session_too_old(row.auth_time):
+        revoke_family(db, row.family_id)
+        db.commit()
+        raise INVALID_REFRESH_TOKEN
+
     user = db.get(User, row.user_id)
     if user is None or user.account_status != AccountStatus.ACTIVE:
         revoke_family(db, row.family_id)
@@ -273,6 +294,9 @@ def issue_device_session(
     if _is_device_family(db, parent_family_id):
         db.rollback()
         raise DEVICE_FROM_DEVICE
+    if session_too_old(datetime.fromtimestamp(auth_time, UTC)):
+        db.rollback()
+        raise INVALID_REFRESH_TOKEN
     _revoke(
         db,
         RefreshToken.user_id == user.id,
@@ -296,7 +320,14 @@ def active_session_clause(user_id_column, family_id):
 def register(db: Session, request: UserRegister) -> User:
     existing = (
         db.query(User.id)
-        .filter((User.username == request.username) | email_matches(request.email))
+        .filter(
+            (User.username == request.username)
+            | (
+                email_matches(request.email)
+                & User.email_verified.is_(True)
+                & (User.account_status != AccountStatus.DELETED)
+            )
+        )
         .first()
     )
     if existing:

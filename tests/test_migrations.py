@@ -200,3 +200,77 @@ def test_comments_migration_adds_and_removes_comment_reports(scratch_url):
     finally:
         engine.dispose()
     assert _alembic(scratch_url, "upgrade", "head").returncode == 0
+
+
+def test_hardening_migrations_strip_snapshots_and_backfill(scratch_url):
+    assert _alembic(scratch_url, "upgrade", "a1c0e5f00132").returncode == 0
+    engine = sa.create_engine(scratch_url)
+    try:
+        with engine.begin() as conn:
+            user_id = conn.execute(
+                sa.text(
+                    "INSERT INTO users (username, email, first_name, email_verified, account_status) "
+                    "VALUES ('mig', 'mig@example.com', 'Mig', false, 'ACTIVE') RETURNING id"
+                )
+            ).scalar_one()
+            post_id = conn.execute(
+                sa.text(
+                    "INSERT INTO posts (user_id, content, publishing_type) "
+                    "VALUES (:user_id, 'p', 'PUBLIC') RETURNING id"
+                ),
+                {"user_id": user_id},
+            ).scalar_one()
+            for title, kind, deleted in (
+                ("open", "PUBLIC", False),
+                ("hidden", "PRIVATE", False),
+                ("gone", "PUBLIC", True),
+            ):
+                learning_id = conn.execute(
+                    sa.text(
+                        "INSERT INTO learnings (user_id, title, takeaway, publishing_type, "
+                        "deleted_at) VALUES (:user_id, :title, 'secret', :kind, "
+                        "CASE WHEN :deleted THEN now() END) RETURNING id"
+                    ),
+                    {"user_id": user_id, "title": title, "kind": kind, "deleted": deleted},
+                ).scalar_one()
+                conn.execute(
+                    sa.text(
+                        "INSERT INTO post_attachments (post_id, attachment_type, learning_id, "
+                        "snapshot_data) VALUES (:post_id, 'LEARNING', :learning_id, "
+                        "jsonb_build_object('title', CAST(:title AS text), 'takeaway', 'secret'))"
+                    ),
+                    {"post_id": post_id, "learning_id": learning_id, "title": title},
+                )
+        upgrade = _alembic(scratch_url, "upgrade", "head")
+        assert upgrade.returncode == 0, upgrade.stderr
+        with engine.connect() as conn:
+            snapshots = dict(
+                conn.execute(
+                    sa.text(
+                        "SELECT l.title, pa.snapshot_data FROM post_attachments pa "
+                        "JOIN learnings l ON l.id = pa.learning_id"
+                    )
+                ).all()
+            )
+            assert snapshots["open"] == {"title": "open", "takeaway": "secret"}
+            unavailable = {"title": None, "takeaway": None, "category": None, "unavailable": True}
+            assert snapshots["hidden"] == unavailable
+            assert snapshots["gone"] == unavailable
+            assert conn.execute(sa.text("SELECT email FROM users")).scalar() == "mig@example.com"
+        with engine.begin() as conn:
+            conn.execute(
+                sa.text(
+                    "INSERT INTO users (username, email, first_name, email_verified, account_status) "
+                    "VALUES ('mig2', 'MIG@example.com', 'Mig', false, 'ACTIVE'), "
+                    "('mig3', NULL, 'Mig', false, 'ACTIVE')"
+                )
+            )
+        downgrade = _alembic(scratch_url, "downgrade", "a1c0e5f00133")
+        assert downgrade.returncode == 0, downgrade.stderr
+        with engine.connect() as conn:
+            emails = dict(conn.execute(sa.text("SELECT username, email FROM users")).all())
+            assert emails["mig"] == "mig@example.com"
+            assert emails["mig2"].startswith("released+")
+            assert emails["mig3"].startswith("released+")
+    finally:
+        engine.dispose()

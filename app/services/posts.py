@@ -52,6 +52,56 @@ from app.utils.mentions import extract_mentions
 
 FeedFilter = Literal["all", "interests", "following", "my_logs"]
 
+PUBLISHING_RANK = {
+    PublishingType.PRIVATE: 0,
+    PublishingType.FRIENDS: 1,
+    PublishingType.PUBLIC: 2,
+}
+UNAVAILABLE_LEARNING = {"title": None, "takeaway": None, "category": None, "unavailable": True}
+LEARNING_TOO_PRIVATE = (
+    "This learning is more private than the post. Change its visibility or pick another one."
+)
+
+
+def learning_shareable(learning: Learning | None, post_type: PublishingType) -> bool:
+    return (
+        learning is not None
+        and learning.deleted_at is None
+        and PUBLISHING_RANK[learning.publishing_type] >= PUBLISHING_RANK[post_type]
+    )
+
+
+def learning_snapshot(learning: Learning | None, post_type: PublishingType) -> dict:
+    if not learning_shareable(learning, post_type):
+        return dict(UNAVAILABLE_LEARNING)
+    return {
+        "title": learning.title,
+        "takeaway": learning.takeaway,
+        "category": learning.category,
+    }
+
+
+def refresh_learning_snapshots(db: Session, learning: Learning) -> None:
+    rows = (
+        db.query(PostAttachment, Post.publishing_type)
+        .join(Post, Post.id == PostAttachment.post_id)
+        .filter(PostAttachment.learning_id == learning.id)
+        .all()
+    )
+    for attachment, post_type in rows:
+        attachment.snapshot_data = learning_snapshot(learning, post_type)
+
+
+def _attachment_response(attachment: PostAttachment, post: Post) -> PostAttachmentResponse:
+    response = PostAttachmentResponse.model_validate(attachment)
+    if attachment.attachment_type != AttachmentType.LEARNING:
+        return response
+    if learning_shareable(attachment.learning, post.publishing_type):
+        return response
+    return response.model_copy(
+        update={"learning_id": None, "snapshot_data": dict(UNAVAILABLE_LEARNING)}
+    )
+
 
 class _LevelLookup:
     def __init__(self, db: Session):
@@ -157,9 +207,7 @@ def _build_post_responses(
                 publishing_type=post.publishing_type,
                 created_at=post.created_at,
                 updated_at=post.updated_at,
-                attachments=[
-                    PostAttachmentResponse.model_validate(att) for att in post.attachments
-                ],
+                attachments=[_attachment_response(att, post) for att in post.attachments],
                 author=author_info(author, level_of),
                 reactions=reactions,
                 user_reactions=user_reactions,
@@ -174,7 +222,7 @@ def _build_post_responses(
 def _post_loader(db: Session):
     return db.query(Post).options(
         joinedload(Post.author).joinedload(User.user_avatar),
-        selectinload(Post.attachments),
+        selectinload(Post.attachments).selectinload(PostAttachment.learning),
     )
 
 
@@ -251,12 +299,10 @@ def _build_attachment(
             learning = _owned_or_422(db, Learning, data.learning_id, user.id, "learning_id")
             if learning.deleted_at is not None:
                 raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Invalid learning_id")
+            if not learning_shareable(learning, publishing_type):
+                raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, LEARNING_TOO_PRIVATE)
         attachment.learning_id = learning.id
-        attachment.snapshot_data = {
-            "title": learning.title,
-            "takeaway": learning.takeaway,
-            "category": learning.category,
-        }
+        attachment.snapshot_data = learning_snapshot(learning, publishing_type)
     elif data.attachment_type == AttachmentType.GOAL:
         goal = _owned_or_422(db, Goal, data.goal_id, user.id, "goal_id")
         attachment.goal_id = goal.id

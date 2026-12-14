@@ -5,6 +5,7 @@ from datetime import UTC, datetime, timedelta
 
 from sqlalchemy.orm import Session
 
+from app.configs.config import settings
 from app.configs.logger_config import logger
 from app.core.security import hash_password
 from app.db.database import SessionLocal
@@ -117,6 +118,8 @@ SOCIAL_USERNAMES = [item["username"] for item in SOCIAL_USERS]
 
 
 def seed_social_data():
+    if settings.is_production:
+        raise SystemExit("Refusing to seed social data in production")
     db: Session = SessionLocal()
     try:
         user_records = {}
@@ -602,7 +605,7 @@ def seed_social_data():
             post_count,
         )
         if created_users:
-            logger.info("Social seed login password: %s", SOCIAL_PASSWORD)
+            print(f"Social seed login password: {SOCIAL_PASSWORD}")
     except Exception:
         db.rollback()
         raise

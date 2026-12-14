@@ -138,6 +138,20 @@ def test_middleware_records_route_template_and_status(client, reader, obs_routes
     assert recorded[metrics.ACTIVE_METRIC].data.data_points[0].value == 0
 
 
+def test_unknown_http_methods_share_one_metric_label(client, reader, obs_routes):
+    assert metrics.method_label("PATCH") == "PATCH"
+    assert metrics.method_label("BREW") == "OTHER"
+    assert metrics.method_label("get") == "OTHER"
+    client.request("FOO1", "/_obs/abc")
+    client.request("FOO2", "/_obs/abc")
+    recorded = _metrics(reader)
+    methods = {
+        point.attributes["http.request.method"]
+        for point in recorded[metrics.REQUESTS_METRIC].data.data_points
+    }
+    assert methods == {"OTHER"}
+
+
 def test_middleware_counts_server_errors(client, reader, obs_routes):
     assert client.get("/_boom/1").status_code == 500
     recorded = _metrics(reader)
@@ -190,3 +204,10 @@ def test_excluded_loggers_not_exported(exported):
         logging.getLogger(name).warning("noise")
     logging.getLogger("uvicorn.error").debug("debug")
     assert exporter.get_finished_logs() == ()
+
+
+def test_unhandled_error_log_quotes_the_path(client, mock_client, obs_routes, caplog):
+    with caplog.at_level(logging.ERROR, logger="my_fastapi_app"):
+        assert client.get("/_boom/a%1B[31mred").status_code == 500
+    messages = [record.getMessage() for record in caplog.records if "Unhandled" in record.msg]
+    assert messages == ["Unhandled error on 'GET' '/_boom/a\\x1b[31mred'"]

@@ -2,7 +2,7 @@ import secrets
 from uuid import UUID
 
 from fastapi import HTTPException, status
-from sqlalchemy import exists, func
+from sqlalchemy import exists, func, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Query, Session
 
@@ -33,7 +33,7 @@ def serialize_user(db: Session, user: User) -> dict:
     )
 
     return {
-        "email": user.email,
+        "email": user.email or "",
         "username": user.username,
         "first_name": user.first_name,
         "last_name": user.last_name,
@@ -67,7 +67,7 @@ def get_user_by_username(db: Session, username: str, viewer: User | None = None)
 
 
 def changes_email(user: User, request: UserPatch) -> bool:
-    return request.email is not None and request.email != user.email.lower()
+    return request.email is not None and request.email != (user.email or "").lower()
 
 
 def update_user(db: Session, user: User, request: UserPatch) -> User:
@@ -78,8 +78,8 @@ def update_user(db: Session, user: User, request: UserPatch) -> User:
         raise HTTPException(status.HTTP_409_CONFLICT, "Username already exists")
 
     email = updates.get("email")
-    if email and email != user.email.lower():
-        if email_exists(db, email, exclude_id=user.id):
+    if email and email != (user.email or "").lower():
+        if verified_email_exists(db, email, exclude_id=user.id):
             raise HTTPException(status.HTTP_409_CONFLICT, "Email already registered")
         updates["email_verified"] = False
 
@@ -127,14 +127,26 @@ def username_exists(db: Session, username: str) -> bool:
     return db.query(User.id).filter(User.username == username).first() is not None
 
 
-def email_exists(db: Session, email: str, exclude_id=None) -> bool:
+def verified_email_exists(db: Session, email: str, exclude_id=None) -> bool:
     query = db.query(User.id).filter(
         func.lower(User.email) == email.lower(),
         User.account_status != AccountStatus.DELETED,
+        User.email_verified.is_(True),
     )
     if exclude_id is not None:
         query = query.filter(User.id != exclude_id)
     return query.first() is not None
+
+
+def release_unverified_email(db: Session, email: str) -> None:
+    db.execute(
+        update(User)
+        .where(
+            func.lower(User.email) == email.strip().lower(),
+            User.email_verified.isnot(True),
+        )
+        .values(email=None)
+    )
 
 
 def is_username_available(db: Session, candidate: str) -> bool:

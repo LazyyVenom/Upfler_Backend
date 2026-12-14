@@ -1,6 +1,6 @@
 import datetime
 
-from _clock import utc_today
+from _clock import mark_logs_on_time, utc_today
 
 
 def iso(days_ago=0):
@@ -43,6 +43,7 @@ def test_streak_not_truncated_by_month_range(client, auth_headers, habit, db):
     db.commit()
     for days_ago in range(30, -1, -1):
         log(client, auth_headers, habit, 5.0, days_ago)
+    mark_logs_on_time(db, habit)
     today = utc_today()
     body = client.get(
         f"/habits/me/{habit}/stats?year={today.year}&month={today.month}", headers=auth_headers

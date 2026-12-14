@@ -1,20 +1,18 @@
 from uuid import UUID
 
 from fastapi import HTTPException, status
-from sqlalchemy import exists, func
+from sqlalchemy import func
 from sqlalchemy.dialects.postgresql import aggregate_order_by
 from sqlalchemy.orm import Session
 
 from app.models.enums import PublishingType
 from app.models.learnings import Learning
-from app.models.posts import Post, PostAttachment
 from app.models.rewards import RewardSource
 from app.models.users import User
 from app.schemas.learnings import LearningCreate, LearningDetailResponse, LearningUpdate
 from app.schemas.rewards import RewardSummary
 from app.services.blocks import is_blocked_between
-from app.services.post_visibility import visible_post_clause
-from app.services.posts import build_author_info
+from app.services.posts import build_author_info, refresh_learning_snapshots
 from app.services.rewards import award, revoke
 from app.services.social import users_follow_status
 from app.services.visibility import is_active_user
@@ -100,6 +98,7 @@ def update_learning(db: Session, user: User, learning_id: UUID, data: LearningUp
     if data.publishing_type is not None:
         learning.publishing_type = data.publishing_type
 
+    refresh_learning_snapshots(db, learning)
     db.commit()
     db.refresh(learning)
     return learning
@@ -121,17 +120,10 @@ def delete_learning(db: Session, user: User, learning_id: UUID) -> None:
 
     revoke(db, user, RewardSource.LEARNING_CREATE, str(learning.id))
     learning.deleted_at = func.now()
+    db.flush()
+    db.refresh(learning)
+    refresh_learning_snapshots(db, learning)
     db.commit()
-
-
-def _attached_to_visible_post(db: Session, learning_id: UUID, viewer_id: UUID | None) -> bool:
-    return db.query(
-        exists().where(
-            PostAttachment.learning_id == learning_id,
-            PostAttachment.post_id == Post.id,
-            visible_post_clause(viewer_id),
-        )
-    ).scalar()
 
 
 def get_learning_detail(
@@ -156,8 +148,6 @@ def get_learning_detail(
             and users_follow_status(db, viewer_id, owner.id)["friends"]
         ):
             visible = True
-        else:
-            visible = _attached_to_visible_post(db, learning.id, viewer_id)
     if not visible:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Learning not found")
 

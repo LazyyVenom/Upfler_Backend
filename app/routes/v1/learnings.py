@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, Path, Query, status
 from sqlalchemy.orm import Session
 
 from app.core.dependencies import get_current_user, get_optional_current_user
+from app.core.rate_limit import LEARNINGS, limit_user
 from app.db.database import get_db
 from app.models.users import User
 from app.schemas.learnings import (
@@ -53,7 +54,12 @@ def get_learning(
     return learnings_service.get_learning_detail(db, learning_id, user)
 
 
-@router.post("", response_model=LearningResponse, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "",
+    response_model=LearningResponse,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[limit_user(LEARNINGS)],
+)
 def create_learning(
     request: LearningCreate,
     db: Session = Depends(get_db),

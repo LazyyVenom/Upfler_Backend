@@ -1,7 +1,6 @@
 import enum
 
 from sqlalchemy import (
-    CheckConstraint,
     Column,
     DateTime,
     ForeignKey,
@@ -39,6 +38,7 @@ class RewardEvent(Base):
     pet_xp = Column(Integer, nullable=False, default=0, server_default="0")
     pet_id = Column(ForeignKey("user_pets.id", ondelete="SET NULL"), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=text("now()"), nullable=False)
+    revoked_at = Column(DateTime(timezone=True), nullable=True)
 
     __table_args__ = (
         UniqueConstraint("user_id", "source_type", "source_id", name="reward_event_source_uc"),
@@ -53,5 +53,3 @@ class UserWallet(Base):
     user_id = Column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
     treats = Column(Integer, nullable=False, default=0, server_default="0")
     updated_at = Column(DateTime(timezone=True), server_default=text("now()"), onupdate=func.now())
-
-    __table_args__ = (CheckConstraint("treats >= 0", name="wallet_treats_non_negative"),)

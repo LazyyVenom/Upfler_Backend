@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, Path, Query, status
 from sqlalchemy.orm import Session
 
 from app.core.dependencies import get_current_user
+from app.core.rate_limit import TRACKERS, limit_user
 from app.db.database import get_db
 from app.models.users import User
 from app.schemas.trackers import (
@@ -27,7 +28,10 @@ def list_trackers(db: Session = Depends(get_db), user: User = Depends(get_curren
 
 
 @router.post(
-    "/progress-trackers", response_model=TrackerResponse, status_code=status.HTTP_201_CREATED
+    "/progress-trackers",
+    response_model=TrackerResponse,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[limit_user(TRACKERS)],
 )
 def create_tracker(
     request: TrackerCreate,
@@ -104,7 +108,12 @@ def list_units(db: Session = Depends(get_db), user: User = Depends(get_current_u
     return trackers_service.list_units(db, user.id)
 
 
-@router.post("/tracker-units", response_model=UnitResponse, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/tracker-units",
+    response_model=UnitResponse,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[limit_user(TRACKERS)],
+)
 def create_unit(
     request: UnitCreate,
     db: Session = Depends(get_db),

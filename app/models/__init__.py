@@ -1,4 +1,4 @@
-from .auth_tokens import GoogleAuthCode, RefreshToken
+from .auth_tokens import AppleIdentityToken, GoogleAuthCode, RefreshToken
 from .avatars import AvatarAsset, UserAvatar
 from .bookmarks import Bookmark, BookmarkTarget
 from .categories import Category
@@ -37,6 +37,7 @@ __all__ = [
     "FocusKind",
     "FocusMode",
     "FocusSession",
+    "AppleIdentityToken",
     "GoogleAuthCode",
     "Follow",
     "Goal",

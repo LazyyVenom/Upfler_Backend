@@ -41,6 +41,15 @@ def _page_too_large(page: str) -> bool:
     return len(digits) > len(str(MAX_PAGE)) or int(digits or "0") > MAX_PAGE
 
 
+def is_json_content_type(header: str) -> bool:
+    media_type = header.split(";", 1)[0].strip().lower()
+    if not media_type:
+        return True
+    return media_type == "application/json" or (
+        media_type.startswith("application/") and media_type.endswith("+json")
+    )
+
+
 async def reject_unsafe_input(request: Request) -> None:
     if NUL in request.scope.get("path", ""):
         raise _reject("Request path contains invalid characters")
@@ -53,8 +62,7 @@ async def reject_unsafe_input(request: Request) -> None:
     if page is not None and _page_too_large(page):
         raise _reject(f"page must be at most {MAX_PAGE}")
 
-    content_type = request.headers.get("content-type", "")
-    if "json" not in content_type:
+    if not is_json_content_type(request.headers.get("content-type", "")):
         return
     body = await request.body()
     if b"\x00" in body:

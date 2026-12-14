@@ -246,3 +246,11 @@ def test_creating_completed_task_sets_completed_at_and_awards(client, auth_heade
     open_task = client.post("/tasks", json={"title": "open"}, headers=auth_headers).json()
     assert open_task["completed_at"] is None
     assert open_task["rewards"] is None
+
+
+def test_engines_hide_sql_parameters(app):
+    from app.core.rate_limit import limiter
+    from app.db.database import engine
+
+    assert engine.hide_parameters is True
+    assert limiter._db().hide_parameters is True

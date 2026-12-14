@@ -44,17 +44,17 @@ For the big picture (what Upfler is, how the repos fit together, and a quickstar
 
    Then edit `.env`:
 
-   - Add `ENVIRONMENT=development`. It is required and is not in `.env.example`. Allowed values are `development`, `test` and `production`.
-   - Set `SECRET_KEY` and `SESSION_SECRET_KEY` to random values, for example with `openssl rand -hex 32`.
+   - `ENVIRONMENT=development` is already set. Allowed values are `development`, `test` and `production`.
+   - Set `SECRET_KEY` and `SESSION_SECRET_KEY` to two different random values, for example with `openssl rand -hex 32`. In production the app refuses to start while a secret still holds the `<generate: ...>` placeholder, or if both keys are the same.
    - Keep `DATABASE_URL=postgresql://user:password@localhost:5432/upfler` if you use the compose file.
    - Keep `DEBUG=true` for local work. With `DEBUG` off, the session cookie is HTTPS only.
-   - Add `EMAIL_SIGNUP_ENABLED=true` if you want to register accounts with a username and password. It is off by default, so only Google and Apple sign-in can create accounts.
-   - `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET` and `GOOGLE_REDIRECT_URL` must be present, but can stay as in `.env.example` unless you want to test Google sign-in with your own OAuth client. In that case also add `WEB_GOOGLE_REDIRECT=http://localhost:5173/google-callback` so the API sends you back to your local website instead of upfler.com. (`FRONTEND_OAUTH_REDIRECT` and `MOBILE_OAUTH_REDIRECT` in `.env.example` are not read by the app; the setting names are `WEB_GOOGLE_REDIRECT` and `MOBILE_GOOGLE_REDIRECT`.)
-   - `CORS_ORIGINS` is a comma separated list. The default `http://localhost:5173` matches the website dev server.
+   - `EMAIL_SIGNUP_ENABLED=true` lets you register accounts with a username and password. It defaults to off when unset, so in production only Google and Apple sign-in can create accounts.
+   - `AUTO_HIDE_REPORT_THRESHOLD` is how many reports from established accounts (at least 3 days old, with a habit log or a post) hide a post or comment until a moderator reviews it.
+   - `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET` and `GOOGLE_REDIRECT_URL` must be present, but can stay as in `.env.example` unless you want to test Google sign-in with your own OAuth client. `WEB_GOOGLE_REDIRECT` and `MOBILE_GOOGLE_REDIRECT` are where the API sends the browser or app after Google sign-in; the example values point at the local website dev server and the mobile app's URL scheme.
+   - `CORS_ORIGINS` is a comma separated list. The default `http://localhost:5173` matches the website dev server. `*` is refused in production.
+   - `TRUSTED_HOSTS` is a comma separated list of host names the API answers to. `*` is fine locally; production requires explicit hosts.
    - Leave `POSTHOG_API_KEY` empty to turn analytics, error tracking, logs and metrics off.
    - Leave the `APPLE_TEAM_ID`, `APPLE_KEY_ID` and `APPLE_PRIVATE_KEY` values empty. If you set one, you must set all three.
-
-   The `REDIS_*` values in `.env.example` are not read by the app at the moment.
 
 4. Run the migrations:
 
@@ -75,7 +75,7 @@ For the big picture (what Upfler is, how the repos fit together, and a quickstar
    uv run python -m seed_data.seed_social
    ```
 
-   Set `DEMO_PASSWORD` and `SOCIAL_SEED_PASSWORD` in your shell to pick the passwords. If you don't, a random password is created and printed in the log output.
+   Set `DEMO_PASSWORD` and `SOCIAL_SEED_PASSWORD` in your shell to pick the passwords. If you don't, a random password is created and printed to the terminal. Both seeds refuse to run when `ENVIRONMENT=production`.
 
 7. Start the API:
 

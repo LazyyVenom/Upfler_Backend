@@ -8,6 +8,7 @@ from types import SimpleNamespace
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
+from app.configs.config import settings
 from app.configs.logger_config import logger
 from app.core.security import hash_password
 from app.db.database import SessionLocal
@@ -363,6 +364,12 @@ def _habit_unit_name(template: HabitTemplate, units: dict[str, Unit]) -> str:
     return next(name for name, unit in units.items() if unit.id == template.unit_id)
 
 
+def _logged_on_time(user: User, day) -> datetime:
+    return datetime.combine(
+        day, datetime.min.time(), tzinfo=resolve_zone(user.timezone)
+    ) + timedelta(hours=20)
+
+
 def _log(db: Session, user: User, template: HabitTemplate, day, value: float, note=None):
     if day < local_today(user.timezone) - timedelta(days=MAX_BACKFILL_DAYS):
         user_habit = get_user_habit(db, user.id, template.id)
@@ -374,6 +381,7 @@ def _log(db: Session, user: User, template: HabitTemplate, day, value: float, no
                 value=value,
                 log_note=note,
                 status=resolve_status(value, user_habit.target_value),
+                created_at=_logged_on_time(user, day),
             )
         )
         db.commit()
@@ -383,6 +391,13 @@ def _log(db: Session, user: User, template: HabitTemplate, day, value: float, no
         user,
         HabitLogPostRequest(template_id=template.id, value=value, date=day, log_note=note),
     )
+    db.query(HabitLogging).filter(
+        HabitLogging.user_id == user.id,
+        HabitLogging.template_id == template.id,
+        HabitLogging.date == day,
+    ).update({HabitLogging.created_at: _logged_on_time(user, day)}, synchronize_session=False)
+    recompute_streak(db, get_user_habit(db, user.id, template.id), local_today(user.timezone))
+    db.commit()
 
 
 def _seed_daily_logs(db, user, template, unit, target, spec, rng, days, today):
@@ -504,7 +519,16 @@ def _seed_goals(db: Session, user: User, items):
 
 def _seed_learnings(db: Session, user: User, items):
     for title, takeaway, category in items:
-        create_learning(db, user, LearningCreate(title=title, takeaway=takeaway, category=category))
+        create_learning(
+            db,
+            user,
+            LearningCreate(
+                title=title,
+                takeaway=takeaway,
+                category=category,
+                publishing_type=PublishingType.PUBLIC,
+            ),
+        )
 
 
 def _seed_trackers(db: Session, user: User, rng: random.Random):
@@ -790,7 +814,13 @@ def _seed_reactions_and_bookmarks(
             bookmarks.add_bookmark(db, demo, BookmarkTarget.POST, post.id)
 
 
+def refuse_in_production() -> None:
+    if settings.is_production:
+        raise SystemExit("Refusing to seed demo data in production")
+
+
 def run_demo(db: Session) -> dict:
+    refuse_in_production()
     rng = random.Random(42)
     now = datetime.now(resolve_zone("UTC"))
     units = _ensure_units(db)
@@ -986,12 +1016,13 @@ def run_demo(db: Session) -> dict:
 
 
 def main() -> None:
+    refuse_in_production()
     db = SessionLocal()
     try:
         result = run_demo(db)
         logger.info("Demo seed complete: %s", result)
         if result["created"]:
-            logger.info("Demo login: %s / %s", DEMO_USERNAME, DEMO_PASSWORD)
+            print(f"Demo login: {DEMO_USERNAME} / {DEMO_PASSWORD}")
     finally:
         db.close()
 

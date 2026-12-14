@@ -34,6 +34,10 @@ SWEEP_SQL = text(
     "DELETE FROM rate_limit_hits WHERE (rule, subject) IN ("
     "SELECT rule, subject FROM rate_limit_hits WHERE expires_at < :now FOR UPDATE SKIP LOCKED)"
 )
+RELEASE_SQL = text(
+    "UPDATE rate_limit_hits SET hits = hits[1:cardinality(hits) - 1] "
+    "WHERE rule = :rule AND subject = :subject AND cardinality(hits) > 0"
+)
 RESET_SQL = text("DELETE FROM rate_limit_hits")
 
 
@@ -45,7 +49,8 @@ class Rule:
 
 
 LOGIN_IP = Rule("login-ip", 10, 60)
-LOGIN_IDENTIFIER = Rule("login-identifier", 20, 3600)
+LOGIN_IDENTIFIER_IP = Rule("login-identifier-ip", 10, 3600)
+LOGIN_ACCOUNT = Rule("login-account", 100, 3600)
 REGISTER_IP = Rule("register-ip", 5, 3600)
 REFRESH_IP = Rule("refresh-ip", 30, 60)
 GOOGLE_IP = Rule("google-ip", 20, 60)
@@ -55,6 +60,11 @@ POSTS = Rule("posts", 20, 3600)
 COMMENTS = Rule("comments", 60, 3600)
 SOCIAL_TOGGLE = Rule("social-toggle", 120, 60)
 REPORTS = Rule("reports", 30, 3600)
+LEARNINGS = Rule("learnings", 60, 3600)
+HABIT_TEMPLATES = Rule("habit-templates", 30, 3600)
+TRACKERS = Rule("trackers", 30, 3600)
+AVATAR_SAVES = Rule("avatar-saves", 60, 3600)
+SEO_RENDER_IP = Rule("seo-render-ip", 120, 60)
 
 
 def too_many_requests(retry_after: int) -> HTTPException:
@@ -85,6 +95,7 @@ class RateLimiter:
                         pool_size=POOL_SIZE,
                         max_overflow=POOL_OVERFLOW,
                         pool_pre_ping=True,
+                        hide_parameters=True,
                     )
         return self._engine
 
@@ -137,6 +148,11 @@ class RateLimiter:
         if self._write(HIT_SQL, params) is None:
             self.peek(rule, subject)
             raise too_many_requests(1)
+
+    def release(self, rule: Rule, subject: str) -> None:
+        if self.enabled:
+            with self._db().begin() as conn:
+                conn.execute(RELEASE_SQL, {"rule": rule.name, "subject": subject})
 
     def peek(self, rule: Rule, subject: str) -> None:
         if not self.enabled:

@@ -22,6 +22,12 @@ ACTIVE_METRIC = "http.server.active_requests"
 DURATION_BUCKETS = [0.005, 0.01, 0.025, 0.05, 0.075, 0.1, 0.25, 0.5, 0.75, 1, 2.5, 5, 10]
 EXPORT_INTERVAL_MS = 30000
 SKIPPED_PATHS = {"/docs", "/redoc", "/openapi.json", "/health"}
+KNOWN_METHODS = frozenset({"GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"})
+OTHER_METHOD = "OTHER"
+
+
+def method_label(method: str) -> str:
+    return method if method in KNOWN_METHODS else OTHER_METHOD
 
 
 def build_provider(resource: Resource, readers: list[MetricReader]) -> MeterProvider:
@@ -81,7 +87,7 @@ def make_middleware(get_instruments: Callable[[], dict | None]) -> type:
                 await self.app(scope, receive, send)
                 return
 
-            method = scope["method"]
+            method = method_label(scope["method"])
             status_code = 500
             start = time.perf_counter()
             try:

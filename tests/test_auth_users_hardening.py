@@ -24,14 +24,68 @@ def headers_for(response):
     return {"Authorization": f"Bearer {response.json()['access_token']}"}
 
 
-def test_register_lowercases_email_and_blocks_case_duplicates(client):
+def test_register_lowercases_email(client):
     suffix = _suffix()
     first, _ = register(client, email=f"Mixed{suffix}@Example.com")
     assert first.status_code == 201
     me = client.get("/users/me", headers=headers_for(first)).json()
     assert me["email"] == f"mixed{suffix}@example.com"
-    second, _ = register(client, email=f"MIXED{suffix}@example.com")
-    assert second.status_code == 409
+
+
+def _verify(db, email):
+    from app.models.users import User
+
+    db.query(User).filter(User.email == email.lower()).update({User.email_verified: True})
+    db.commit()
+
+
+def test_register_blocked_only_by_verified_email(client, db):
+    suffix = _suffix()
+    first, _ = register(client, email=f"dup{suffix}@example.com")
+    assert first.status_code == 201
+    second, _ = register(client, email=f"DUP{suffix}@example.com")
+    assert second.status_code == 201
+    other = f"held{suffix}@example.com"
+    assert register(client, email=other)[0].status_code == 201
+    _verify(db, other)
+    assert register(client, email=other.upper())[0].status_code == 409
+
+
+def test_ambiguous_unverified_email_cannot_log_in_but_username_can(client):
+    email = f"amb{_suffix()}@example.com"
+    _, owner = register(client, email=email)
+    register(client, email=email, password="squatter123")
+    by_email = client.post("/auth/login", json={"identifier": email, "password": "password123"})
+    assert by_email.status_code == 401
+    by_name = client.post(
+        "/auth/login", json={"identifier": owner["username"], "password": "password123"}
+    )
+    assert by_name.status_code == 200
+
+
+def test_verified_email_wins_login_lookup(client, db):
+    email = f"win{_suffix()}@example.com"
+    from app.core.security import hash_password
+    from app.models.users import User
+
+    register(client, email=email, password="squatter123")
+    owner = User(
+        first_name="Owner",
+        username=f"o{_suffix()}",
+        email=email,
+        email_verified=True,
+        password_hash=hash_password("ownerpass1"),
+    )
+    db.add(owner)
+    db.commit()
+    assert (
+        client.post("/auth/login", json={"identifier": email, "password": "ownerpass1"}).status_code
+        == 200
+    )
+    assert (
+        client.post("/auth/login", json={"identifier": email, "password": "squatter123"}).status_code
+        == 401
+    )
 
 
 def test_login_identifier_is_case_insensitive(client):
@@ -43,12 +97,20 @@ def test_login_identifier_is_case_insensitive(client):
         assert login.status_code == 200, identifier
 
 
-def test_patch_email_lowercased_and_conflict(client):
+def test_patch_email_lowercased_and_conflict(client, db):
     a, _ = register(client)
     b, b_body = register(client)
-    clash = client.patch(
+    unverified = client.patch(
         "/users/me",
         json={"email": b_body["email"].upper(), "current_password": "password123"},
+        headers=headers_for(a),
+    )
+    assert unverified.status_code == 200
+    c, c_body = register(client)
+    _verify(db, c_body["email"])
+    clash = client.patch(
+        "/users/me",
+        json={"email": c_body["email"].upper(), "current_password": "password123"},
         headers=headers_for(a),
     )
     assert clash.status_code == 409
