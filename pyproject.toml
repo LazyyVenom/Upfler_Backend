@@ -3,6 +3,7 @@ name = "UpFler-Backend"
 version = "0.1.0"
 description = "Working on UpFler Backend right now less go"
 readme = "README.md"
+license = "AGPL-3.0-only"
 requires-python = ">=3.13"
 dependencies = [
     "alembic>=1.18.3",
