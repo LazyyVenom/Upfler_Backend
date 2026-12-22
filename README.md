@@ -1,8 +1,8 @@
-# Upfler Backend
+# UpFler Backend
 
-The API behind [Upfler](https://upfler.com), a social habit tracker. It serves the website, the iPhone and Android apps and the Apple Watch companion, and runs in production at `https://api.upfler.com`.
+The API behind [UpFler](https://upfler.com), a social habit tracker. It serves the website, the iPhone and Android apps and the Apple Watch companion, and runs in production at `https://api.upfler.com`.
 
-For the big picture (what Upfler is, how the repos fit together, and a quickstart for the whole stack) see the project index: [LazyyVenom/Upfler](https://github.com/LazyyVenom/Upfler).
+For the big picture (what UpFler is, how the repos fit together, and a quickstart for the whole stack) see the project index: [LazyyVenom/Upfler](https://github.com/LazyyVenom/Upfler).
 
 ## Tech stack
 
@@ -142,4 +142,4 @@ tests/               pytest suite
 
 ## License
 
-Upfler Backend is licensed under the [GNU Affero General Public License v3.0](LICENSE) (`AGPL-3.0-only`).
+UpFler Backend is licensed under the [GNU Affero General Public License v3.0](LICENSE) (`AGPL-3.0-only`).
