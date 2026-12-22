@@ -30,7 +30,7 @@ from app.utils.dates import local_today
 
 SITE_URL = "https://upfler.com"
 DEFAULT_IMAGE = f"{SITE_URL}/icon-light-1024.png"
-SITE_NAME = "Upfler"
+SITE_NAME = "UpFler"
 SITEMAP_LIMIT = 50_000
 DESCRIPTION_LIMIT = 160
 PROFILE_HABIT_LIMIT = 20
@@ -196,7 +196,7 @@ def _user_page(db: Session, username: str) -> SeoPage | None:
     habits = _public_habits(db, user)
     level = _level_name(db, user.xp_points)
     bio = plain_text(user.bio)
-    description = truncate(bio or f"{user.name} (@{user.username}) is building habits on Upfler.")
+    description = truncate(bio or f"{user.name} (@{user.username}) is building habits on UpFler.")
     best_streak = max((habit["streak"] for habit in habits), default=0)
 
     parts = [f"<h1>{escape(user.name)}</h1>", f"<p>@{escape(user.username)}</p>"]
@@ -283,7 +283,7 @@ def _user_habit_page(db: Session, username: str, template_id: UUID) -> SeoPage |
         if item
     )
     description = truncate(
-        f"{user.name} (@{user.username}) tracks {row.name} on Upfler: goal {goal}, "
+        f"{user.name} (@{user.username}) tracks {row.name} on UpFler: goal {goal}, "
         f"current streak {streak}, best streak {row.longest_streak_count or 0}."
     )
     path = f"u/{user.username}/h/{template_id}"
@@ -327,7 +327,7 @@ def _template_page(db: Session, template_id: UUID) -> SeoPage | None:
         return None
     measured = f" Measured in {row.unit_name}." if row.unit_name else ""
     description = truncate(
-        f"Build the {row.name} habit with Upfler. Category: {row.category_name}.{measured} "
+        f"Build the {row.name} habit with UpFler. Category: {row.category_name}.{measured} "
         "Track streaks, earn XP and stay consistent."
     )
     path = f"habits/{template_id}"
@@ -335,7 +335,7 @@ def _template_page(db: Session, template_id: UUID) -> SeoPage | None:
         f"<h1>{escape(row.name)}</h1>"
         f"<p>Category: {escape(row.category_name)}</p>"
         + (f"<p>Measured in {escape(row.unit_name)}</p>" if row.unit_name else "")
-        + "<p>Track this habit, build streaks and earn XP on Upfler.</p>"
+        + "<p>Track this habit, build streaks and earn XP on UpFler.</p>"
     )
     return SeoPage(
         path=path,
@@ -366,7 +366,7 @@ def _post_page(db: Session, post_id: UUID) -> SeoPage | None:
     title_text = plain_text(post.title)
     content = plain_text(post.content)
     headline = truncate(title_text or content or "Post", 70)
-    description = truncate(content or title_text or f"A post by {author.name} on Upfler.")
+    description = truncate(content or title_text or f"A post by {author.name} on UpFler.")
     path = f"p/{post_id}"
     body = (
         (f"<h1>{escape(title_text)}</h1>" if title_text else "")
@@ -403,7 +403,7 @@ def _learning_page(db: Session, learning_id: UUID) -> SeoPage | None:
     title_text = plain_text(detail.title)
     takeaway = plain_text(detail.takeaway)
     headline = truncate(title_text or "Learning", 70)
-    description = truncate(takeaway or f"A learning shared by {author.name} on Upfler.")
+    description = truncate(takeaway or f"A learning shared by {author.name} on UpFler.")
     path = f"l/{learning_id}"
     body = (
         f"<h1>{escape(title_text)}</h1>"

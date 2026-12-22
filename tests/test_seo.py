@@ -127,7 +127,7 @@ def test_user_page_replaces_default_tags(client, db, shell, habit_fixtures):
     assert meta(html, "property", "og:type") == "profile"
     assert meta(html, "property", "og:image") == "https://upfler.com/icon-light-1024.png"
     assert meta(html, "name", "twitter:card") == "summary"
-    assert f"(@{name}) · Upfler</title>" in html
+    assert f"(@{name}) · UpFler</title>" in html
 
     data = json_ld(html)
     assert data["@type"] == "ProfilePage"
@@ -252,6 +252,11 @@ def assert_not_found(response):
     html = response.text
     assert count(html, r'<meta name="robots" content="noindex">') == 1
     assert count(html, r'name="robots"') == 1
+    assert count(html, r"<title>Page not found · UpFler</title>") == 1
+    assert count(html, r"<title") == 1
+    for managed in ('rel="canonical"', 'name="description"', 'property="og:', 'name="twitter:', "ld+json"):
+        assert managed not in html
+    assert '<link rel="icon" href="/favicon.ico" />' in html
     assert '<script type="module" crossorigin src="/assets/index-abc.js"></script>' in html
     assert '<div id="root"></div>' in html
 

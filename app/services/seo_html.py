@@ -52,10 +52,8 @@ def _attributes(tag: str) -> dict[str, str]:
     }
 
 
-def _is_managed(tag_name: str, attrs: dict[str, str], robots_only: bool) -> bool:
+def _is_managed(tag_name: str, attrs: dict[str, str]) -> bool:
     name = attrs.get("name", "").strip().lower()
-    if robots_only:
-        return tag_name == "meta" and name == "robots"
     if tag_name == "link":
         return "canonical" in attrs.get("rel", "").lower().split()
     prop = attrs.get("property", "").strip().lower()
@@ -67,14 +65,12 @@ def _is_managed(tag_name: str, attrs: dict[str, str], robots_only: bool) -> bool
     )
 
 
-def _strip_head(head: str, robots_only: bool) -> str:
+def _strip_head(head: str) -> str:
     def drop_tag(match: re.Match) -> str:
         tag_name = match.group(1).lower()
-        return "" if _is_managed(tag_name, _attributes(match.group(0)), robots_only) else match[0]
+        return "" if _is_managed(tag_name, _attributes(match.group(0))) else match[0]
 
     head = _TAG.sub(drop_tag, head)
-    if robots_only:
-        return head
 
     def drop_ld_json(match: re.Match) -> str:
         script_type = _attributes(match.group(1)).get("type", "").strip().lower()
@@ -143,11 +139,15 @@ def _with_root(body: str, content: str) -> str:
 
 def render_page(shell: str, page: SeoPage) -> str:
     head, rest = _split(shell)
-    head = _strip_head(head, robots_only=False)
+    head = _strip_head(head)
     return head + _meta_tags(page) + "\n" + _with_root(rest, f"<main data-seo-fallback>{page.body}</main>")
+
+
+NOT_FOUND_TITLE = f"Page not found · {SITE_NAME}"
 
 
 def render_not_found(shell: str) -> str:
     head, rest = _split(shell)
-    head = _strip_head(head, robots_only=True)
-    return head + '<meta name="robots" content="noindex">\n' + rest
+    head = _strip_head(head)
+    tags = f'<title>{escape(NOT_FOUND_TITLE)}</title>\n<meta name="robots" content="noindex">\n'
+    return head + tags + rest

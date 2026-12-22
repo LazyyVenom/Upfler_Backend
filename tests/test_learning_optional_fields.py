@@ -138,7 +138,7 @@ def test_seo_learning_page_without_takeaway(client, shell):  # noqa: F811
     html = response.text
     assert "None" not in root(html)
     assert root(html).count("<p>") == 1
-    assert meta(html, "name", "description") == "A learning shared by Post on Upfler."
+    assert meta(html, "name", "description") == "A learning shared by Post on UpFler."
     data = json_ld(html)
     assert data["headline"] == "Bare idea"
     assert data["articleBody"] == "Bare idea"
