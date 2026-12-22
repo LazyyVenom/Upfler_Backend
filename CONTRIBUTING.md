@@ -1,4 +1,4 @@
-# Contributing to Upfler Backend
+# Contributing to UpFler Backend
 
 Thanks for helping out. This repo is the API. For how it fits with the website and the mobile apps, and where to open issues, see the [project index](https://github.com/LazyyVenom/Upfler).
 
