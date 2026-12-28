@@ -3,7 +3,7 @@ from datetime import date, timedelta
 from uuid import UUID
 
 from fastapi import HTTPException, status
-from sqlalchemy import and_, case, func, literal, or_
+from sqlalchemy import and_, case, exists, func, literal, or_
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.query import RowReturningQuery
@@ -11,6 +11,7 @@ from sqlalchemy.orm.query import RowReturningQuery
 from app.models.bookmarks import Bookmark, BookmarkTarget
 from app.models.categories import Category
 from app.models.enums import PublishingType, TargetType
+from app.models.follows import Follow
 from app.models.habits.habit_log_requests import HabitLogRequest
 from app.models.habits.habit_loggings import HabitLogging, Status
 from app.models.habits.habit_templates import HabitTemplate
@@ -27,8 +28,10 @@ from app.schemas.habits import (
     TakeHabitRequest,
 )
 from app.schemas.rewards import RewardSummary
+from app.services.blocks import not_blocked_clause
 from app.services.rewards import award, revoke
 from app.services.streaks import effective_streak, next_period, period_start, recompute_streak
+from app.services.visibility import active_user_clause
 from app.utils.dates import local_today
 
 MAX_BACKFILL_DAYS = 30
@@ -425,8 +428,40 @@ def search_templates(
     return query.order_by(HabitTemplate.name)
 
 
+def _tracked_where_visible(viewer_id: UUID):
+    follows_them = exists().where(
+        Follow.follower_id == viewer_id, Follow.following_id == UserHabit.user_id
+    )
+    follows_viewer = exists().where(
+        Follow.follower_id == UserHabit.user_id, Follow.following_id == viewer_id
+    )
+    shown_to_viewer = and_(
+        active_user_clause(),
+        not_blocked_clause(viewer_id, UserHabit.user_id),
+        or_(
+            UserHabit.publishing_type == PublishingType.PUBLIC,
+            and_(
+                UserHabit.publishing_type == PublishingType.FRIENDS,
+                follows_them,
+                follows_viewer,
+            ),
+        ),
+    )
+    return exists().where(
+        UserHabit.template_id == HabitTemplate.id,
+        UserHabit.is_active.is_(True),
+        User.id == UserHabit.user_id,
+        or_(UserHabit.user_id == viewer_id, shown_to_viewer),
+    )
+
+
 def get_template_or_404(db: Session, template_id: UUID, user_id: UUID | None):
-    template = visible_templates(db, user_id).filter(HabitTemplate.id == template_id).first()
+    allowed = HabitTemplate.is_approved.is_(True)
+    if user_id is not None:
+        allowed = or_(allowed, HabitTemplate.creator_id == user_id, _tracked_where_visible(user_id))
+    template = (
+        build_template_query(db, user_id).filter(HabitTemplate.id == template_id, allowed).first()
+    )
     if not template:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Habit template not found")
     return template
@@ -621,8 +656,22 @@ def _lock_owned_template(db: Session, user: User, template_id: UUID) -> HabitTem
     return template
 
 
+def _tracked_by_others(db: Session, user: User, template_id: UUID) -> bool:
+    return (
+        db.query(UserHabit.id)
+        .filter(UserHabit.template_id == template_id, UserHabit.user_id != user.id)
+        .first()
+        is not None
+    )
+
+
 def update_template(db: Session, user: User, template_id: UUID, request: HabitTemplatePatchRequest):
     template = _lock_owned_template(db, user, template_id)
+    if _tracked_by_others(db, user, template_id):
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "Other people use this template, so it can't be changed",
+        )
     changes = request.model_dump(exclude_none=True)
     if "name" in changes:
         changes["name"] = changes["name"].strip()
@@ -644,9 +693,7 @@ def update_template(db: Session, user: User, template_id: UUID, request: HabitTe
 def delete_template(db: Session, user: User, template_id: UUID) -> None:
     template = _lock_owned_template(db, user, template_id)
     used_by_others = (
-        db.query(UserHabit.id)
-        .filter(UserHabit.template_id == template_id, UserHabit.user_id != user.id)
-        .first()
+        _tracked_by_others(db, user, template_id)
         or db.query(HabitLogging.id)
         .filter(HabitLogging.template_id == template_id, HabitLogging.user_id != user.id)
         .first()
