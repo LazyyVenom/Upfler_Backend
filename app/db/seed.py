@@ -1,12 +1,18 @@
+import csv
+import gzip
+from pathlib import Path
+
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
+import seed_data
 from app.configs.logger_config import logger
 from app.db.database import SessionLocal
 from app.models.avatars import AvatarAsset
 from app.models.categories import Category
 from app.models.icons import Icon
 from app.models.levels import Level
+from app.models.near import City
 from app.models.pets import PetSpecies
 from app.models.quotes import Quote
 from app.models.trackers import TrackerUnit
@@ -19,6 +25,8 @@ from seed_data.pet_species import PET_SPECIES
 from seed_data.quotes import QUOTES
 from seed_data.tracker_units import default_tracker_units
 
+CITIES_FILE = Path(seed_data.__file__).parent / "cities.tsv.gz"
+CITY_BATCH = 2000
 DEFAULT_ICON_NAME = "default"
 DEFAULT_ICON_URL = "/favicon-64.png"
 
@@ -175,6 +183,36 @@ def seed_tracker_units(db: Session) -> int:
     return added
 
 
+def seed_cities(db: Session) -> int:
+    with gzip.open(CITIES_FILE, "rt", encoding="utf-8", newline="") as source:
+        rows = [
+            {
+                "id": int(city_id),
+                "name": name,
+                "region": region or None,
+                "country_code": country_code,
+                "population": int(population),
+                "search_names": search_names,
+            }
+            for city_id, name, region, country_code, population, search_names in csv.reader(
+                source, delimiter="\t"
+            )
+        ]
+    for start in range(0, len(rows), CITY_BATCH):
+        statement = insert(City).values(rows[start : start + CITY_BATCH])
+        db.execute(
+            statement.on_conflict_do_update(
+                index_elements=["id"],
+                set_={
+                    column: statement.excluded[column]
+                    for column in ("name", "region", "country_code", "population", "search_names")
+                },
+            )
+        )
+    db.commit()
+    return len(rows)
+
+
 def run() -> None:
     db = SessionLocal()
     try:
@@ -186,6 +224,7 @@ def run() -> None:
         seed_quotes(db)
         seed_tracker_units(db)
         seed_habit_units(db)
+        seed_cities(db)
         logger.info(
             "Seed complete: %s levels, %s categories, %s avatar assets added",
             levels_added,

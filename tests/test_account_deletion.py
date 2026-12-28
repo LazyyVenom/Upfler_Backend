@@ -96,6 +96,7 @@ def populated(client, db, habit_fixtures):
     from app.models.habits.habit_templates import HabitTemplate
     from app.models.learnings import Learning
     from app.models.moderation import Block, Report, ReportReason, ReportTargetType
+    from app.models.near import NearProfile
     from app.models.notifications import Notification, NotificationPreferences
     from app.models.pets import PetDailyVisit, PetSpecies, UserPet
     from app.models.posts import AttachmentType, PostAttachment, PostReaction, ReactionType
@@ -220,6 +221,7 @@ def populated(client, db, habit_fixtures):
             ),
             UserFocusSettings(user_id=user.id, default_template_id=uuid.UUID(private_template)),
             UserFocusSettings(user_id=other.id, default_template_id=uuid.UUID(shared_template)),
+            NearProfile(user_id=user.id, enabled=True),
             PetDailyVisit(user_id=user.id, visit_date=now.date()),
             RewardEvent(user_id=user.id, source_type="TASK_COMPLETE", source_id="x", pet_id=pet.id),
             UserDailyQuote(user_id=user.id, quote_date=now.date(), quote_id=quote.id),
