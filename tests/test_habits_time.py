@@ -188,6 +188,16 @@ def test_other_users_unapproved_template_is_hidden(client, auth_headers, habit):
     other = register(client)
     listed = client.get("/habits/templates", headers=other).json()["items"]
     assert habit not in [row["id"] for row in listed]
+    client.post(
+        "/habits",
+        json={
+            "template_id": habit,
+            "target_value": 5,
+            "target_type": "DAILY",
+            "publishing_type": "PRIVATE",
+        },
+        headers=auth_headers,
+    )
     assert client.get(f"/habits/templates/{habit}", headers=other).status_code == 404
     mine = client.get("/habits/templates", headers=auth_headers).json()["items"]
     assert habit in [row["id"] for row in mine]
