@@ -14,6 +14,7 @@ from .icons import Icon
 from .learnings import Learning
 from .levels import Level
 from .moderation import Block, Report, ReportReason, ReportStatus, ReportTargetType
+from .near import City, NearProfile
 from .notifications import Notification, NotificationPreferences, NotificationType
 from .pets import PetDailyVisit, PetSpecies, UserPet
 from .posts import AttachmentType, Post, PostAttachment, PostReaction, ReactionType
@@ -34,6 +35,7 @@ __all__ = [
     "Bookmark",
     "BookmarkTarget",
     "Category",
+    "City",
     "FocusKind",
     "FocusMode",
     "FocusSession",
@@ -49,6 +51,7 @@ __all__ = [
     "Level",
     "PetDailyVisit",
     "PetSpecies",
+    "NearProfile",
     "Notification",
     "NotificationPreferences",
     "NotificationType",

@@ -56,7 +56,7 @@ def log_body(template_id, value):
         "value": value,
         "mode": "SET",
         "client_request_id": str(uuid.uuid4()),
-        "date": datetime.date.today().isoformat(),
+        "date": datetime.datetime.now(datetime.UTC).date().isoformat(),
     }
 
 

@@ -65,6 +65,10 @@ HABIT_TEMPLATES = Rule("habit-templates", 30, 3600)
 TRACKERS = Rule("trackers", 30, 3600)
 AVATAR_SAVES = Rule("avatar-saves", 60, 3600)
 SEO_RENDER_IP = Rule("seo-render-ip", 120, 60)
+NEAR_SETUP = Rule("near-setup", 20, 3600)
+NEAR_CITY_CHANGE = Rule("near-city-change", 2, 30 * 24 * 3600)
+NEAR_CITY_SEARCH = Rule("near-city-search", 120, 60)
+NEAR_LIST = Rule("near-list", 60, 60)
 
 
 def too_many_requests(retry_after: int) -> HTTPException:
