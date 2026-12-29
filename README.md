@@ -1,5 +1,7 @@
 # UpFler Backend
 
+> **This repo has moved.** UpFler now lives in one repo: [LazyyVenom/Upfler](https://github.com/LazyyVenom/Upfler), in the [`backend`](https://github.com/LazyyVenom/Upfler/tree/main/backend) folder. Please open issues and pull requests there.
+
 The API behind [UpFler](https://upfler.com), a social habit tracker. It serves the website, the iPhone and Android apps and the Apple Watch companion, and runs in production at `https://api.upfler.com`.
 
 For the big picture (what UpFler is, how the repos fit together, and a quickstart for the whole stack) see the project index: [LazyyVenom/Upfler](https://github.com/LazyyVenom/Upfler).
